@@ -14,7 +14,7 @@ O Vértice nasceu focado em professores, mas passou a atender também alunos ([A
 
 ## Decisão
 
-1. **Detecção no OAuth**: o payload de troca de token do Canvas (`/login/oauth2/token`) não traz os papéis do usuário. No callback OAuth (`/oauth2/callback`), o servidor consulta `GET /api/v1/users/self/enrollments?state[]=active` (*best-effort*, em paralelo com `getSelf`) e deriva os papéis de aplicativo (`teacher` e/ou `student`), gravando `roles` e `primary_role` em `integrations.metadata`.
+1. **Detecção no OAuth e revalidação**: o payload de troca de token do Canvas (`/login/oauth2/token`) não traz os papéis do usuário. No callback OAuth (`/oauth2/callback`), o servidor consulta `GET /api/v1/users/self/enrollments?state[]=active` (*best-effort*, em paralelo com `getSelf`) e deriva os papéis de aplicativo (`teacher` e/ou `student`), gravando `roles` e `primary_role` em `integrations.metadata`.
 2. **Separação entre papéis possuídos e visão ativa**:
    - `availableRoles` (lido de `integrations.metadata.roles` via `/api/canvas/status`) define o que o usuário **pode** acessar.
    - `activeViewMode` (`'teacher' | 'student'`) define **qual visão está ativa** na UI, persistida em `localStorage` (`vertice:active-view-role`) e sincronizada em `ui_preferences.active_view_mode`.
@@ -27,5 +27,11 @@ O Vértice nasceu focado em professores, mas passou a atender também alunos ([A
 
 ## Consequências
 
-- Contas conectadas antes desta mudança sem `metadata.roles` fazem fallback gracioso até o próximo login/reconexão Canvas.
-- Rotas exclusivamente docentes (`/grade`, `/peer-reviews`, `/peer-grading`, `/import`) são protegidas na UI por `TeacherOnlyGuard` quando `viewRole === 'student'`.
+- Contas conectadas antes desta mudança, sem `metadata.roles`/`roles_checked_at`, são tratadas como "papéis desatualizados": o próximo `/api/canvas/status` reconsulta as matrículas (no máximo 1 tentativa por hora).
+- **Papéis não regridem em silêncio**: se a consulta de matrículas falha no OAuth, o `metadata` existente é preservado (merge), nunca sobrescrito por `roles: []`. `roles_checked_at` registra a última leitura bem-sucedida.
+- **Papéis se atualizam sem novo login**: `/api/canvas/status` valida o token (`/users/self`, cache de 5 min; 401/403 => `connected: false, tokenInvalid: true`) e reconsulta as matrículas quando `roles_checked_at` passa de 24 h. O caminho comum continua leve (só lê `metadata`); as chamadas ao Canvas ficam em cache curto no servidor.
+- **Visão neutra até carregar**: `ViewRoleProvider` expõe `rolesLoaded` (preferência local lida + status resolvido). Antes disso `isTeacherView` e `isStudentView` são ambos `false`; `TeacherOnlyGuard`, a aba Alunos e o Dashboard não montam conteúdo docente nem disparam consultas. `rolesLoaded` **não** espera o sync remoto de `ui_preferences`; esse sync só refina a preferência depois e nunca sobrescreve uma troca de visão feita pelo usuário antes de terminar.
+- **Falha do status => menor privilégio**: se `/api/canvas/status` falhar, a visão é `student` e sem alternância (`resolveViewRole` em `src/lib/courseRoles.js`), para nunca liberar UI docente por engano.
+- **Rotas docentes protegidas** na UI por `TeacherOnlyGuard`: `/grade`, `/peer-reviews`, `/peer-grading`, `/import` (Questões da atividade) e `/questoes`; a aba Alunos de `CourseWorkspaceTabs` (`/courses/[id]/alunos` só redireciona para ela) some e não carrega dados em visão Aluno ou antes de `rolesLoaded`. O guard é de **UI**: a autorização real continua sendo a do próprio Canvas.
+- **Cache do servidor**: `cachedCanvasRead` devolve cópia por chamador; o callback OAuth e o disconnect invalidam o cache do usuário (inclusive leituras em voo).
+- **Rotas**: `dashboard/summary` anexa handler às promises de to-do/missing antes do `await` (sem unhandled rejection); `/api/canvas/messages` devolve `truncated` (pelo `Link rel=next` do Canvas, via `meta.hasMore`) quando a inbox passa do teto de 300 conversas, e a UI avisa.

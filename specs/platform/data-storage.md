@@ -56,7 +56,7 @@ pro Postgres): `tasks`, `projects`, `workspaces`, `workspaceLinks`, `shortcuts`,
 - **Cache curto no servidor** (`src/lib/canvasServerCache.js`): cache em memória por `userId`
   (TTL 30 s, *single-flight*, limite de entradas) para compartilhar leituras pesadas do Canvas
   (`userCourses`, `assignments`) entre rotas consecutivas (`/api/dashboard/summary`,
-  `/api/canvas/courses`, `/api/canvas/messages`). Invalidado em mutações e logout/disconnect.
+  `/api/canvas/courses`, `/api/canvas/messages`). Cada chamador recebe uma **cópia** do valor (mutar o resultado não corrompe o cache). Invalidado em mutações, no disconnect e num novo login OAuth (descartando também leituras em voo).
 - Chaves e fetchers centralizados em `src/lib/query/canvasQueries.js`. Mutações atualizam o
   cache (`setQueryData`, ex.: favoritar curso, arquivar conversa).
 - Tarefas, projetos, ambientes e vínculos também passam pelo cache, como **espelho** do estado

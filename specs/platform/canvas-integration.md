@@ -24,7 +24,7 @@ O GoTrue self-hosted não tem "canvas" na lista de provedores OAuth embutidos, e
 1. `GET /api/auth/login` → `getAuthorizeUrl(state)` + cookie `oauth_state`.
 2. `GET /oauth2/callback` (redirect_uri fixo na Developer Key) → `exchangeCodeForToken`,
    busca o perfil (`getSelf`) e matrículas ativas (`listSelfEnrollments` para derivar
-   `roles`/`primary_role` em `metadata`, [ADR-0027](../decisions/0027-sistema-de-roles-e-visao-ativa.md)), e:
+   `roles`/`primary_role`/`roles_checked_at` em `metadata`, [ADR-0027](../decisions/0027-sistema-de-roles-e-visao-ativa.md); se a consulta falhar, os papéis já gravados são preservados), e:
    - **modo conectar** (`?connect=1` de `/perfil`): só grava a integração no usuário atual.
    - **modo login**: escolhe o e-mail — o da conta já vinculada ao ID do Canvas
      (`src/lib/canvasAccountLink.js`, [ADR-0026](../decisions/0026-login-canvas-pela-conta-vinculada.md))
@@ -53,7 +53,9 @@ O GoTrue self-hosted não tem "canvas" na lista de provedores OAuth embutidos, e
 
 - `CanvasConnection.jsx` (aba "Plataformas associadas" do `/perfil`) consulta
   `GET /api/canvas/status` e desconecta via `POST /api/canvas/disconnect` (revogação
-  best-effort + `delete_integration_tokens`).
+  best-effort + `delete_integration_tokens`). O status lê só o `metadata` (sem Vault) e, em cache
+  curto no servidor, valida o token (`/users/self`; 401/403 => `tokenInvalid`) e reconsulta as
+  matrículas quando `roles_checked_at` passa de 24 h (ADR-0027).
 
 ## Invariantes e gotchas
 

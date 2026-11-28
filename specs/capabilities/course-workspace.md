@@ -21,6 +21,7 @@ updated: 2026-11-19
   `src/lib/query/canvasQueries.js`): pintam na hora a partir do cache e revalidam em segundo
   plano. **Atividades**/**Alunos** na faixa `volatile` (contadores e notas); **Mensagens** do
   curso na faixa `live`. Trocar entre cursos expandidos não volta ao Canvas.
+- **Alunos** é aba docente: oculta e sem fetch em visão Aluno ou antes de `rolesLoaded` ([ADR-0027](../decisions/0027-sistema-de-roles-e-visao-ativa.md)).
 - **Mensagens**/**Alunos**/**Arquivos** precisam da sessão Canvas (`/api/canvas/status`, faixa `stable`) e
   das integrações de IA (`/api/ai/integrations/configured`, faixa `volatile`), buscadas como
   consultas próprias na primeira dessas abas. Falha degrada para defaults vazios (picker de IA

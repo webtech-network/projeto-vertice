@@ -40,7 +40,7 @@ updated: 2026-11-19
 - **Visão Aluno** ([ADR-0027](../decisions/0027-sistema-de-roles-e-visao-ativa.md)): oculta
   o filtro `Não publicadas`, a coluna `Pendências` (a corrigir) e os botões docentes
   (Importar questões, Corrigir com rubrica, Avaliação por pares). As rotas exclusivas de
-  professor usam `TeacherOnlyGuard`.
+  professor (incl. `/questoes`) usam `TeacherOnlyGuard`.
 
 ## Arquivos-chave
 

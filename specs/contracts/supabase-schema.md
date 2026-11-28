@@ -24,7 +24,7 @@ updated: 2026-09-17
 | `course_workspace_links` | PK `(user_id, course_id)` | DELETE físico |
 | `ui_preferences` | PK `user_id` | sem Realtime; `active_workspace_id` (primário, compat) + `active_workspace_ids uuid[]` (multi-seleção, [ADR-0021](../decisions/0021-selecao-multipla-de-workspaces.md)) + `active_view_mode` (`teacher`\|`student`, [ADR-0027](../decisions/0027-sistema-de-roles-e-visao-ativa.md)) |
 | `student_engagement_snapshots` | `unique(user_id, course_id, student_id, snapshot_date)` | sem DELETE |
-| `integrations` | id | `provider` canvas\|github\|google; tokens = `*_vault_id` |
+| `integrations` | id | `provider` canvas\|github\|google; tokens = `*_vault_id`; `metadata` (canvas) guarda `base_url`, `roles`, `primary_role`, `roles_checked_at` ([ADR-0027](../decisions/0027-sistema-de-roles-e-visao-ativa.md)) |
 | `ai_integrations` | id | `provider` openai/gemini/claude/zai/deepseek; `is_default` com unique parcial; `system_prompt_mode` append\|replace; chave = `api_key_vault_id` |
 
 Trigger `set_updated_at` existe em quase todas, mas **não** em `integrations`, `ai_integrations`
