@@ -10,7 +10,7 @@ import { PROJECT_COLORS } from '@/lib/tasks/projectColors';
 // switches the submit action to editWorkspace instead of addWorkspace. Same
 // shape as ProjectFormModal.jsx, reusing the same color palette (see
 // projectColors.js — it's a generic 16-hue palette despite the filename).
-export default function WorkspaceFormModal({ workspace = null, onClose }) {
+export default function WorkspaceFormModal({ workspace = null, onClose, onCreated }) {
   const { addWorkspace, editWorkspace } = useWorkspaceScope();
   const isEditing = Boolean(workspace);
 
@@ -28,10 +28,12 @@ export default function WorkspaceFormModal({ workspace = null, onClose }) {
       const payload = { name: name.trim(), color };
       if (isEditing) {
         await editWorkspace(workspace.id, payload);
+        onClose();
       } else {
-        await addWorkspace(payload);
+        const created = await addWorkspace(payload);
+        if (onCreated) onCreated(created);
+        else onClose();
       }
-      onClose();
     } catch (err) {
       setError(err.message || 'Falha ao salvar o workspace.');
     } finally {

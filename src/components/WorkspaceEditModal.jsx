@@ -6,7 +6,7 @@ import Modal from './Modal';
 import { useWorkspaceScope } from './WorkspaceScopeProvider';
 import { listProjects } from '@/lib/tasks/projectsRepo';
 import { listCoursesCached } from '@/lib/tasks/canvasResolution';
-import { filterActiveFavoriteCourses } from '@/lib/dashboard';
+import { isPublished } from '@/lib/dashboard';
 import { PROJECT_COLORS } from '@/lib/tasks/projectColors';
 
 const TABS = [
@@ -44,14 +44,19 @@ export default function WorkspaceEditModal({ workspace, onClose }) {
   }, []);
 
   // Lazy, same as ProjectFormModal.jsx's own course fetch — only hit once
-  // the Cursos tab is actually opened. Scoped to favoritos + publicados
-  // (filterActiveFavoriteCourses, dashboard.js), same convention used
-  // elsewhere for the same reason (cost/relevance).
+  // the Cursos tab is actually opened. Scoped to publicados (isPublished,
+  // dashboard.js), incluindo cursos não favoritados, com favoritos primeiro.
   useEffect(() => {
     if (tab !== 'course' || courses.length > 0) return;
     setLoadingCourses(true);
     listCoursesCached()
-      .then((all) => setCourses(filterActiveFavoriteCourses(all)))
+      .then((all) =>
+        setCourses(
+          all
+            .filter(isPublished)
+            .sort((a, b) => (a.is_favorite === b.is_favorite ? 0 : a.is_favorite ? -1 : 1)),
+        ),
+      )
       .finally(() => setLoadingCourses(false));
   }, [tab, courses.length]);
 
@@ -184,7 +189,7 @@ export default function WorkspaceEditModal({ workspace, onClose }) {
               ))}
 
             {tab === 'course' && (
-              <span className="field-note">Somente cursos favoritados e publicados no Canvas aparecem aqui.</span>
+              <span className="field-note">Somente cursos publicados no Canvas aparecem aqui.</span>
             )}
             {tab === 'course' &&
               (loadingCourses ? (

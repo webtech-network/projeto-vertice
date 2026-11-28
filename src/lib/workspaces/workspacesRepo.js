@@ -52,19 +52,42 @@ export async function getWorkspace(id) {
   return data ? toApp(data) : null;
 }
 
+export function hasWorkspaceWithName(workspaces, name, excludeId = null) {
+  const normalized = String(name || '').trim().toLowerCase();
+  if (!normalized) return false;
+  if (normalized === BASE_WORKSPACE.name.toLowerCase()) return true;
+  return workspaces.some(
+    (w) => !w.deletedAt && w.id !== excludeId && w.name.trim().toLowerCase() === normalized,
+  );
+}
+
+async function assertUniqueWorkspaceName(name, excludeId = null) {
+  const existing = await listWorkspaces();
+  if (hasWorkspaceWithName(existing, name, excludeId)) {
+    throw new Error('Já existe um workspace com esse nome.');
+  }
+}
+
 export async function createWorkspace({ name, color = null }) {
+  const trimmedName = name.trim();
+  await assertUniqueWorkspaceName(trimmedName);
   const supabase = createSupabaseBrowserClient();
-  const { data, error } = await supabase.from('workspaces').insert({ name, color }).select().single();
+  const { data, error } = await supabase.from('workspaces').insert({ name: trimmedName, color }).select().single();
   if (error) throw error;
   return toApp(data);
 }
 
 export async function updateWorkspace(id, patch) {
   assertNotBase(id);
-  const supabase = createSupabaseBrowserClient();
   const row = {};
-  if ('name' in patch) row.name = patch.name;
+  if ('name' in patch) {
+    const trimmedName = patch.name.trim();
+    await assertUniqueWorkspaceName(trimmedName, id);
+    row.name = trimmedName;
+  }
   if ('color' in patch) row.color = patch.color;
+  if ('deletedAt' in patch) row.deleted_at = patch.deletedAt ? new Date(patch.deletedAt).toISOString() : null;
+  const supabase = createSupabaseBrowserClient();
   const { data, error } = await supabase.from('workspaces').update(row).eq('id', id).select().maybeSingle();
   if (error) throw error;
   return data ? toApp(data) : null;

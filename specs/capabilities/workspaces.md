@@ -33,8 +33,10 @@ updated: 2026-11-19
 - **Links são dados derivados**, não tabela: `projects.workspace_id` + `course_workspace_links`.
   Qualquer mudança relevante → refetch completo (mesmo padrão pós-write).
 - Atalhos Alt+1..9 trocam de workspace (lê `e.code` `Digit1..9`, não `e.key`). Base é sempre #1.
-- Gerenciar via `WorkspaceFormModal`/`WorkspaceManagerModal`; membership por workspace
-  (`WorkspaceEditModal`) ou por recurso (`setResourceWorkspaces`).
+- Gerenciar via `WorkspaceFormModal`/`WorkspaceManagerModal`; ao criar um workspace, o fluxo já
+  abre o `WorkspaceEditModal` para associação imediata. Nomes de workspace são únicos entre
+  workspaces ativos (case-insensitive, incluindo o reservado `Base`). Membership por workspace
+  (`WorkspaceEditModal`, incluindo cursos publicados não favoritados) ou por recurso (`setResourceWorkspaces`).
 
 ## Arquivos-chave
 

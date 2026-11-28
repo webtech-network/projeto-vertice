@@ -10,6 +10,7 @@ import {
   deleteWorkspace as repoDeleteWorkspace,
   setResourceWorkspaces as repoSetResourceWorkspaces,
   setWorkspaceResources as repoSetWorkspaceResources,
+  hasWorkspaceWithName,
   toApp as workspaceToApp,
 } from '@/lib/workspaces/workspacesRepo';
 import {
@@ -29,6 +30,16 @@ import {
 } from '@/lib/query/localData';
 
 const WorkspaceScopeContext = createContext(null);
+
+/**
+ * Insere ou atualiza um workspace na lista pelo `id`, evitando duplicatas
+ * quando a criação local e o evento Realtime `INSERT` chegam juntos.
+ */
+function upsertWorkspace(list, workspace) {
+  if (workspace.deletedAt) return list.filter((w) => w.id !== workspace.id);
+  const exists = list.some((w) => w.id === workspace.id);
+  return exists ? list.map((w) => (w.id === workspace.id ? workspace : w)) : [...list, workspace];
+}
 
 // Mounted in (dashboard)/layout.jsx (not a single page, unlike
 // TasksProvider) — the workspace switcher lives in Topbar.jsx, and the
@@ -123,7 +134,7 @@ export function WorkspaceScopeProvider({ children }) {
   // mesmo padrão que setResourceWorkspaces/setWorkspaceResources acima já
   // usam depois de escrever.
   useRealtimeTable('workspaces', {
-    onInsert: (row) => setWorkspaces((prev) => [...prev, workspaceToApp(row)]),
+    onInsert: (row) => setWorkspaces((prev) => upsertWorkspace(prev, workspaceToApp(row))),
     onUpdate: (row) => {
       const workspace = workspaceToApp(row);
       if (workspace.deletedAt) {
@@ -209,19 +220,31 @@ export function WorkspaceScopeProvider({ children }) {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [workspaces, setActiveWorkspaceId]);
 
-  const addWorkspace = useCallback(async ({ name, color = null }) => {
-    const workspace = await repoCreateWorkspace({ name, color });
-    setWorkspaces((prev) => [...prev, workspace]);
-    return workspace;
-  }, []);
+  const addWorkspace = useCallback(
+    async ({ name, color = null }) => {
+      if (hasWorkspaceWithName(workspaces, name)) {
+        throw new Error('Já existe um workspace com esse nome.');
+      }
+      const workspace = await repoCreateWorkspace({ name, color });
+      setWorkspaces((prev) => upsertWorkspace(prev, workspace));
+      return workspace;
+    },
+    [workspaces],
+  );
 
-  const editWorkspace = useCallback(async (id, patch) => {
-    const workspace = await repoUpdateWorkspace(id, patch);
-    if (workspace) {
-      setWorkspaces((prev) => prev.map((w) => (w.id === id ? workspace : w)));
-    }
-    return workspace;
-  }, []);
+  const editWorkspace = useCallback(
+    async (id, patch) => {
+      if ('name' in patch && hasWorkspaceWithName(workspaces, patch.name, id)) {
+        throw new Error('Já existe um workspace com esse nome.');
+      }
+      const workspace = await repoUpdateWorkspace(id, patch);
+      if (workspace) {
+        setWorkspaces((prev) => prev.map((w) => (w.id === id ? workspace : w)));
+      }
+      return workspace;
+    },
+    [workspaces],
+  );
 
   const removeWorkspace = useCallback(
     async (id) => {
