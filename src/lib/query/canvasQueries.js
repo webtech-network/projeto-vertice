@@ -179,12 +179,12 @@ export function useCourseFilesQuery(courseId, { enabled = true } = {}) {
   });
 }
 
-export function useGroupCategoriesQuery(courseId) {
+export function useGroupCategoriesQuery(courseId, { enabled = true } = {}) {
   return useQuery({
     queryKey: canvasKeys.groupCategories(courseId),
     queryFn: () => fetchGroupCategories(courseId),
     staleTime: STALE.volatile,
-    enabled: Boolean(courseId),
+    enabled: Boolean(courseId) && enabled,
   });
 }
 

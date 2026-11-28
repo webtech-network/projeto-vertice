@@ -1,17 +1,17 @@
 import { NextResponse } from 'next/server';
+import { getSupabaseUser } from '@/lib/supabaseServerClient';
 import { requireRole } from '@/lib/roles/guard';
 import { createQuestion } from '@/lib/canvasClient';
 import { validateStructural, toCanvasPayload } from '@/lib/quizValidation';
 
 export async function POST(request) {
+  const { user } = await getSupabaseUser();
+  if (!user) {
+    return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
+  }
+
   const body = await request.json().catch(() => null);
   const { courseId, quizId, questions } = body || {};
-
-  const { canvas, error } = await requireRole(request, {
-    action: 'importQuestions',
-    courseId: courseId ?? null,
-  });
-  if (error) return error;
 
   if (!courseId || !quizId || !Array.isArray(questions) || questions.length === 0) {
     return NextResponse.json(
@@ -19,6 +19,12 @@ export async function POST(request) {
       { status: 400 },
     );
   }
+
+  const { canvas, error } = await requireRole(request, {
+    action: 'importQuestions',
+    courseId,
+  });
+  if (error) return error;
 
   // Defense-in-depth: the client already ran this check, but never trust the client alone.
   const structural = validateStructural({ course_id: courseId, quiz_id: quizId, questions });

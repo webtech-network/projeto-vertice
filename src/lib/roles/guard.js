@@ -105,10 +105,18 @@ export async function requireRole(
     }
   }
 
+  const hasResolvedCourseMap =
+    Array.isArray(metadata.granular_roles) &&
+    metadata.roles_by_course != null &&
+    typeof metadata.roles_by_course === 'object';
+
   const scopedRoles = getScopedRoles({
     granularRoles: Array.isArray(metadata.granular_roles) ? metadata.granular_roles : [],
     rolesByCourse: metadata.roles_by_course ?? {},
     courseId,
+    // No servidor, nunca herda papel global de outro curso quando o mapa por
+    // curso já foi resolvido (evita fail-open entre cursos distintos).
+    allowGlobalFallback: !hasResolvedCourseMap,
   });
 
   const allowedByAction = action ? canAny(scopedRoles, action, { enabled: true }) : true;

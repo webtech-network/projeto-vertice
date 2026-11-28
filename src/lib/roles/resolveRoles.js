@@ -31,12 +31,13 @@ export function deriveGranularRolesFromEnrollments(enrollments = []) {
     rolesByCourse[courseId] = ROLES.filter((role) => roleSet.has(role));
   }
 
-  // Retrocompatibilidade com ADR-0027 (visão binária teacher/student)
+  // Retrocompatibilidade com ADR-0027 (visão binária teacher/student):
+  // preserva o mapeamento original (teacher/ta/designer -> teacher; student/observer -> student).
   const legacyRoles = [];
-  if (granularRoles.some((r) => r === 'teacher' || r === 'ta')) {
+  if (granularRoles.some((r) => r === 'teacher' || r === 'ta' || r === 'designer')) {
     legacyRoles.push('teacher');
   }
-  if (granularRoles.includes('student')) {
+  if (granularRoles.some((r) => r === 'student' || r === 'observer')) {
     legacyRoles.push('student');
   }
 

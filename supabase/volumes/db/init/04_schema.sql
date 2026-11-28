@@ -25,6 +25,9 @@ create table public.workspaces (
 );
 
 create index workspaces_user_id_idx on public.workspaces (user_id);
+create unique index workspaces_unique_active_name_idx
+  on public.workspaces (user_id, lower(trim(name)))
+  where deleted_at is null;
 
 -- =====================================================================
 -- projects
@@ -593,9 +596,18 @@ create table public.ui_preferences (
   active_workspace_ids uuid[] not null default '{}',
   theme text not null default 'system' check (theme in ('light', 'dark', 'system')),
   sidebar_collapsed boolean not null default false,
-  active_view_mode text check (active_view_mode in ('teacher', 'student')),
+  active_view_mode text check (active_view_mode in ('teacher', 'ta', 'student', 'designer', 'observer')),
+  active_role_by_course jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
+);
+
+create table public.user_course_roles (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  canvas_course_id text not null,
+  role text not null check (role in ('student', 'teacher', 'ta', 'designer', 'observer')),
+  synced_at timestamptz not null default now(),
+  primary key (user_id, canvas_course_id, role)
 );
 
 -- ---------------------------------------------------------------------

@@ -185,7 +185,7 @@ export default function StudentReport({
   // escolher o conjunto, pelo cache de consultas (ADR-0015): voltar ao mesmo
   // curso/conjunto não volta ao Canvas.
   const [collapsed, setCollapsed] = useState(() => new Set());
-  const categoriesQuery = useGroupCategoriesQuery(courseId);
+  const categoriesQuery = useGroupCategoriesQuery(courseId, { enabled: canViewAnalytics });
   const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
   const [categoryId, setCategoryId] = useState('');
   const [groupsByCategory, setGroupsByCategory] = useState({});

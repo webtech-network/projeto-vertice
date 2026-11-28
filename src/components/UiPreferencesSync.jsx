@@ -114,9 +114,12 @@ async function performSync() {
       collapsed_columns: taskPrefs.collapsedColumns,
       sidebar_collapsed: getSidebarCollapsed(),
       active_view_mode: getStoredViewRole(),
-      active_role_by_course: getStoredRoleByCourse(),
     }).catch(() => {});
     const ids = getActiveWorkspaceIds();
     if (ids[0] !== BASE_WORKSPACE_ID) await upsertUiPreferences({ active_workspace_ids: ids }).catch(() => {});
+    const roleByCourse = getStoredRoleByCourse();
+    if (Object.keys(roleByCourse).length > 0) {
+      await upsertUiPreferences({ active_role_by_course: roleByCourse }).catch(() => {});
+    }
   }
 }

@@ -12,7 +12,7 @@ export default async function QuestoesPage() {
   const configuredIntegrations = await getConfiguredIntegrations(user.id);
 
   return (
-    <TeacherOnlyGuard>
+    <TeacherOnlyGuard action="useAI">
       <main className="page">
         <h1>Questões</h1>
         <p className="lede">Gere questões no padrão ENADE com IA, revise e salve um arquivo pronto para importar.</p>

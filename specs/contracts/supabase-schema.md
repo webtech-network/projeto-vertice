@@ -2,7 +2,7 @@
 title: Schema do Supabase (tabelas, RLS, Vault, RPCs)
 status: implemented
 domain: data
-updated: 2026-09-17
+updated: 2026-11-28
 ---
 
 # Schema do Supabase
@@ -15,14 +15,14 @@ updated: 2026-09-17
 
 | tabela | PK / unique | notas |
 |---|---|---|
-| `workspaces` | id | soft delete (`deleted_at`) |
+| `workspaces` | id | soft delete (`deleted_at`); índice único parcial `(user_id, lower(trim(name))) WHERE deleted_at IS NULL` |
 | `projects` | id | `type` `personal`\|`canvas-course`; `canvas_course_id` (stopgap até course_workspace_links) |
 | `tasks` | id | `status` BACKLOG/BLOCK/TODO/DOING/DONE; `urgent`/`important` bool; `priority_rank` 0-9; `due_date` `date`; `canvas_references` jsonb; soft delete |
 | `shortcuts` | id | DELETE físico |
 | `custom_prompts` | PK `(user_id, capability)` | `mode` append\|replace |
 | `course_notes` | PK `(user_id, course_code)` | DELETE físico |
 | `course_workspace_links` | PK `(user_id, course_id)` | DELETE físico |
-| `ui_preferences` | PK `user_id` | sem Realtime; `active_workspace_id` (primário, compat) + `active_workspace_ids uuid[]` (multi-seleção, [ADR-0021](../decisions/0021-selecao-multipla-de-workspaces.md)) + `active_view_mode` ([ADR-0027](../decisions/0027-sistema-de-roles-e-visao-ativa.md) / [ADR-0028](../decisions/0028-roles-granulares-e-guardas-api.md)) + `active_role_by_course jsonb` (opcional, migração `12_granular_roles.sql`) |
+| `ui_preferences` | PK `user_id` | sem Realtime; `active_workspace_id` (primário, compat) + `active_workspace_ids uuid[]` (multi-seleção, [ADR-0021](../decisions/0021-selecao-multipla-de-workspaces.md)) + `active_view_mode` (`teacher`\|`ta`\|`student`\|`designer`\|`observer`, [ADR-0027](../decisions/0027-sistema-de-roles-e-visao-ativa.md) / [ADR-0028](../decisions/0028-roles-granulares-e-guardas-api.md)) + `active_role_by_course jsonb` (migração `12_granular_roles.sql`) |
 | `student_engagement_snapshots` | `unique(user_id, course_id, student_id, snapshot_date)` | sem DELETE |
 | `integrations` | id | `provider` canvas\|github\|google; tokens = `*_vault_id`; `metadata` (canvas) guarda `base_url`, `roles`, `primary_role`, `roles_checked_at` ([ADR-0027](../decisions/0027-sistema-de-roles-e-visao-ativa.md)), além de `granular_roles` e `roles_by_course` ([ADR-0028](../decisions/0028-roles-granulares-e-guardas-api.md)) |
 | `ai_integrations` | id | `provider` openai/gemini/claude/zai/deepseek; `is_default` com unique parcial; `system_prompt_mode` append\|replace; chave = `api_key_vault_id` |

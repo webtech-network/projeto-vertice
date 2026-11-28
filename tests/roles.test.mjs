@@ -132,3 +132,35 @@ test('getScopedRoles agrega papéis de cursos de um workspace', () => {
   });
   assert.deepEqual(scoped, ['teacher', 'observer']);
 });
+
+test('getScopedRoles em modo estrito (allowGlobalFallback=false) não herda papel global em curso sem matrícula', () => {
+  const scopedStrict = getScopedRoles({
+    granularRoles: ['teacher'],
+    rolesByCourse: { 101: ['teacher'] },
+    courseId: '999',
+    allowGlobalFallback: false,
+  });
+  assert.deepEqual(scopedStrict, []);
+
+  const scopedEnrolled = getScopedRoles({
+    granularRoles: ['teacher', 'student'],
+    rolesByCourse: { 101: ['teacher'], 202: ['student'] },
+    courseId: '202',
+    allowGlobalFallback: false,
+  });
+  assert.deepEqual(scopedEnrolled, ['student']);
+});
+
+test('deriveGranularRolesFromEnrollments preserva retrocompatibilidade ADR-0027 para Observer e Designer', () => {
+  const observerOnly = deriveGranularRolesFromEnrollments([
+    { type: 'ObserverEnrollment', course_id: 500, enrollment_state: 'active' },
+  ]);
+  assert.deepEqual(observerOnly.granularRoles, ['observer']);
+  assert.deepEqual(observerOnly.roles, ['student']);
+
+  const designerOnly = deriveGranularRolesFromEnrollments([
+    { type: 'DesignerEnrollment', course_id: 600, enrollment_state: 'active' },
+  ]);
+  assert.deepEqual(designerOnly.granularRoles, ['designer']);
+  assert.deepEqual(designerOnly.roles, ['teacher']);
+});

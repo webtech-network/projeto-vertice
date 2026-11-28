@@ -119,7 +119,10 @@ export function ViewRoleProvider({ children }) {
     let cancelled = false;
     ensureUiPreferencesSynced()
       .then(() => {
-        if (!cancelled) setStoredRole(getStoredViewRole());
+        if (!cancelled) {
+          setStoredRole(getStoredViewRole());
+          setStoredRoleByCourse(getStoredRoleByCourse());
+        }
       })
       .catch(() => {});
 

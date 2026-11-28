@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { requireCanvasIntegration } from '@/lib/canvasIntegration';
+import { requireRole } from '@/lib/roles/guard';
+import { canAny } from '@/lib/roles/permissions';
 import {
   listUserCoursesDetailed,
   listAssignments,
@@ -37,12 +38,10 @@ function serializePendingGradingItem(item) {
 // mensagens/page.jsx. Each Canvas sub-fetch is independently allowed to
 // fail (Promise.allSettled) so one flaky call doesn't blank the whole panel.
 export async function GET(request) {
-  const { user, canvas } = await requireCanvasIntegration();
-  if (!user) return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
-  if (!canvas) {
-    return NextResponse.json({ error: 'Canvas não conectado. Conecte sua conta em /perfil.' }, { status: 409 });
-  }
+  const { user, canvas, roles, error } = await requireRole(request, { action: 'viewCourses' });
+  if (error) return error;
 
+  const canViewMessages = canAny(roles, 'viewMessages');
   const roleParam = new URL(request.url).searchParams.get('role');
   const viewRole = roleParam === 'student' ? 'student' : roleParam === 'teacher' ? 'teacher' : null;
   const isStudentMode = viewRole === 'student';
@@ -73,7 +72,7 @@ export async function GET(request) {
     );
     if (isStudentMode) {
       rawCourses = allCourses.filter((c) =>
-        (c.user_roles ?? [c.user_role]).some((r) => r === 'student' || r === 'observer'),
+        (c.user_roles ?? [c.user_role]).some((r) => r === 'student' || r === 'observer' || r === 'designer'),
       );
     } else {
       rawCourses = allCourses.filter((c) =>
@@ -89,7 +88,7 @@ export async function GET(request) {
 
   const [messagesResult, assignmentsResult, todoResult, missingResult] = await Promise.all([
     settled(
-      courses.length
+      canViewMessages && courses.length
         ? listConversations(client, { filter: courses.map((c) => `course_${c.id}`), scope: 'unread' })
         : Promise.resolve([]),
     ),

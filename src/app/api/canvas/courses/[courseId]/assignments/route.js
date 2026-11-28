@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireCanvasIntegration } from '@/lib/canvasIntegration';
+import { requireRole } from '@/lib/roles/guard';
 import { listAssignments } from '@/lib/canvasClient';
 import { isRealGroupAssignment, correctedGroupNeedsGradingCount } from '@/lib/groupGrading';
 import { mapWithConcurrency } from '@/lib/concurrency';
@@ -11,13 +11,10 @@ import { mapWithConcurrency } from '@/lib/concurrency';
 // own (possibly overcounted) number if a particular assignment's submissions
 // can't be fetched.
 export async function GET(request, { params }) {
-  const { user, canvas } = await requireCanvasIntegration();
-  if (!user) return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
-  if (!canvas) {
-    return NextResponse.json({ error: 'Canvas não conectado. Conecte sua conta em /perfil.' }, { status: 409 });
-  }
-
   const { courseId } = await params;
+  const { canvas, error } = await requireRole(request, { action: 'viewCourses', courseId });
+  if (error) return error;
+
   const client = canvas.client;
 
   try {

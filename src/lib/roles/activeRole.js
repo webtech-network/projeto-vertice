@@ -2,7 +2,7 @@ import { ROLES, isRolesFeatureEnabled } from './permissions.js';
 
 /**
  * Resolve os papéis válidos no escopo atual:
- * 1. Curso específico (`courseId`) → papéis daquele curso (fallback: global)
+ * 1. Curso específico (`courseId`) → papéis daquele curso (fallback global apenas quando `allowGlobalFallback=true`)
  * 2. Workspace ativo (`workspaceCourseIds`) → união dos papéis dos cursos do workspace
  * 3. Workspace base (sem filtro) → união global (`granularRoles`)
  */
@@ -11,6 +11,7 @@ export function getScopedRoles({
   rolesByCourse = {},
   courseId = null,
   workspaceCourseIds = null,
+  allowGlobalFallback = true,
 } = {}) {
   const normalizedGlobal = Array.isArray(granularRoles)
     ? ROLES.filter((r) => granularRoles.includes(r))
@@ -22,7 +23,7 @@ export function getScopedRoles({
     if (Array.isArray(courseRoles) && courseRoles.length > 0) {
       return ROLES.filter((r) => courseRoles.includes(r));
     }
-    return normalizedGlobal;
+    return allowGlobalFallback ? normalizedGlobal : [];
   }
 
   if (Array.isArray(workspaceCourseIds) && workspaceCourseIds.length > 0) {

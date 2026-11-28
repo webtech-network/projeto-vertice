@@ -76,6 +76,7 @@ export default function CourseWorkspaceTabs({
   const isTabAllowed = visibleTabs.some((t) => t.key === rawTab);
   const tab = rolesLoaded && !isTabAllowed ? 'notas' : rawTab;
   const canSeeStudents = rolesFeatureEnabled ? rolesLoaded && can('viewStudents') : rolesLoaded && !isStudentView;
+  const canViewMessages = rolesFeatureEnabled ? rolesLoaded && can('viewMessages') : true;
   const canBroadcastCourseMessage = rolesFeatureEnabled ? can('editQuizzes') : !isStudentView;
   const canViewStudentAnalytics = rolesFeatureEnabled ? can('viewStudentAnalytics') : !isStudentView;
   const canSendMessage = rolesFeatureEnabled ? can('sendMessages') : true;
@@ -108,7 +109,7 @@ export default function CourseWorkspaceTabs({
   const studentRows = useMemo(() => buildStudentRows(studentsQuery.data ?? []), [studentsQuery.data]);
 
   const queryClient = useQueryClient();
-  const messagesQuery = useCourseMessagesQuery(courseId, { enabled: tab === 'mensagens' });
+  const messagesQuery = useCourseMessagesQuery(courseId, { enabled: tab === 'mensagens' && canViewMessages });
   const conversations = {
     data: messagesQuery.data?.conversations ?? [],
     loading: cacheStatus(messagesQuery).initialLoading,

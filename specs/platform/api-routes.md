@@ -2,7 +2,7 @@
 title: Rotas de API e runtime de servidor
 status: implemented
 domain: backend
-updated: 2026-11-19
+updated: 2026-11-28
 ---
 
 # Rotas de API e runtime de servidor
@@ -26,10 +26,12 @@ updated: 2026-11-19
   — download da skill. **`/api/health`** — healthcheck.
 
 Todas ficam atrás do gate do `src/proxy.js` ([routing-and-shell.md](routing-and-shell.md));
-a rota revalida a sessão via `getSupabaseUser()` quando precisa do usuário. Rotas críticas
-que tocam Canvas/IA (importação, geração de questões, análise de aluno) aplicam também
-`requireRole()` de `src/lib/roles/guard.js` ([ADR-0028](../decisions/0028-roles-granulares-e-guardas-api.md)),
-controlado pela feature flag `ROLES_ENABLED`.
+a rota revalida a sessão via `getSupabaseUser()` quando precisa do usuário. Todas as rotas
+de negócio que tocam Canvas/IA (`/api/canvas/**`, `/api/dashboard/summary` e `/api/ai/**`
+de execução) aplicam também `requireRole()` de `src/lib/roles/guard.js`
+([ADR-0028](../decisions/0028-roles-granulares-e-guardas-api.md)), controlado pela feature
+flag `ROLES_ENABLED`, validando o papel do curso sem fallback global quando `roles_by_course`
+já foi resolvido.
 
 ## Runtime de servidor
 
