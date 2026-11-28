@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { requireCanvasIntegrationMeta, getCanvasClientForUser } from '@/lib/canvasIntegration';
-import { getSelf, listSelfEnrollments } from '@/lib/canvasClient';
-import { deriveAppRolesFromEnrollments, mergeRolesMetadata, rolesAreStale } from '@/lib/courseRoles';
+import { getSelf } from '@/lib/canvasClient';
+import { mergeRolesMetadata, rolesAreStale } from '@/lib/courseRoles';
+import { resolveUserRoles } from '@/lib/roles/resolveRoles';
 import { cachedCanvasRead } from '@/lib/canvasServerCache';
 import { createSupabaseAdminClient } from '@/lib/supabaseAdminClient';
 
@@ -37,7 +38,7 @@ async function refreshRoles(userId) {
   try {
     const integration = await getCanvasClientForUser(userId);
     if (!integration) return false;
-    const fresh = deriveAppRolesFromEnrollments(await listSelfEnrollments(integration.client));
+    const fresh = await resolveUserRoles(integration.client);
     const admin = createSupabaseAdminClient();
     const { data, error: readError } = await admin
       .from('integrations')
@@ -79,7 +80,10 @@ export async function GET() {
   }
 
   let metadata = canvas.metadata ?? {};
-  if (!tokenInvalid && rolesAreStale(metadata)) {
+  let rolesStale = rolesAreStale(metadata);
+  const needsRolesRefresh = !tokenInvalid && (rolesStale || !Array.isArray(metadata.granular_roles));
+
+  if (needsRolesRefresh) {
     const refreshed = await cachedCanvasRead(user.id, 'rolesRefresh', () => refreshRoles(user.id), {
       ttlMs: ROLES_RETRY_TTL_MS,
     });
@@ -87,6 +91,7 @@ export async function GET() {
       try {
         const latest = await requireCanvasIntegrationMeta();
         metadata = latest.canvas?.metadata ?? metadata;
+        rolesStale = rolesAreStale(metadata);
       } catch {
         // mantém o metadata lido antes
       }
@@ -102,5 +107,8 @@ export async function GET() {
     providerUserId: canvas.providerUserId ?? null,
     roles: Array.isArray(metadata.roles) ? metadata.roles : [],
     primaryRole: metadata.primary_role ?? null,
+    granularRoles: Array.isArray(metadata.granular_roles) ? metadata.granular_roles : [],
+    rolesByCourse: metadata.roles_by_course && typeof metadata.roles_by_course === 'object' ? metadata.roles_by_course : {},
+    rolesStale,
   });
 }

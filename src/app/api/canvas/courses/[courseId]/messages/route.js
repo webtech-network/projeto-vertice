@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireCanvasIntegration } from '@/lib/canvasIntegration';
+import { requireRole } from '@/lib/roles/guard';
 import { listCourseStudents, createConversation, listConversations } from '@/lib/canvasClient';
 
 const CONVERSATIONS_ERROR =
@@ -13,13 +13,9 @@ const CONVERSATIONS_ERROR =
 // so the tab can show every other course's assignments/students/notes fine
 // even when this one call fails.
 export async function GET(request, { params }) {
-  const { user, canvas } = await requireCanvasIntegration();
-  if (!user) return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
-  if (!canvas) {
-    return NextResponse.json({ error: 'Canvas não conectado. Conecte sua conta em /perfil.' }, { status: 409 });
-  }
-
   const { courseId } = await params;
+  const { canvas, error } = await requireRole(request, { action: 'viewMessages', courseId });
+  if (error) return error;
 
   try {
     const conversations = await listConversations(canvas.client, { filter: [`course_${courseId}`] });
@@ -54,13 +50,13 @@ function chunk(array, size) {
 // sends one private copy of the message to each active student in the
 // course.
 export async function POST(request, { params }) {
-  const { user, canvas } = await requireCanvasIntegration();
-  if (!user) return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
-  if (!canvas) {
-    return NextResponse.json({ error: 'Canvas não conectado. Conecte sua conta em /perfil.' }, { status: 409 });
-  }
-
   const { courseId } = await params;
+  const { canvas, error } = await requireRole(request, {
+    action: 'sendMessages',
+    allow: ['teacher', 'ta'],
+    courseId,
+  });
+  if (error) return error;
   const requestBody = await request.json().catch(() => null);
   const { subject, body } = requestBody || {};
 

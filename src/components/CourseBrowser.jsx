@@ -27,7 +27,7 @@ import SortIcon from './SortIcon';
 import CourseWorkspaceTabs from './CourseWorkspaceTabs';
 import ResourceWorkspacesModal from './ResourceWorkspacesModal';
 import { useWorkspaceScope } from './WorkspaceScopeProvider';
-import { useViewRole } from './ViewRoleProvider';
+import { useRole, useViewRole } from './ViewRoleProvider';
 import { BASE_WORKSPACE_ID } from '@/lib/workspaces/workspacesRepo';
 import { isPublished } from '@/lib/dashboard';
 import { canvasKeys, cacheStatus, useCoursesQuery } from '@/lib/query/canvasQueries';
@@ -81,6 +81,7 @@ function roleTitle(course) {
 
 export default function CourseBrowser() {
   const { activeWorkspaceId, getVisibleResourceIds, workspaces, getWorkspaceIdsForResource } = useWorkspaceScope();
+  const { rolesStale, rolesFeatureEnabled } = useRole();
   // Clique nas pendências: abre o curso na aba Atividades e rola até a atividade
   // com a entrega mais próxima. Clique em mensagens: aba Mensagens, na última
   // mensagem. O `token` remonta as abas para reaplicar o foco mesmo com o curso
@@ -425,6 +426,12 @@ export default function CourseBrowser() {
           <RoleFilterDropdown selected={roleFilter} counts={roleCounts} onChange={handleRoleChange} />
         </div>
       </div>
+
+      {rolesFeatureEnabled && rolesStale && (
+        <p className="alert alert-warning" role="status">
+          Não foi possível revalidar seus papéis no Canvas agora — exibindo as últimas permissões conhecidas em cache.
+        </p>
+      )}
 
       {roleErrors.length > 0 && (
         <p className="alert alert-error" role="alert">

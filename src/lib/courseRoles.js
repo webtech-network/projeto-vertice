@@ -61,12 +61,19 @@ export function rolesAreStale(metadata, now = Date.now()) {
 export function mergeRolesMetadata(existing, fresh, now = new Date()) {
   const base = existing ?? {};
   if (!fresh) return { ...base };
-  return {
+  const merged = {
     ...base,
     roles: fresh.roles,
     primary_role: fresh.primaryRole,
     roles_checked_at: now.toISOString(),
   };
+  if (Array.isArray(fresh.granularRoles)) {
+    merged.granular_roles = fresh.granularRoles;
+  }
+  if (fresh.rolesByCourse && typeof fresh.rolesByCourse === 'object') {
+    merged.roles_by_course = fresh.rolesByCourse;
+  }
+  return merged;
 }
 
 // Decide a visão ativa a partir dos dados disponíveis (função pura, testável).

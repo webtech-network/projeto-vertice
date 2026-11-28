@@ -26,7 +26,10 @@ updated: 2026-11-19
   — download da skill. **`/api/health`** — healthcheck.
 
 Todas ficam atrás do gate do `src/proxy.js` ([routing-and-shell.md](routing-and-shell.md));
-a rota revalida a sessão via `getSupabaseUser()` quando precisa do usuário.
+a rota revalida a sessão via `getSupabaseUser()` quando precisa do usuário. Rotas críticas
+que tocam Canvas/IA (importação, geração de questões, análise de aluno) aplicam também
+`requireRole()` de `src/lib/roles/guard.js` ([ADR-0028](../decisions/0028-roles-granulares-e-guardas-api.md)),
+controlado pela feature flag `ROLES_ENABLED`.
 
 ## Runtime de servidor
 

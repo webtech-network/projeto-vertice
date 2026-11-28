@@ -7,7 +7,14 @@ import { getActiveWorkspaceId, getActiveWorkspaceIds, setActiveWorkspaceIds } fr
 import { BASE_WORKSPACE_ID } from '@/lib/workspaces/workspacesRepo';
 import { getStoredTheme, applyTheme } from '@/lib/theme';
 import { getSidebarCollapsed, setSidebarCollapsed } from '@/lib/sidebarPreference';
-import { getStoredViewRole, setStoredViewRole, hasUserChangedViewRole } from '@/lib/viewRolePreference';
+import {
+  getStoredViewRole,
+  setStoredViewRole,
+  hasUserChangedViewRole,
+  getStoredRoleByCourse,
+  setStoredRoleByCourse,
+  hasUserChangedCourseRole,
+} from '@/lib/viewRolePreference';
 
 // Memoizado a nível de módulo (não React state) — a primeira chamada, de
 // QUALQUER consumidor, em QUALQUER ordem de mount, dispara a leitura real
@@ -87,6 +94,9 @@ async function performSync() {
     if (prefs.activeViewMode && !hasUserChangedViewRole()) {
       setStoredViewRole(prefs.activeViewMode, { syncRemote: false });
     }
+    if (prefs.activeRoleByCourse && !hasUserChangedCourseRole()) {
+      setStoredRoleByCourse(prefs.activeRoleByCourse, { syncRemote: false });
+    }
   } else {
     // Primeiro acesso deste usuário — semeia o Postgres com o que já está
     // neste dispositivo (migração automática e silenciosa, sem precisar de
@@ -104,6 +114,7 @@ async function performSync() {
       collapsed_columns: taskPrefs.collapsedColumns,
       sidebar_collapsed: getSidebarCollapsed(),
       active_view_mode: getStoredViewRole(),
+      active_role_by_course: getStoredRoleByCourse(),
     }).catch(() => {});
     const ids = getActiveWorkspaceIds();
     if (ids[0] !== BASE_WORKSPACE_ID) await upsertUiPreferences({ active_workspace_ids: ids }).catch(() => {});

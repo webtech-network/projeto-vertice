@@ -10,7 +10,7 @@ import AssignmentsTable from './AssignmentsTable';
 import ComposeMessage from './ComposeMessage';
 import MessageList from './MessageList';
 import StudentReport from './StudentReport';
-import { useViewRole } from './ViewRoleProvider';
+import { useRole, useViewRole } from './ViewRoleProvider';
 import { buildStudentRows } from '@/lib/studentReport';
 import {
   canvasKeys,
@@ -57,15 +57,30 @@ export default function CourseWorkspaceTabs({
   focusLatestMessage = false,
 }) {
   const { isStudentView, rolesLoaded } = useViewRole();
-  // Alunos é docente: some para o aluno e também enquanto os papéis carregam.
-  const hideTeacherTabs = isStudentView || !rolesLoaded;
-  const visibleTabs = useMemo(
-    () => (hideTeacherTabs ? TABS.filter((t) => t.key !== 'alunos') : TABS),
-    [hideTeacherTabs],
-  );
+  const { can, rolesFeatureEnabled } = useRole(courseId);
+
+  const visibleTabs = useMemo(() => {
+    if (rolesFeatureEnabled) {
+      if (!rolesLoaded) return TABS.filter((t) => t.key === 'notas');
+      return TABS.filter((t) => {
+        if (t.key === 'mensagens') return can('viewMessages');
+        if (t.key === 'alunos') return can('viewStudents');
+        return true;
+      });
+    }
+    const hideTeacherTabs = isStudentView || !rolesLoaded;
+    return hideTeacherTabs ? TABS.filter((t) => t.key !== 'alunos') : TABS;
+  }, [rolesFeatureEnabled, rolesLoaded, can, isStudentView]);
+
   const [rawTab, setTabState] = useState(TAB_KEYS.includes(initialTab) ? initialTab : 'notas');
-  const tab = isStudentView && rawTab === 'alunos' ? 'notas' : rawTab;
-  const canSeeStudents = rolesLoaded && !isStudentView;
+  const isTabAllowed = visibleTabs.some((t) => t.key === rawTab);
+  const tab = rolesLoaded && !isTabAllowed ? 'notas' : rawTab;
+  const canSeeStudents = rolesFeatureEnabled ? rolesLoaded && can('viewStudents') : rolesLoaded && !isStudentView;
+  const canBroadcastCourseMessage = rolesFeatureEnabled ? can('editQuizzes') : !isStudentView;
+  const canViewStudentAnalytics = rolesFeatureEnabled ? can('viewStudentAnalytics') : !isStudentView;
+  const canSendMessage = rolesFeatureEnabled ? can('sendMessages') : true;
+  const canUseMessageAI = rolesFeatureEnabled ? can('useMessageAI') : true;
+  const canSuggestReply = rolesFeatureEnabled ? can('useAI') : true;
 
   // The open tab must survive a trip to a drill-down page and back (see
   // BackButton.jsx): inline (CourseBrowser) the parent keeps it via
@@ -180,7 +195,7 @@ export default function CourseWorkspaceTabs({
 
         {tab === 'mensagens' && (
           <>
-            <ComposeMessage courseId={courseId} integrations={session.integrations} />
+            {canBroadcastCourseMessage && <ComposeMessage courseId={courseId} integrations={session.integrations} />}
             {conversations.loading && conversations.data.length === 0 ? (
               <p className="lede">Carregando mensagens…</p>
             ) : conversations.error ? (
@@ -195,6 +210,8 @@ export default function CourseWorkspaceTabs({
                 integrations={session.integrations}
                 onArchived={handleArchived}
                 focusLatest={focusLatestMessage}
+                canUseMessageAI={canUseMessageAI}
+                canSuggestReply={canSuggestReply}
               />
             )}
           </>
@@ -212,6 +229,9 @@ export default function CourseWorkspaceTabs({
               courseId={courseId}
               baseUrl={session.baseUrl}
               integrations={session.integrations}
+              canViewAnalytics={canViewStudentAnalytics}
+              canSendMessage={canSendMessage}
+              canUseMessageAI={canUseMessageAI}
             />
           ))}
       </div>

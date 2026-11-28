@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { exchangeCodeForToken } from '@/lib/canvasOAuth';
 import { createClient, getSelf, listSelfEnrollments } from '@/lib/canvasClient';
-import { deriveAppRolesFromEnrollments, mergeRolesMetadata } from '@/lib/courseRoles';
+import { mergeRolesMetadata } from '@/lib/courseRoles';
+import { deriveGranularRolesFromEnrollments } from '@/lib/roles/resolveRoles';
 import { findLinkedAccount } from '@/lib/canvasAccountLink';
 import { createSupabaseAdminClient } from '@/lib/supabaseAdminClient';
 import { createSupabaseServerClient } from '@/lib/supabaseServerClient';
@@ -71,6 +72,8 @@ async function upsertCanvasIntegration(admin, { userId, token, profile, rolesInf
       roles: rolesMetadata.roles ?? [],
       primary_role: rolesMetadata.primary_role ?? null,
       roles_checked_at: rolesMetadata.roles_checked_at ?? null,
+      granular_roles: rolesMetadata.granular_roles ?? [],
+      roles_by_course: rolesMetadata.roles_by_course ?? {},
     },
   });
   if (error) console.error('Falha ao gravar a integração Canvas:', error.message);
@@ -133,7 +136,7 @@ export async function GET(request) {
       console.error('Falha ao buscar o perfil do Canvas:', profileResult.reason?.message);
     }
     if (enrollmentsResult.status === 'fulfilled') {
-      rolesInfo = deriveAppRolesFromEnrollments(enrollmentsResult.value);
+      rolesInfo = deriveGranularRolesFromEnrollments(enrollmentsResult.value);
     } else {
       console.error('Falha ao buscar matrículas do Canvas:', enrollmentsResult.reason?.message);
     }

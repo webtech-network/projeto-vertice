@@ -4,6 +4,7 @@ import { getCanvasIntegrationMeta } from '@/lib/canvasIntegration';
 import { getConfiguredIntegrations } from '@/lib/aiIntegrations';
 import CanvasNotConnected from '@/components/CanvasNotConnected';
 import MessageBrowser from '@/components/MessageBrowser';
+import RoleGuard from '@/components/RoleGuard';
 import InfoHint from '@/components/InfoHint';
 
 // No Canvas data is fetched here anymore — MessageBrowser fetches it
@@ -58,11 +59,20 @@ export default async function MensagensPage() {
         </InfoHint>
       </div>
 
-      <MessageBrowser
-        currentUserId={canvas.providerUserId ? Number(canvas.providerUserId) : null}
-        baseUrl={canvas.baseUrl}
-        integrations={configuredIntegrations}
-      />
+      <RoleGuard
+        action="viewMessages"
+        fallback={
+          <p className="lede">
+            Seu papel atual no Canvas não possui acesso à aba de Mensagens.
+          </p>
+        }
+      >
+        <MessageBrowser
+          currentUserId={canvas.providerUserId ? Number(canvas.providerUserId) : null}
+          baseUrl={canvas.baseUrl}
+          integrations={configuredIntegrations}
+        />
+      </RoleGuard>
     </main>
   );
 }

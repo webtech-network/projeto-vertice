@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireCanvasIntegration } from '@/lib/canvasIntegration';
+import { requireRole } from '@/lib/roles/guard';
 import { listUserCoursesDetailed, listConversations } from '@/lib/canvasClient';
 import { cachedCanvasRead } from '@/lib/canvasServerCache';
 
@@ -9,12 +9,9 @@ import { cachedCanvasRead } from '@/lib/canvasServerCache';
 // render, same fix as /api/canvas/courses.
 const INBOX_MAX_PAGES = 3;
 
-export async function GET() {
-  const { user, canvas } = await requireCanvasIntegration();
-  if (!user) return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
-  if (!canvas) {
-    return NextResponse.json({ error: 'Canvas não conectado. Conecte sua conta em /perfil.' }, { status: 409 });
-  }
+export async function GET(request) {
+  const { user, canvas, error } = await requireRole(request, { action: 'viewMessages' });
+  if (error) return error;
 
   const client = canvas.client;
 

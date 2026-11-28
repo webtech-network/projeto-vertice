@@ -17,7 +17,7 @@ import SidebarMenu from './SidebarMenu';
 import { useMobileNav } from './MobileNavProvider';
 import { getSidebarCollapsed, setSidebarCollapsed } from '@/lib/sidebarPreference';
 import { ensureUiPreferencesSynced } from './UiPreferencesSync';
-import { useViewRole } from './ViewRoleProvider';
+import { useRole, useViewRole } from './ViewRoleProvider';
 import {
   canvasKeys,
   fetchCourses,
@@ -28,9 +28,9 @@ import { STALE } from '@/lib/query/queryClient';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Dashboard', Icon: LayoutDashboard, exact: true },
-  { href: '/courses', label: 'Cursos', Icon: GraduationCap },
+  { href: '/courses', label: 'Cursos', Icon: GraduationCap, requiredAction: 'viewCourses', requiresCanvas: true },
   { href: '/tarefas', label: 'Tarefas', Icon: KanbanSquare },
-  { href: '/mensagens', label: 'Mensagens', Icon: Mail },
+  { href: '/mensagens', label: 'Mensagens', Icon: Mail, requiredAction: 'viewMessages', requiresCanvas: true },
   { href: '/tutorial', label: 'Tutorial', Icon: BookOpen },
 ];
 
@@ -49,7 +49,15 @@ export default function Sidebar() {
   const pathname = usePathname();
   const queryClient = useQueryClient();
   const { viewRole, rolesLoaded } = useViewRole();
+  const { can, canvasConnected, rolesFeatureEnabled } = useRole();
   const [collapsed, setCollapsed] = useState(false);
+
+  const visibleNavItems = NAV_ITEMS.filter((item) => {
+    if (!rolesFeatureEnabled) return true;
+    if (item.requiresCanvas && rolesLoaded && !canvasConnected) return false;
+    if (item.requiredAction && rolesLoaded && !can(item.requiredAction)) return false;
+    return true;
+  });
 
   function prefetchRoute(href) {
     if (href === '/' && rolesLoaded) {
@@ -136,7 +144,7 @@ export default function Sidebar() {
           {collapsed ? <PanelLeftOpen size={22} strokeWidth={1.8} /> : <PanelLeftClose size={22} strokeWidth={1.8} />}
         </button>
         <nav className="sidebar-nav">
-          {NAV_ITEMS.map(({ href, label, Icon, exact }) => {
+          {visibleNavItems.map(({ href, label, Icon, exact }) => {
             const active = exact ? pathname === href : pathname.startsWith(href);
             return (
               <Link

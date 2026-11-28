@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireCanvasIntegration } from '@/lib/canvasIntegration';
+import { requireRole } from '@/lib/roles/guard';
 import {
   listUserCoursesDetailed,
   listConversations,
@@ -18,12 +18,9 @@ import { cachedCanvasRead } from '@/lib/canvasServerCache';
 // longer blocks on this Canvas round-trip before the page can render; the
 // client paints instantly from IndexedDB cache instead, then calls this to
 // refresh in the background.
-export async function GET() {
-  const { user, canvas } = await requireCanvasIntegration();
-  if (!user) return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
-  if (!canvas) {
-    return NextResponse.json({ error: 'Canvas não conectado. Conecte sua conta em /perfil.' }, { status: 409 });
-  }
+export async function GET(request) {
+  const { user, canvas, error } = await requireRole(request, { action: 'viewCourses' });
+  if (error) return error;
 
   const client = canvas.client;
 

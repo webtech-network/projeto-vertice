@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireCanvasIntegration } from '@/lib/canvasIntegration';
+import { requireRole } from '@/lib/roles/guard';
 import { createConversation } from '@/lib/canvasClient';
 
 // Backs StudentMessageModal.jsx's "Enviar mensagem" action on the Alunos
@@ -7,13 +7,9 @@ import { createConversation } from '@/lib/canvasClient';
 // (ComposeMessage.jsx's "send to every active student"), so no chunking is
 // needed: `recipients` is always exactly one id.
 export async function POST(request, { params }) {
-  const { user, canvas } = await requireCanvasIntegration();
-  if (!user) return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
-  if (!canvas) {
-    return NextResponse.json({ error: 'Canvas não conectado. Conecte sua conta em /perfil.' }, { status: 409 });
-  }
-
   const { courseId, userId } = await params;
+  const { canvas, error } = await requireRole(request, { action: 'sendMessages', courseId });
+  if (error) return error;
   const requestBody = await request.json().catch(() => null);
   const { subject, body } = requestBody || {};
 

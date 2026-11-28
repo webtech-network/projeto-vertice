@@ -1,18 +1,12 @@
 import { NextResponse } from 'next/server';
-import { requireCanvasIntegration } from '@/lib/canvasIntegration';
+import { requireRole } from '@/lib/roles/guard';
 import { getConversation, archiveConversation, replyToConversation } from '@/lib/canvasClient';
-
-const NOT_CONNECTED = NextResponse.json(
-  { error: 'Canvas não conectado. Conecte sua conta em /perfil.' },
-  { status: 409 },
-);
 
 // Backs the "expand row" thread view on the messages screens — fetched only
 // when a row is actually expanded, not eagerly for every conversation.
 export async function GET(request, { params }) {
-  const { user, canvas } = await requireCanvasIntegration();
-  if (!user) return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
-  if (!canvas) return NOT_CONNECTED;
+  const { canvas, error } = await requireRole(request, { action: 'viewMessages' });
+  if (error) return error;
 
   const { conversationId } = await params;
 
@@ -26,9 +20,8 @@ export async function GET(request, { params }) {
 
 // Backs the "Arquivar" button on the expanded-row action bar.
 export async function PUT(request, { params }) {
-  const { user, canvas } = await requireCanvasIntegration();
-  if (!user) return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
-  if (!canvas) return NOT_CONNECTED;
+  const { canvas, error } = await requireRole(request, { action: 'sendMessages' });
+  if (error) return error;
 
   const { conversationId } = await params;
 
@@ -41,12 +34,10 @@ export async function PUT(request, { params }) {
 }
 
 // Backs the "Enviar resposta pelo Canvas" action in the AI-assisted reply
-// modal — sends the (professor-edited) suggested reply as a real message on
-// the existing conversation thread.
+// modal — sends the edited reply as a real message on the existing thread.
 export async function POST(request, { params }) {
-  const { user, canvas } = await requireCanvasIntegration();
-  if (!user) return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
-  if (!canvas) return NOT_CONNECTED;
+  const { canvas, error } = await requireRole(request, { action: 'sendMessages' });
+  if (error) return error;
 
   const { conversationId } = await params;
   const requestBody = await request.json().catch(() => null);

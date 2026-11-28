@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAuthorizeUrl } from '@/lib/canvasOAuth';
+import { getAppBaseUrl } from '@/lib/appUrl';
 
 /**
  * Único iniciador do handshake OAuth do Canvas — usado tanto por "Entrar
@@ -14,7 +15,15 @@ import { getAuthorizeUrl } from '@/lib/canvasOAuth';
 export async function GET(request) {
   const isConnectMode = new URL(request.url).searchParams.get('connect') === '1';
   const state = crypto.randomUUID();
-  const response = NextResponse.redirect(getAuthorizeUrl(state));
+  let authorizeUrl;
+  try {
+    authorizeUrl = getAuthorizeUrl(state);
+  } catch (err) {
+    console.error('Erro ao iniciar OAuth do Canvas:', err.message);
+    const target = isConnectMode ? '/perfil?tab=plataformas&canvas=erro' : '/login?error=oauth_falhou';
+    return NextResponse.redirect(new URL(target, getAppBaseUrl()));
+  }
+  const response = NextResponse.redirect(authorizeUrl);
   const cookieOptions = {
     httpOnly: true,
     sameSite: 'lax',

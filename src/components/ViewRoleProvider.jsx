@@ -3,7 +3,19 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useCanvasStatusQuery } from '@/lib/query/canvasQueries';
 import { resolveViewRole } from '@/lib/courseRoles';
-import { getStoredViewRole, setStoredViewRole } from '@/lib/viewRolePreference';
+import {
+  getStoredRoleByCourse,
+  getStoredViewRole,
+  setStoredRoleForCourse,
+  setStoredViewRole,
+} from '@/lib/viewRolePreference';
+import {
+  can as canRole,
+  isRolesFeatureEnabled,
+  isValidRole,
+  toLegacyViewRole,
+} from '@/lib/roles/permissions';
+import { getActiveRole } from '@/lib/roles/activeRole';
 import { ensureUiPreferencesSynced } from './UiPreferencesSync';
 
 const ViewRoleContext = createContext({
@@ -11,11 +23,19 @@ const ViewRoleContext = createContext({
   setViewRole: () => {},
   availableRoles: [],
   canSwitchRole: true,
-  // Estado neutro até os papéis carregarem (rolesLoaded=false): nenhuma das
-  // duas visões é afirmada, para não exibir UI de professor a um aluno.
   isTeacherView: false,
   isStudentView: false,
   rolesLoaded: false,
+  // Campos granulares (ADR-0028)
+  granularRoles: [],
+  rolesByCourse: {},
+  storedRole: null,
+  storedRoleByCourse: {},
+  setGranularRole: () => {},
+  canvasConnected: false,
+  tokenInvalid: false,
+  rolesStale: false,
+  rolesFeatureEnabled: false,
 });
 
 export function useViewRole() {
@@ -23,24 +43,78 @@ export function useViewRole() {
 }
 
 /**
- * Gerencia a visão ativa do usuário ('teacher' | 'student'), combinando:
- * 1. Os papéis detectados no Canvas (integrations.metadata.roles via /api/canvas/status)
- * 2. A preferência individual salva (localStorage + ui_preferences.active_view_mode)
- *
- * Regras (ADR-0027):
- * - Conta exclusivamente 'student' no Canvas: visão fixa em 'student'.
- * - Conta com 'teacher' (sozinho ou com 'student'): pode alternar livremente
- *   entre 'teacher' e 'student' (inclusive para pré-visualizar como aluno).
- * - Conta sem Canvas conectado ou sem roles gravados: usa preferência salva
- *   (default 'teacher' para compatibilidade) e permite alternar.
+ * Hook granular de papel e permissões (ADR-0028).
+ * Aceita `courseId` opcional para resolver o papel no escopo de um curso específico.
+ */
+export function useRole(courseId = null, workspaceCourseIds = null) {
+  const ctx = useContext(ViewRoleContext);
+
+  const resolved = useMemo(() => {
+    if (!ctx.rolesFeatureEnabled) {
+      return {
+        role: ctx.viewRole,
+        scopedRoles: ctx.availableRoles.length > 0 ? ctx.availableRoles : ['teacher'],
+        canSwitch: ctx.canSwitchRole,
+      };
+    }
+    return getActiveRole({
+      granularRoles: ctx.granularRoles,
+      rolesByCourse: ctx.rolesByCourse,
+      courseId,
+      workspaceCourseIds,
+      activeRole: ctx.storedRole,
+      activeRoleByCourse: ctx.storedRoleByCourse,
+      enabled: true,
+    });
+  }, [ctx, courseId, workspaceCourseIds]);
+
+  const setRole = useCallback(
+    (nextRole) => {
+      ctx.setGranularRole(nextRole, courseId);
+    },
+    [ctx, courseId],
+  );
+
+  const can = useCallback(
+    (action) => {
+      if (!ctx.rolesFeatureEnabled) return true;
+      if (!ctx.rolesLoaded) return false;
+      return canRole(resolved.role, action, { enabled: true });
+    },
+    [ctx.rolesFeatureEnabled, ctx.rolesLoaded, resolved.role],
+  );
+
+  return {
+    role: resolved.role,
+    scopedRoles: resolved.scopedRoles,
+    canSwitch: resolved.canSwitch,
+    setRole,
+    can,
+    rolesLoaded: ctx.rolesLoaded,
+    canvasConnected: ctx.canvasConnected,
+    tokenInvalid: ctx.tokenInvalid,
+    rolesStale: ctx.rolesStale,
+    rolesFeatureEnabled: ctx.rolesFeatureEnabled,
+  };
+}
+
+/**
+ * Gerencia a visão ativa do usuário:
+ * - Quando `NEXT_PUBLIC_ROLES_ENABLED !== 'true'`: preserva 100% o comportamento
+ *   do ADR-0027 (`teacher` | `student`).
+ * - Quando `NEXT_PUBLIC_ROLES_ENABLED === 'true'`: ativa os 5 papéis granulares
+ *   do ADR-0028 com escopo global/curso e matriz `can(role, action)`.
  */
 export function ViewRoleProvider({ children }) {
+  const rolesFeatureEnabled = isRolesFeatureEnabled();
   const statusQuery = useCanvasStatusQuery();
   const [storedRole, setStoredRole] = useState(null);
+  const [storedRoleByCourse, setStoredRoleByCourse] = useState({});
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     setStoredRole(getStoredViewRole());
+    setStoredRoleByCourse(getStoredRoleByCourse());
     setHydrated(true);
     let cancelled = false;
     ensureUiPreferencesSynced()
@@ -49,7 +123,10 @@ export function ViewRoleProvider({ children }) {
       })
       .catch(() => {});
 
-    const syncFromStorage = () => setStoredRole(getStoredViewRole());
+    const syncFromStorage = () => {
+      setStoredRole(getStoredViewRole());
+      setStoredRoleByCourse(getStoredRoleByCourse());
+    };
     window.addEventListener('storage', syncFromStorage);
     window.addEventListener('vertice:view-role-change', syncFromStorage);
     return () => {
@@ -64,27 +141,69 @@ export function ViewRoleProvider({ children }) {
     return Array.isArray(roles) ? roles : [];
   }, [statusQuery.data?.roles]);
 
-  // Regras em resolveViewRole (courseRoles.js). Sem status (falha na consulta)
-  // vale o menor privilégio: visão Aluno, sem alternância. Papéis valem mesmo
-  // com token inválido (`connected: false`).
-  const { viewRole, canSwitchRole, isStudentOnly } = useMemo(
+  const granularRoles = useMemo(() => {
+    const roles = statusQuery.data?.granularRoles;
+    if (Array.isArray(roles) && roles.length > 0) return roles;
+    return availableRoles;
+  }, [statusQuery.data?.granularRoles, availableRoles]);
+
+  const rolesByCourse = useMemo(() => {
+    const map = statusQuery.data?.rolesByCourse;
+    return map && typeof map === 'object' ? map : {};
+  }, [statusQuery.data?.rolesByCourse]);
+
+  const canvasConnected = Boolean(statusQuery.data?.connected);
+  const tokenInvalid = Boolean(statusQuery.data?.tokenInvalid);
+  const rolesStale = Boolean(statusQuery.data?.rolesStale);
+
+  const legacyResolved = useMemo(
     () => resolveViewRole({ status: statusQuery.data ?? null, storedRole }),
     [statusQuery.data, storedRole],
   );
 
+  const granularResolved = useMemo(
+    () =>
+      getActiveRole({
+        granularRoles,
+        rolesByCourse,
+        activeRole: storedRole,
+        activeRoleByCourse: storedRoleByCourse,
+        enabled: rolesFeatureEnabled,
+      }),
+    [granularRoles, rolesByCourse, storedRole, storedRoleByCourse, rolesFeatureEnabled],
+  );
+
+  const viewRole = rolesFeatureEnabled ? toLegacyViewRole(granularResolved.role) : legacyResolved.viewRole;
+  const canSwitchRole = rolesFeatureEnabled ? granularResolved.canSwitch : legacyResolved.canSwitchRole;
+
   const setViewRole = useCallback(
     (nextRole) => {
-      if (isStudentOnly && nextRole !== 'student') return;
-      if (nextRole !== 'teacher' && nextRole !== 'student') return;
+      if (!rolesFeatureEnabled) {
+        if (legacyResolved.isStudentOnly && nextRole !== 'student') return;
+        if (nextRole !== 'teacher' && nextRole !== 'student') return;
+      } else if (!isValidRole(nextRole)) {
+        return;
+      }
       setStoredRole(nextRole);
       setStoredViewRole(nextRole);
     },
-    [isStudentOnly],
+    [rolesFeatureEnabled, legacyResolved.isStudentOnly],
   );
 
-  // Carregado = preferência local lida e status do Canvas resolvido (sucesso
-  // ou erro). Não espera o sync remoto de ui_preferences, que pode demorar:
-  // ele só refina a preferência depois. Antes disso a visão é neutra.
+  const setGranularRole = useCallback(
+    (nextRole, courseId = null) => {
+      if (!isValidRole(nextRole)) return;
+      if (courseId != null) {
+        setStoredRoleByCourse((prev) => ({ ...prev, [String(courseId)]: nextRole }));
+        setStoredRoleForCourse(courseId, nextRole);
+        return;
+      }
+      setStoredRole(nextRole);
+      setStoredViewRole(nextRole);
+    },
+    [],
+  );
+
   const rolesLoaded = hydrated && !statusQuery.isLoading;
 
   const value = useMemo(
@@ -96,8 +215,32 @@ export function ViewRoleProvider({ children }) {
       isTeacherView: rolesLoaded && viewRole === 'teacher',
       isStudentView: rolesLoaded && viewRole === 'student',
       rolesLoaded,
+      granularRoles,
+      rolesByCourse,
+      storedRole,
+      storedRoleByCourse,
+      setGranularRole,
+      canvasConnected,
+      tokenInvalid,
+      rolesStale,
+      rolesFeatureEnabled,
     }),
-    [viewRole, setViewRole, availableRoles, canSwitchRole, rolesLoaded],
+    [
+      viewRole,
+      setViewRole,
+      availableRoles,
+      canSwitchRole,
+      rolesLoaded,
+      granularRoles,
+      rolesByCourse,
+      storedRole,
+      storedRoleByCourse,
+      setGranularRole,
+      canvasConnected,
+      tokenInvalid,
+      rolesStale,
+      rolesFeatureEnabled,
+    ],
   );
 
   return <ViewRoleContext.Provider value={value}>{children}</ViewRoleContext.Provider>;

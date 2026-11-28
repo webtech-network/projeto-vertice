@@ -3,6 +3,7 @@ import Topbar from '@/components/Topbar';
 import { MobileNavProvider } from '@/components/MobileNavProvider';
 import { WorkspaceScopeProvider } from '@/components/WorkspaceScopeProvider';
 import { ViewRoleProvider } from '@/components/ViewRoleProvider';
+import CanvasConnectionPopup from '@/components/CanvasConnectionPopup';
 import ServiceWorkerRegistration from '@/components/ServiceWorkerRegistration';
 import UiPreferencesSync from '@/components/UiPreferencesSync';
 import QueryProvider from '@/components/QueryProvider';
@@ -23,6 +24,7 @@ export default async function DashboardLayout({ children }) {
           <MobileNavProvider>
             <ServiceWorkerRegistration />
             <UiPreferencesSync />
+            <CanvasConnectionPopup />
             <div className="dashboard-shell">
               <Sidebar />
               <div className="dashboard-main">

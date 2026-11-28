@@ -8,6 +8,7 @@ import Modal from './Modal';
 import { getCustomPrompt } from '@/lib/customPrompts';
 import { courseMessagesUrl } from '@/lib/canvasLinks';
 import { invalidateAfterMessaging } from '@/lib/query/invalidation';
+import { useRole } from './ViewRoleProvider';
 
 function formatDate(iso) {
   if (!iso) return '—';
@@ -96,7 +97,19 @@ const SORTERS = {
 // `integrations` (from src/lib/aiIntegrations, filtered to active ones with
 // a key configured) powers the "Responder" popup's "Melhorar com IA" action on each expanded
 // row.
-export default function MessageList({ conversations, currentUserId, baseUrl, integrations = [], onArchived, focusLatest = false }) {
+export default function MessageList({
+  conversations,
+  currentUserId,
+  baseUrl,
+  integrations = [],
+  onArchived,
+  focusLatest = false,
+  canUseMessageAI: canUseMessageAIProp,
+  canSuggestReply: canSuggestReplyProp,
+}) {
+  const { role, can, rolesFeatureEnabled } = useRole();
+  const canUseMessageAI = canUseMessageAIProp ?? (rolesFeatureEnabled ? can('useMessageAI') : true);
+  const canSuggestReply = canSuggestReplyProp ?? (rolesFeatureEnabled ? can('useAI') : true);
   const focusedRef = useRef(false);
   const [sort, setSort] = useState({ key: 'date', direction: 'desc' });
   const [expandedIds, setExpandedIds] = useState(() => new Set());
@@ -222,28 +235,51 @@ export default function MessageList({ conversations, currentUserId, baseUrl, int
     const conversation = assist?.conversation;
     if (!conversation) return;
     const draft = assist.text;
+    if (!canSuggestReply && !draft.trim()) return;
     setAssist((prev) => (prev ? { ...prev, generating: true, generateError: null } : prev));
     try {
-      const custom = await getCustomPrompt('suggestReply');
-      const response = await fetch(`/api/ai/integrations/${integrationId}/suggest-reply`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          subject: conversation.subject,
-          sender: senderName(conversation, currentUserId),
-          message: conversation.last_message,
-          guidance: draft,
-          customPromptText: custom?.text,
-          customPromptMode: custom?.mode,
-        }),
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        setAssist((prev) =>
-          prev ? { ...prev, generating: false, generateError: data.error || 'Falha ao gerar sugestão de resposta.' } : prev,
-        );
-      } else {
-        setAssist((prev) => (prev ? { ...prev, generating: false, text: data.reply, sent: false, sendError: null } : prev));
+      if (canSuggestReply) {
+        const custom = await getCustomPrompt('suggestReply');
+        const response = await fetch(`/api/ai/integrations/${integrationId}/suggest-reply`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            subject: conversation.subject,
+            sender: senderName(conversation, currentUserId),
+            message: conversation.last_message,
+            guidance: draft,
+            customPromptText: custom?.text,
+            customPromptMode: custom?.mode,
+          }),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          setAssist((prev) =>
+            prev ? { ...prev, generating: false, generateError: data.error || 'Falha ao gerar sugestão de resposta.' } : prev,
+          );
+        } else {
+          setAssist((prev) => (prev ? { ...prev, generating: false, text: data.reply, sent: false, sendError: null } : prev));
+        }
+      } else if (canUseMessageAI) {
+        const custom = await getCustomPrompt('improveMessage');
+        const response = await fetch(`/api/ai/integrations/${integrationId}/improve-message`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: draft,
+            customPromptText: custom?.text,
+            customPromptMode: custom?.mode,
+            roleContext: role,
+          }),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          setAssist((prev) =>
+            prev ? { ...prev, generating: false, generateError: data.error || 'Falha ao melhorar a mensagem.' } : prev,
+          );
+        } else {
+          setAssist((prev) => (prev ? { ...prev, generating: false, text: data.improved, sent: false, sendError: null } : prev));
+        }
       }
     } catch (err) {
       setAssist((prev) => (prev ? { ...prev, generating: false, generateError: err.message } : prev));
@@ -466,8 +502,11 @@ export default function MessageList({ conversations, currentUserId, baseUrl, int
           preventBackdropClose={Boolean(assist.text.trim())}
         >
           <p className="lede">
-            Escreva sua resposta e envie pelo Canvas. Se quiser, use &quot;Melhorar com IA&quot; para gerar uma resposta
-            do zero a partir da mensagem recebida ou para aprimorar e continuar o que você já escreveu.
+            {canSuggestReply
+              ? 'Escreva sua resposta e envie pelo Canvas. Se quiser, use "Melhorar com IA" para gerar uma resposta do zero a partir da mensagem recebida ou para aprimorar e continuar o que você já escreveu.'
+              : canUseMessageAI
+                ? 'Escreva sua resposta e envie pelo Canvas. Se quiser, use "Melhorar com IA" para corrigir e aprimorar o texto antes de enviar.'
+                : 'Escreva sua resposta e envie pelo Canvas.'}
           </p>
           <label className="compose-message-field">
             <span>Sua resposta</span>
@@ -486,7 +525,7 @@ export default function MessageList({ conversations, currentUserId, baseUrl, int
           )}
 
           <div className="compose-message-actions">
-            {integrations.length > 0 && (
+            {integrations.length > 0 && (canSuggestReply || canUseMessageAI) && (
               <>
             {integrations.length > 1 && (
               <select
@@ -504,7 +543,7 @@ export default function MessageList({ conversations, currentUserId, baseUrl, int
             <button
               type="button"
               className="btn btn-secondary btn-sm"
-              disabled={assist.generating}
+              disabled={assist.generating || (!canSuggestReply && !assist.text.trim())}
               onClick={handleGenerateSuggestion}
             >
               <Wand2 size={15} strokeWidth={1.8} />

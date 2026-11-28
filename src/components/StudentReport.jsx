@@ -149,7 +149,15 @@ const SORTERS = {
   finalScore: (r) => r.finalScore ?? -1,
 };
 
-export default function StudentReport({ rows, courseId, baseUrl, integrations = [] }) {
+export default function StudentReport({
+  rows,
+  courseId,
+  baseUrl,
+  integrations = [],
+  canViewAnalytics = true,
+  canSendMessage = true,
+  canUseMessageAI = true,
+}) {
   const [query, setQuery] = useState('');
   const [messageStudent, setMessageStudent] = useState(null);
   const [sort, setSort] = useState({ key: null, direction: 'asc' });
@@ -168,8 +176,9 @@ export default function StudentReport({ rows, courseId, baseUrl, integrations = 
   const [expandedStudentId, setExpandedStudentId] = useState(null);
 
   // Colunas de análise (Nível de Risco, Última atividade, Tempo de atividade,
-  // Nota atual, Nota final) — visíveis por padrão, ocultáveis em bloco.
-  const [showAnalysis, setShowAnalysis] = useState(true);
+  // Nota atual, Nota final) — visíveis por padrão apenas para papéis docentes.
+  const [showAnalysis, setShowAnalysis] = useState(canViewAnalytics);
+  const effectiveShowAnalysis = canViewAnalytics && showAnalysis;
 
   // Agrupamento por conjunto de grupos do Canvas. `categoryId` '' = sem
   // agrupamento. Os grupos (com ids dos membros) são buscados sob demanda ao
@@ -388,7 +397,7 @@ export default function StudentReport({ rows, courseId, baseUrl, integrations = 
     });
   }
 
-  const columnCount = showAnalysis ? 9 : 4;
+  const columnCount = effectiveShowAnalysis ? 9 : 4;
 
   function toggleSort(key) {
     setSort((prev) => {
@@ -485,40 +494,44 @@ export default function StudentReport({ rows, courseId, baseUrl, integrations = 
           >
             <UserX size={18} strokeWidth={1.8} />
           </button>
-          <button
-            type="button"
-            className={`btn btn-icon ${showAnalysis ? 'btn-primary' : 'btn-secondary'}`}
-            title="Exibir colunas de análise"
-            aria-label="Exibir colunas de análise"
-            aria-pressed={showAnalysis}
-            onClick={() => setShowAnalysis((v) => !v)}
-          >
-            <Columns3 size={18} strokeWidth={1.8} />
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary btn-icon"
-            title={engagement.status === 'loading' ? 'Analisando…' : 'Analisar risco de evasão'}
-            aria-label="Analisar risco de evasão"
-            disabled={engagement.status === 'loading'}
-            onClick={handleAnalyzeEngagement}
-          >
-            <ShieldAlert size={18} strokeWidth={1.8} />
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary btn-icon"
-            title={exporting ? 'Exportando…' : 'Exportar Dados (CSV)'}
-            aria-label="Exportar Dados (CSV)"
-            disabled={exporting}
-            onClick={handleExport}
-          >
-            <Download size={18} strokeWidth={1.8} />
-          </button>
+          {canViewAnalytics && (
+            <>
+              <button
+                type="button"
+                className={`btn btn-icon ${effectiveShowAnalysis ? 'btn-primary' : 'btn-secondary'}`}
+                title="Exibir colunas de análise"
+                aria-label="Exibir colunas de análise"
+                aria-pressed={effectiveShowAnalysis}
+                onClick={() => setShowAnalysis((v) => !v)}
+              >
+                <Columns3 size={18} strokeWidth={1.8} />
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-icon"
+                title={engagement.status === 'loading' ? 'Analisando…' : 'Analisar risco de evasão'}
+                aria-label="Analisar risco de evasão"
+                disabled={engagement.status === 'loading'}
+                onClick={handleAnalyzeEngagement}
+              >
+                <ShieldAlert size={18} strokeWidth={1.8} />
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-icon"
+                title={exporting ? 'Exportando…' : 'Exportar Dados (CSV)'}
+                aria-label="Exportar Dados (CSV)"
+                disabled={exporting}
+                onClick={handleExport}
+              >
+                <Download size={18} strokeWidth={1.8} />
+              </button>
+            </>
+          )}
         </div>
       </div>
 
-      {gradesUnavailable && (
+      {canViewAnalytics && gradesUnavailable && (
         <p className="alert alert-warning" role="alert">
           As notas não estão disponíveis para consulta via API nesta conta Canvas — as colunas de nota ficarão em
           branco para todos os alunos.
@@ -567,7 +580,7 @@ export default function StudentReport({ rows, courseId, baseUrl, integrations = 
                   <SortIcon direction={sort.key === 'enrollmentState' ? sort.direction : null} />
                 </button>
               </th>
-              {showAnalysis && (
+              {effectiveShowAnalysis && (
                 <>
               <th aria-sort={sortAria('riskScore')}>
                 <button type="button" className="th-sort-btn" onClick={() => toggleSort('riskScore')}>
@@ -641,7 +654,7 @@ export default function StudentReport({ rows, courseId, baseUrl, integrations = 
                         '—'
                       )}
                     </td>
-                    {showAnalysis && (
+                    {effectiveShowAnalysis && (
                       <>
                     <td>
                       <RiskLevelPill level={riskResult?.riskLevel} score={riskResult?.score} previousScore={riskResult?.previousScore} />
@@ -694,28 +707,32 @@ export default function StudentReport({ rows, courseId, baseUrl, integrations = 
                       </>
                     )}
                     <td className="actions-cell">
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-icon"
-                        title="Enviar mensagem com IA"
-                        aria-label={`Enviar mensagem com IA para ${row.name}`}
-                        onClick={() => setMessageStudent(row)}
-                      >
-                        <Mail size={18} strokeWidth={1.8} />
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-icon"
-                        title="Situação do aluno"
-                        aria-label={`Ver situação do aluno ${row.name}`}
-                        aria-expanded={expanded}
-                        onClick={() => setExpandedStudentId(expanded ? null : row.id)}
-                      >
-                        <Gauge size={18} strokeWidth={1.8} />
-                      </button>
+                      {canSendMessage && (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-icon"
+                          title={canUseMessageAI ? 'Enviar mensagem com IA' : 'Enviar mensagem'}
+                          aria-label={`Enviar mensagem para ${row.name}`}
+                          onClick={() => setMessageStudent(row)}
+                        >
+                          <Mail size={18} strokeWidth={1.8} />
+                        </button>
+                      )}
+                      {canViewAnalytics && (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-icon"
+                          title="Situação do aluno"
+                          aria-label={`Ver situação do aluno ${row.name}`}
+                          aria-expanded={expanded}
+                          onClick={() => setExpandedStudentId(expanded ? null : row.id)}
+                        >
+                          <Gauge size={18} strokeWidth={1.8} />
+                        </button>
+                      )}
                     </td>
                   </tr>
-                  {expanded && (
+                  {canViewAnalytics && expanded && (
                     <tr className="course-note-row">
                       <td colSpan={columnCount}>
                         <StudentEngagementDashboard
@@ -747,6 +764,7 @@ export default function StudentReport({ rows, courseId, baseUrl, integrations = 
           student={messageStudent}
           courseId={courseId}
           integrations={integrations}
+          canUseMessageAI={canUseMessageAI}
           onClose={() => setMessageStudent(null)}
         />
       )}

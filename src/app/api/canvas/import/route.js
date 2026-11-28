@@ -1,17 +1,17 @@
 import { NextResponse } from 'next/server';
-import { requireCanvasIntegration } from '@/lib/canvasIntegration';
+import { requireRole } from '@/lib/roles/guard';
 import { createQuestion } from '@/lib/canvasClient';
 import { validateStructural, toCanvasPayload } from '@/lib/quizValidation';
 
 export async function POST(request) {
-  const { user, canvas } = await requireCanvasIntegration();
-  if (!user) return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
-  if (!canvas) {
-    return NextResponse.json({ error: 'Canvas não conectado. Conecte sua conta em /perfil.' }, { status: 409 });
-  }
-
   const body = await request.json().catch(() => null);
   const { courseId, quizId, questions } = body || {};
+
+  const { canvas, error } = await requireRole(request, {
+    action: 'importQuestions',
+    courseId: courseId ?? null,
+  });
+  if (error) return error;
 
   if (!courseId || !quizId || !Array.isArray(questions) || questions.length === 0) {
     return NextResponse.json(
