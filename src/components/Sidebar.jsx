@@ -48,11 +48,11 @@ const NAV_ITEMS = [
 export default function Sidebar() {
   const pathname = usePathname();
   const queryClient = useQueryClient();
-  const { viewRole } = useViewRole();
+  const { viewRole, rolesLoaded } = useViewRole();
   const [collapsed, setCollapsed] = useState(false);
 
   function prefetchRoute(href) {
-    if (href === '/') {
+    if (href === '/' && rolesLoaded) {
       queryClient.prefetchQuery({
         queryKey: canvasKeys.dashboardSummary(viewRole),
         queryFn: () => fetchDashboardSummary(viewRole),
@@ -136,7 +136,7 @@ export default function Sidebar() {
           {collapsed ? <PanelLeftOpen size={22} strokeWidth={1.8} /> : <PanelLeftClose size={22} strokeWidth={1.8} />}
         </button>
         <nav className="sidebar-nav">
-          {NAV_ITEMS.filter((item) => !item.roles || item.roles.includes(viewRole)).map(({ href, label, Icon, exact }) => {
+          {NAV_ITEMS.map(({ href, label, Icon, exact }) => {
             const active = exact ? pathname === href : pathname.startsWith(href);
             return (
               <Link

@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useCanvasStatusQuery } from '@/lib/query/canvasQueries';
+import { resolveViewRole } from '@/lib/courseRoles';
 import { getStoredViewRole, setStoredViewRole } from '@/lib/viewRolePreference';
 import { ensureUiPreferencesSynced } from './UiPreferencesSync';
 
@@ -10,7 +11,9 @@ const ViewRoleContext = createContext({
   setViewRole: () => {},
   availableRoles: [],
   canSwitchRole: true,
-  isTeacherView: true,
+  // Estado neutro até os papéis carregarem (rolesLoaded=false): nenhuma das
+  // duas visões é afirmada, para não exibir UI de professor a um aluno.
+  isTeacherView: false,
   isStudentView: false,
   rolesLoaded: false,
 });
@@ -34,9 +37,11 @@ export function useViewRole() {
 export function ViewRoleProvider({ children }) {
   const statusQuery = useCanvasStatusQuery();
   const [storedRole, setStoredRole] = useState(null);
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     setStoredRole(getStoredViewRole());
+    setHydrated(true);
     let cancelled = false;
     ensureUiPreferencesSynced()
       .then(() => {
@@ -59,22 +64,13 @@ export function ViewRoleProvider({ children }) {
     return Array.isArray(roles) ? roles : [];
   }, [statusQuery.data?.roles]);
 
-  const isStudentOnly =
-    statusQuery.data?.connected &&
-    availableRoles.length > 0 &&
-    !availableRoles.includes('teacher') &&
-    availableRoles.includes('student');
-
-  const canSwitchRole = !isStudentOnly;
-
-  const viewRole = useMemo(() => {
-    if (isStudentOnly) return 'student';
-    if (storedRole === 'teacher' || storedRole === 'student') return storedRole;
-    if (statusQuery.data?.primaryRole === 'student' || statusQuery.data?.primaryRole === 'teacher') {
-      return statusQuery.data.primaryRole;
-    }
-    return 'teacher';
-  }, [isStudentOnly, storedRole, statusQuery.data?.primaryRole]);
+  // Regras em resolveViewRole (courseRoles.js). Sem status (falha na consulta)
+  // vale o menor privilégio: visão Aluno, sem alternância. Papéis valem mesmo
+  // com token inválido (`connected: false`).
+  const { viewRole, canSwitchRole, isStudentOnly } = useMemo(
+    () => resolveViewRole({ status: statusQuery.data ?? null, storedRole }),
+    [statusQuery.data, storedRole],
+  );
 
   const setViewRole = useCallback(
     (nextRole) => {
@@ -86,17 +82,22 @@ export function ViewRoleProvider({ children }) {
     [isStudentOnly],
   );
 
+  // Carregado = preferência local lida e status do Canvas resolvido (sucesso
+  // ou erro). Não espera o sync remoto de ui_preferences, que pode demorar:
+  // ele só refina a preferência depois. Antes disso a visão é neutra.
+  const rolesLoaded = hydrated && !statusQuery.isLoading;
+
   const value = useMemo(
     () => ({
       viewRole,
       setViewRole,
       availableRoles,
       canSwitchRole,
-      isTeacherView: viewRole === 'teacher',
-      isStudentView: viewRole === 'student',
-      rolesLoaded: !statusQuery.isLoading,
+      isTeacherView: rolesLoaded && viewRole === 'teacher',
+      isStudentView: rolesLoaded && viewRole === 'student',
+      rolesLoaded,
     }),
-    [viewRole, setViewRole, availableRoles, canSwitchRole, statusQuery.isLoading],
+    [viewRole, setViewRole, availableRoles, canSwitchRole, rolesLoaded],
   );
 
   return <ViewRoleContext.Provider value={value}>{children}</ViewRoleContext.Provider>;

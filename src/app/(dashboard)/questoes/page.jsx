@@ -1,6 +1,7 @@
 import { getSupabaseUser } from '@/lib/supabaseServerClient';
 import { getConfiguredIntegrations } from '@/lib/aiIntegrations';
 import QuestionGenerator from '@/components/QuestionGenerator';
+import TeacherOnlyGuard from '@/components/TeacherOnlyGuard';
 
 export default async function QuestoesPage() {
   const { user } = await getSupabaseUser();
@@ -11,11 +12,13 @@ export default async function QuestoesPage() {
   const configuredIntegrations = await getConfiguredIntegrations(user.id);
 
   return (
-    <main className="page">
-      <h1>Questões</h1>
-      <p className="lede">Gere questões no padrão ENADE com IA, revise e salve um arquivo pronto para importar.</p>
+    <TeacherOnlyGuard>
+      <main className="page">
+        <h1>Questões</h1>
+        <p className="lede">Gere questões no padrão ENADE com IA, revise e salve um arquivo pronto para importar.</p>
 
-      <QuestionGenerator integrations={configuredIntegrations} />
-    </main>
+        <QuestionGenerator integrations={configuredIntegrations} />
+      </main>
+    </TeacherOnlyGuard>
   );
 }

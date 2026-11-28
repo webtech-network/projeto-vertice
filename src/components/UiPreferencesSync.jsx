@@ -7,7 +7,7 @@ import { getActiveWorkspaceId, getActiveWorkspaceIds, setActiveWorkspaceIds } fr
 import { BASE_WORKSPACE_ID } from '@/lib/workspaces/workspacesRepo';
 import { getStoredTheme, applyTheme } from '@/lib/theme';
 import { getSidebarCollapsed, setSidebarCollapsed } from '@/lib/sidebarPreference';
-import { getStoredViewRole, setStoredViewRole } from '@/lib/viewRolePreference';
+import { getStoredViewRole, setStoredViewRole, hasUserChangedViewRole } from '@/lib/viewRolePreference';
 
 // Memoizado a nível de módulo (não React state) — a primeira chamada, de
 // QUALQUER consumidor, em QUALQUER ordem de mount, dispara a leitura real
@@ -84,7 +84,7 @@ async function performSync() {
       collapsedColumns: prefs.collapsedColumns,
     });
     setSidebarCollapsed(Boolean(prefs.sidebarCollapsed));
-    if (prefs.activeViewMode) {
+    if (prefs.activeViewMode && !hasUserChangedViewRole()) {
       setStoredViewRole(prefs.activeViewMode, { syncRemote: false });
     }
   } else {

@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server';
 import { exchangeCodeForToken } from '@/lib/canvasOAuth';
 import { createClient, getSelf, listSelfEnrollments } from '@/lib/canvasClient';
-import { deriveAppRolesFromEnrollments } from '@/lib/courseRoles';
+import { deriveAppRolesFromEnrollments, mergeRolesMetadata } from '@/lib/courseRoles';
 import { findLinkedAccount } from '@/lib/canvasAccountLink';
 import { createSupabaseAdminClient } from '@/lib/supabaseAdminClient';
 import { createSupabaseServerClient } from '@/lib/supabaseServerClient';
 import { getAppBaseUrl } from '@/lib/appUrl';
+import { getCanvasIntegrationMeta } from '@/lib/canvasIntegration';
+import { invalidateUserCanvasCache } from '@/lib/canvasServerCache';
 
 /**
  * Bridge de login do Canvas (Opção B do plano da Fase 1) — CONFIRMADA como
@@ -43,6 +45,18 @@ import { getAppBaseUrl } from '@/lib/appUrl';
  * vínculo, cada e-mail continua sendo uma conta Supabase separada.
  */
 async function upsertCanvasIntegration(admin, { userId, token, profile, rolesInfo, canvasBaseUrl }) {
+  // `rolesInfo` é null quando a consulta de matrículas falhou: nesse caso os
+  // papéis já gravados são preservados (mergeRolesMetadata), nunca zerados.
+  let existing = null;
+  if (!rolesInfo) {
+    try {
+      existing = (await getCanvasIntegrationMeta(userId))?.metadata ?? null;
+    } catch (err) {
+      console.error('Falha ao ler papéis já gravados do Canvas:', err.message);
+    }
+  }
+  const rolesMetadata = mergeRolesMetadata(existing, rolesInfo);
+
   const { error } = await admin.rpc('upsert_integration_tokens', {
     p_user_id: userId,
     p_provider: 'canvas',
@@ -54,11 +68,14 @@ async function upsertCanvasIntegration(admin, { userId, token, profile, rolesInf
     p_access_token_expires_at: new Date(Date.now() + token.expires_in * 1000).toISOString(),
     p_metadata: {
       base_url: canvasBaseUrl,
-      roles: rolesInfo?.roles ?? [],
-      primary_role: rolesInfo?.primaryRole ?? null,
+      roles: rolesMetadata.roles ?? [],
+      primary_role: rolesMetadata.primary_role ?? null,
+      roles_checked_at: rolesMetadata.roles_checked_at ?? null,
     },
   });
   if (error) console.error('Falha ao gravar a integração Canvas:', error.message);
+  // Novo login/token: descarta leituras em cache do usuário (cursos etc.).
+  invalidateUserCanvasCache(userId);
 }
 
 export async function GET(request) {
@@ -103,7 +120,7 @@ export async function GET(request) {
   // Supabase, só no modo login), avatar e papéis (matrículas ativas no
   // Canvas — ADR-0027); nada trava se isto falhar.
   let profile = null;
-  let rolesInfo = { roles: [], primaryRole: null };
+  let rolesInfo = null; // null = não foi possível consultar (preserva papéis salvos)
   try {
     const client = createClient({ baseUrl: canvasBaseUrl, token: token.access_token });
     const [profileResult, enrollmentsResult] = await Promise.allSettled([

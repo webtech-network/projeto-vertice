@@ -5,7 +5,16 @@ import { Presentation, ShieldAlert } from 'lucide-react';
 import { useViewRole } from './ViewRoleProvider';
 
 export default function TeacherOnlyGuard({ courseId, children }) {
-  const { isStudentView, canSwitchRole, setViewRole } = useViewRole();
+  const { isStudentView, canSwitchRole, setViewRole, rolesLoaded } = useViewRole();
+
+  // Enquanto os papéis não carregam, nada de docente é montado.
+  if (!rolesLoaded) {
+    return (
+      <main className="page">
+        <p className="lede" role="status">Verificando permissões…</p>
+      </main>
+    );
+  }
 
   if (!isStudentView) {
     return children;

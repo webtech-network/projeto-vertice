@@ -32,7 +32,10 @@ export default function CanvasConnection() {
         const response = await fetch('/api/canvas/status');
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Falha ao consultar a conexão com o Canvas.');
-        if (!cancelled) setStatus(data);
+        if (!cancelled) {
+          setStatus(data);
+          if (data.tokenInvalid) setError('O token do Canvas expirou ou foi revogado. Reconecte sua conta.');
+        }
       } catch (err) {
         if (!cancelled) setError(err.message);
       } finally {

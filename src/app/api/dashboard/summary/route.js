@@ -53,8 +53,18 @@ export async function GET(request) {
   // No modo aluno (ou híbrido), todo/missing não dependem da lista de cursos
   // e já começam em paralelo com `userCourses` (que agora compartilha o cache
   // curto no servidor com /api/canvas/courses e /api/canvas/messages).
-  const todoPromise = isTeacherMode ? Promise.resolve([]) : listStudentTodo(client);
-  const missingPromise = isTeacherMode ? Promise.resolve([]) : listMissingSubmissions(client);
+  // Promises criadas antes de qualquer `await` e já com handler anexado
+  // (.then(ok, err)): se rejeitarem enquanto `userCourses` ainda carrega (ou
+  // se a rota devolver 502 antes do allSettled), não viram unhandled rejection.
+  const settled = (promise) =>
+    promise.then(
+      (value) => ({ status: 'fulfilled', value }),
+      (reason) => ({ status: 'rejected', reason }),
+    );
+  const todoPromise = isTeacherMode ? Promise.resolve({ status: 'fulfilled', value: [] }) : settled(listStudentTodo(client));
+  const missingPromise = isTeacherMode
+    ? Promise.resolve({ status: 'fulfilled', value: [] })
+    : settled(listMissingSubmissions(client));
 
   let rawCourses;
   try {
@@ -77,15 +87,19 @@ export async function GET(request) {
   const courses = filterActiveFavoriteCourses(rawCourses);
   const errors = [];
 
-  const [messagesResult, assignmentsResult, todoResult, missingResult] = await Promise.allSettled([
-    courses.length
-      ? listConversations(client, { filter: courses.map((c) => `course_${c.id}`), scope: 'unread' })
-      : Promise.resolve([]),
-    courses.length
-      ? mapWithConcurrency(courses, 6, (c) =>
-          cachedCanvasRead(user.id, `assignments:${c.id}`, () => listAssignments(client, c.id)),
-        ).then((lists) => lists.flat())
-      : Promise.resolve([]),
+  const [messagesResult, assignmentsResult, todoResult, missingResult] = await Promise.all([
+    settled(
+      courses.length
+        ? listConversations(client, { filter: courses.map((c) => `course_${c.id}`), scope: 'unread' })
+        : Promise.resolve([]),
+    ),
+    settled(
+      courses.length
+        ? mapWithConcurrency(courses, 6, (c) =>
+            cachedCanvasRead(user.id, `assignments:${c.id}`, () => listAssignments(client, c.id)),
+          ).then((lists) => lists.flat())
+        : Promise.resolve([]),
+    ),
     todoPromise,
     missingPromise,
   ]);

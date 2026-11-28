@@ -79,7 +79,8 @@ export function createClient({ baseUrl, token, onUnauthorized }) {
   return instance;
 }
 
-async function fetchAllPages(client, url, params, { maxPages = Infinity } = {}) {
+// `meta` (opcional) recebe `hasMore: true` se parou em `maxPages` com mais páginas disponíveis.
+async function fetchAllPages(client, url, params, { maxPages = Infinity, meta } = {}) {
   let results = [];
   let nextUrl = url;
   let nextParams = params;
@@ -93,6 +94,7 @@ async function fetchAllPages(client, url, params, { maxPages = Infinity } = {}) 
     nextUrl = parseLinkHeader(response.headers.link).next || null;
   }
 
+  if (meta) meta.hasMore = Boolean(nextUrl);
   return results;
 }
 
@@ -373,7 +375,7 @@ export async function createQuestion(client, courseId, quizId, payload) {
  * "messages for this course". Excludes archived conversations by default,
  * same as the default (no `scope`) Inbox view in Canvas's own UI.
  */
-export async function listConversations(client, { filter, scope, maxPages } = {}) {
+export async function listConversations(client, { filter, scope, maxPages, meta } = {}) {
   return fetchAllPages(
     client,
     '/conversations',
@@ -382,7 +384,7 @@ export async function listConversations(client, { filter, scope, maxPages } = {}
       ...(scope ? { scope } : {}),
       ...(filter && filter.length ? { 'filter[]': filter } : {}),
     },
-    { maxPages },
+    { maxPages, meta },
   );
 }
 

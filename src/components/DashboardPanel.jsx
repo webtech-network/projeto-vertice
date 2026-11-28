@@ -25,12 +25,12 @@ const EMPTY_SUMMARY = {
 // passou da faixa `live`. Primeira visita (sem cache algum) mostra o estado de
 // carregamento em vez de números vazios; erro só aparece se não há cache.
 export default function DashboardPanel() {
-  const { viewRole, isTeacherView, isStudentView } = useViewRole();
-  const query = useDashboardSummaryQuery(viewRole);
+  const { viewRole, isTeacherView, isStudentView, rolesLoaded } = useViewRole();
+  const query = useDashboardSummaryQuery(viewRole, { enabled: rolesLoaded });
   const { hasData, stale, initialLoading } = cacheStatus(query);
   const summary = query.data ?? EMPTY_SUMMARY;
   const error = query.error?.message;
-  const showLoading = initialLoading;
+  const showLoading = initialLoading || !rolesLoaded;
   const hasCache = hasData;
 
   return (

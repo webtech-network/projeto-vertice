@@ -56,13 +56,16 @@ export default function CourseWorkspaceTabs({
   focusNearest = false,
   focusLatestMessage = false,
 }) {
-  const { isStudentView } = useViewRole();
+  const { isStudentView, rolesLoaded } = useViewRole();
+  // Alunos é docente: some para o aluno e também enquanto os papéis carregam.
+  const hideTeacherTabs = isStudentView || !rolesLoaded;
   const visibleTabs = useMemo(
-    () => (isStudentView ? TABS.filter((t) => t.key !== 'alunos') : TABS),
-    [isStudentView],
+    () => (hideTeacherTabs ? TABS.filter((t) => t.key !== 'alunos') : TABS),
+    [hideTeacherTabs],
   );
   const [rawTab, setTabState] = useState(TAB_KEYS.includes(initialTab) ? initialTab : 'notas');
   const tab = isStudentView && rawTab === 'alunos' ? 'notas' : rawTab;
+  const canSeeStudents = rolesLoaded && !isStudentView;
 
   // The open tab must survive a trip to a drill-down page and back (see
   // BackButton.jsx): inline (CourseBrowser) the parent keeps it via
@@ -85,7 +88,7 @@ export default function CourseWorkspaceTabs({
     loading: cacheStatus(assignmentsQuery).initialLoading,
   };
 
-  const studentsQuery = useCourseStudentsQuery(courseId, { enabled: tab === 'alunos' });
+  const studentsQuery = useCourseStudentsQuery(courseId, { enabled: tab === 'alunos' && canSeeStudents });
   const students = { data: studentsQuery.data ?? [], loading: cacheStatus(studentsQuery).initialLoading };
   const studentRows = useMemo(() => buildStudentRows(studentsQuery.data ?? []), [studentsQuery.data]);
 
@@ -197,7 +200,9 @@ export default function CourseWorkspaceTabs({
           </>
         )}
 
-        {!isStudentView &&
+        {tab === 'alunos' && !rolesLoaded && <p className="lede">Verificando permissões…</p>}
+
+        {canSeeStudents &&
           tab === 'alunos' &&
           (students.loading && studentRows.length === 0 ? (
             <p className="lede">Carregando alunos…</p>

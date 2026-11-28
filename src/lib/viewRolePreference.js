@@ -3,6 +3,14 @@ import { upsertUiPreferences } from '@/lib/uiPreferences';
 export const VIEW_ROLE_KEY = 'vertice:active-view-role';
 const VALID_ROLES = new Set(['teacher', 'student']);
 
+// Marca que o usuário trocou a visão neste carregamento de página. A
+// sincronização inicial de ui_preferences (assíncrona) não deve sobrescrever
+// essa escolha mais recente com o valor antigo vindo do banco.
+let userChangedViewRole = false;
+export function hasUserChangedViewRole() {
+  return userChangedViewRole;
+}
+
 export function getStoredViewRole() {
   if (typeof window === 'undefined') return null;
   try {
@@ -21,6 +29,7 @@ export function setStoredViewRole(role, { syncRemote = true } = {}) {
     // best-effort
   }
   if (syncRemote) {
+    userChangedViewRole = true;
     upsertUiPreferences({ active_view_mode: role }).catch(() => {});
   }
   window.dispatchEvent(new Event('vertice:view-role-change'));

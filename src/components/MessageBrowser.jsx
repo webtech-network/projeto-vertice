@@ -147,6 +147,13 @@ export default function MessageBrowser({ currentUserId, baseUrl, integrations })
         </p>
       )}
 
+      {inboxQuery.data?.truncated && (
+        <p className="alert alert-warning" role="status">
+          Mostrando apenas as 300 conversas mais recentes da caixa de entrada; mensagens mais antigas não foram
+          carregadas. Use o Canvas para ver o histórico completo.
+        </p>
+      )}
+
       {visibleGroups.length === 0 ? (
         <p className="lede">Nenhuma mensagem encontrada.</p>
       ) : (

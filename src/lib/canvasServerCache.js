@@ -26,7 +26,16 @@ function evictIfNeeded() {
   }
 }
 
-export async function cachedCanvasRead(userId, key, fetcher, { ttlMs = DEFAULT_TTL_MS } = {}) {
+// Cada chamador recebe sua própria cópia: um consumidor que muta o resultado
+// (sort, push...) não corrompe o cache nem os demais chamadores. Os valores
+// são JSON da API do Canvas, então structuredClone é seguro.
+const cloneValue = (value) => (value === undefined || value === null ? value : structuredClone(value));
+
+export async function cachedCanvasRead(userId, key, fetcher, options) {
+  return cloneValue(await readShared(userId, key, fetcher, options));
+}
+
+async function readShared(userId, key, fetcher, { ttlMs = DEFAULT_TTL_MS } = {}) {
   if (!userId) return fetcher();
   const fullKey = makeKey(userId, key);
   const now = Date.now();
@@ -44,12 +53,15 @@ export async function cachedCanvasRead(userId, key, fetcher, { ttlMs = DEFAULT_T
   const promise = Promise.resolve()
     .then(fetcher)
     .then((value) => {
+      // Invalidado enquanto estava em voo (novo login, desconexão): o valor é do
+      // token antigo; entrega a quem esperava, mas não cacheia.
+      if (inFlightStore.get(fullKey) !== promise) return value;
       cacheStore.set(fullKey, { value, expiresAt: Date.now() + ttlMs });
       evictIfNeeded();
       return value;
     })
     .finally(() => {
-      inFlightStore.delete(fullKey);
+      if (inFlightStore.get(fullKey) === promise) inFlightStore.delete(fullKey);
     });
 
   inFlightStore.set(fullKey, promise);
@@ -61,5 +73,8 @@ export function invalidateUserCanvasCache(userId, keyPrefix = '') {
   const prefix = `${userId}:${keyPrefix}`;
   for (const k of cacheStore.keys()) {
     if (k.startsWith(prefix)) cacheStore.delete(k);
+  }
+  for (const k of inFlightStore.keys()) {
+    if (k.startsWith(prefix)) inFlightStore.delete(k);
   }
 }

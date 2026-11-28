@@ -46,3 +46,40 @@ export function deriveAppRolesFromEnrollments(enrollments = []) {
     primaryRole: ordered[0] ?? null,
   };
 }
+
+// Papéis gravados em `integrations.metadata` expiram após este prazo; passado
+// isso, /api/canvas/status reconsulta as matrículas no Canvas.
+export const ROLES_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+export function rolesAreStale(metadata, now = Date.now()) {
+  const checkedAt = metadata?.roles_checked_at ? Date.parse(metadata.roles_checked_at) : NaN;
+  return !Number.isFinite(checkedAt) || now - checkedAt > ROLES_MAX_AGE_MS;
+}
+
+// Combina os papéis recém-consultados (`fresh`, ou null se a consulta falhou)
+// com o metadata já gravado. Consulta falha nunca apaga papéis existentes.
+export function mergeRolesMetadata(existing, fresh, now = new Date()) {
+  const base = existing ?? {};
+  if (!fresh) return { ...base };
+  return {
+    ...base,
+    roles: fresh.roles,
+    primary_role: fresh.primaryRole,
+    roles_checked_at: now.toISOString(),
+  };
+}
+
+// Decide a visão ativa a partir dos dados disponíveis (função pura, testável).
+//  - `status`: payload de /api/canvas/status (ou null se falhou/ainda não veio).
+//  - `storedRole`: preferência salva do usuário.
+// Sem status (falha), vale o menor privilégio: 'student' e sem alternância.
+export function resolveViewRole({ status, storedRole }) {
+  if (!status) return { viewRole: 'student', canSwitchRole: false, isStudentOnly: false };
+  const roles = Array.isArray(status.roles) ? status.roles : [];
+  const isStudentOnly = roles.length > 0 && !roles.includes('teacher') && roles.includes('student');
+  if (isStudentOnly) return { viewRole: 'student', canSwitchRole: false, isStudentOnly };
+  let viewRole = 'teacher';
+  if (storedRole === 'teacher' || storedRole === 'student') viewRole = storedRole;
+  else if (status.primaryRole === 'student' || status.primaryRole === 'teacher') viewRole = status.primaryRole;
+  return { viewRole, canSwitchRole: true, isStudentOnly };
+}

@@ -210,11 +210,12 @@ export function useConfiguredAiIntegrationsQuery({ enabled = true } = {}) {
   });
 }
 
-export function useDashboardSummaryQuery(role = 'teacher') {
+export function useDashboardSummaryQuery(role = 'teacher', { enabled = true } = {}) {
   return useQuery({
     queryKey: canvasKeys.dashboardSummary(role),
     queryFn: () => fetchDashboardSummary(role),
     staleTime: STALE.live,
+    enabled,
   });
 }
 

@@ -7,6 +7,8 @@ import { cachedCanvasRead } from '@/lib/canvasServerCache';
 // moved out of mensagens/page.jsx (a Server Component) so navigating to
 // /mensagens no longer blocks on this Canvas round-trip before the page can
 // render, same fix as /api/canvas/courses.
+const INBOX_MAX_PAGES = 3;
+
 export async function GET() {
   const { user, canvas } = await requireCanvasIntegration();
   if (!user) return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
@@ -20,7 +22,8 @@ export async function GET() {
   // paralelo com `userCourses` (que compartilha o cache curto do servidor) e
   // limita a 3 páginas (até 300 conversas mais recentes) para não paginar
   // anos de histórico a cada abertura de /mensagens.
-  const allResultPromise = listConversations(client, { maxPages: 3 }).then(
+  const inboxMeta = {};
+  const allResultPromise = listConversations(client, { maxPages: INBOX_MAX_PAGES, meta: inboxMeta }).then(
     (value) => ({ status: 'fulfilled', value }),
     (reason) => ({ status: 'rejected', reason }),
   );
@@ -71,5 +74,9 @@ export async function GET() {
     loadError = loadError || CONVERSATIONS_ERROR;
   }
 
-  return NextResponse.json({ courses: favoriteCourses, conversations, loadError });
+  // Se a busca geral atingiu o teto de páginas, pode haver conversas mais
+  // antigas não carregadas — sinaliza para a UI avisar em vez de truncar em silêncio.
+  const truncated = allResult.status === 'fulfilled' && inboxMeta.hasMore === true;
+
+  return NextResponse.json({ courses: favoriteCourses, conversations, loadError, truncated });
 }
