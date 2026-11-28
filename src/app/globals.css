@@ -661,6 +661,36 @@ a {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.workspace-multiselect-row .task-detail-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  white-space: normal;
+  line-height: 1.35;
+  width: 100%;
+  cursor: pointer;
+}
+.workspace-multiselect-row .task-detail-checkbox input[type='checkbox'] {
+  margin-top: 0.2rem;
+  flex-shrink: 0;
+}
+.workspace-edit-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.workspace-edit-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.workspace-edit-controls .search-input {
+  flex: 1 1 180px;
+  min-width: 0;
 }
 
 @media (max-width: 640px) {

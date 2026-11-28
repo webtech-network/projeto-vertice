@@ -69,7 +69,10 @@ async function assertUniqueWorkspaceName(name, excludeId = null) {
 }
 
 export async function createWorkspace({ name, color = null }) {
-  const trimmedName = name.trim();
+  const trimmedName = String(name ?? '').trim();
+  if (!trimmedName) {
+    throw new Error('Informe um nome para o workspace.');
+  }
   await assertUniqueWorkspaceName(trimmedName);
   const supabase = createSupabaseBrowserClient();
   const { data, error } = await supabase.from('workspaces').insert({ name: trimmedName, color }).select().single();
@@ -81,7 +84,10 @@ export async function updateWorkspace(id, patch) {
   assertNotBase(id);
   const row = {};
   if ('name' in patch) {
-    const trimmedName = patch.name.trim();
+    const trimmedName = String(patch.name ?? '').trim();
+    if (!trimmedName) {
+      throw new Error('Informe um nome para o workspace.');
+    }
     await assertUniqueWorkspaceName(trimmedName, id);
     row.name = trimmedName;
   }

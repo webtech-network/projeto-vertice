@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, FolderKanban, GraduationCap } from 'lucide-react';
+import { Check, FolderKanban, GraduationCap, List, Star } from 'lucide-react';
 import Modal from './Modal';
 import { useWorkspaceScope } from './WorkspaceScopeProvider';
 import { listProjects } from '@/lib/tasks/projectsRepo';
@@ -29,8 +29,10 @@ export default function WorkspaceEditModal({ workspace, onClose }) {
 
   const [tab, setTab] = useState('project');
   const [query, setQuery] = useState('');
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [projects, setProjects] = useState([]);
   const [courses, setCourses] = useState([]);
+  const [coursesLoaded, setCoursesLoaded] = useState(false);
   const [loadingCourses, setLoadingCourses] = useState(false);
 
   const [selectedProjectIds, setSelectedProjectIds] = useState(() => getResourceIdsForWorkspace(workspace.id, 'project'));
@@ -40,25 +42,44 @@ export default function WorkspaceEditModal({ workspace, onClose }) {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    listProjects().then((all) => setProjects(all.filter((p) => !p.deletedAt)));
+    let cancelled = false;
+    listProjects()
+      .then((all) => {
+        if (!cancelled) setProjects(all.filter((p) => !p.deletedAt));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Lazy, same as ProjectFormModal.jsx's own course fetch — only hit once
   // the Cursos tab is actually opened. Scoped to publicados (isPublished,
   // dashboard.js), incluindo cursos não favoritados, com favoritos primeiro.
   useEffect(() => {
-    if (tab !== 'course' || courses.length > 0) return;
+    if (tab !== 'course' || coursesLoaded) return;
+    let cancelled = false;
     setLoadingCourses(true);
     listCoursesCached()
-      .then((all) =>
+      .then((all) => {
+        if (cancelled) return;
         setCourses(
           all
             .filter(isPublished)
             .sort((a, b) => (a.is_favorite === b.is_favorite ? 0 : a.is_favorite ? -1 : 1)),
-        ),
-      )
-      .finally(() => setLoadingCourses(false));
-  }, [tab, courses.length]);
+        );
+        setCoursesLoaded(true);
+      })
+      .catch(() => {
+        if (!cancelled) setCoursesLoaded(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingCourses(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, coursesLoaded]);
 
   function switchTab(key) {
     setTab(key);
@@ -93,7 +114,10 @@ export default function WorkspaceEditModal({ workspace, onClose }) {
 
   const term = query.trim().toLowerCase();
   const filteredProjects = projects.filter((p) => !term || p.name.toLowerCase().includes(term));
-  const filteredCourses = courses.filter((c) => !term || c.name?.toLowerCase().includes(term));
+  const filteredCourses = courses.filter((c) => {
+    if (onlyFavorites && !c.is_favorite) return false;
+    return !term || c.name?.toLowerCase().includes(term);
+  });
 
   return (
     <Modal title={`Editar ambiente "${workspace.name}"`} onClose={onClose} preventBackdropClose={Boolean(name.trim())}>
@@ -135,7 +159,7 @@ export default function WorkspaceEditModal({ workspace, onClose }) {
           </div>
         </label>
 
-        <label className="compose-message-field">
+        <div className="compose-message-field">
           <span>Associações</span>
           <div className="tab-folder" role="tablist" aria-label="Tipo de item a associar">
             {TABS.map(({ key, label, Icon }) => (
@@ -153,15 +177,37 @@ export default function WorkspaceEditModal({ workspace, onClose }) {
             ))}
           </div>
 
-          <div className="tab-folder-panel" role="tabpanel">
-            <input
-              type="search"
-              className="search-input"
-              placeholder={`Pesquisar ${tab === 'project' ? 'projetos' : 'cursos'}...`}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              aria-label={`Pesquisar ${tab === 'project' ? 'projetos' : 'cursos'}`}
-            />
+          <div className="tab-folder-panel workspace-edit-panel" role="tabpanel">
+            <div className="workspace-edit-controls">
+              <input
+                type="search"
+                className="search-input"
+                placeholder={`Pesquisar ${tab === 'project' ? 'projetos' : 'cursos'}...`}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                aria-label={`Pesquisar ${tab === 'project' ? 'projetos' : 'cursos'}`}
+              />
+              {tab === 'course' && (
+                <div className="segmented" role="group" aria-label="Filtrar por favorito">
+                  <button
+                    type="button"
+                    className={`segmented-btn${onlyFavorites ? ' active' : ''}`}
+                    onClick={() => setOnlyFavorites(true)}
+                  >
+                    <Star size={14} strokeWidth={2} fill="currentColor" aria-hidden="true" />
+                    Favoritos
+                  </button>
+                  <button
+                    type="button"
+                    className={`segmented-btn${!onlyFavorites ? ' active' : ''}`}
+                    onClick={() => setOnlyFavorites(false)}
+                  >
+                    <List size={14} strokeWidth={2} aria-hidden="true" />
+                    Todos
+                  </button>
+                </div>
+              )}
+            </div>
 
             {tab === 'project' &&
               (filteredProjects.length === 0 ? (
@@ -213,7 +259,7 @@ export default function WorkspaceEditModal({ workspace, onClose }) {
                 </ul>
               ))}
           </div>
-        </label>
+        </div>
 
         {error && (
           <p className="alert alert-error" role="alert">
