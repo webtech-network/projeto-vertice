@@ -12,6 +12,7 @@ import { isRealGroupAssignment, correctedGroupNeedsGradingCount } from '@/lib/gr
 import { mapWithConcurrency } from '@/lib/concurrency';
 import { cachedCanvasRead } from '@/lib/canvasServerCache';
 import {
+  isPublished,
   filterActiveFavoriteCourses,
   sumTotalStudents,
   derivePendingGrading,
@@ -84,6 +85,11 @@ export async function GET(request) {
   }
 
   const courses = filterActiveFavoriteCourses(rawCourses);
+  const publishedCourses = rawCourses.filter(isPublished);
+  // Para o calendário, buscamos atividades de todos os cursos publicados ativos do papel
+  // (não apenas favoritados), garantindo que entregas não fiquem de fora do calendário.
+  const calendarCourses = publishedCourses.length > 0 ? publishedCourses : courses;
+  const favoriteCourseIds = new Set(courses.map((c) => c.id));
   const errors = [];
 
   const [messagesResult, assignmentsResult, todoResult, missingResult] = await Promise.all([
@@ -93,9 +99,13 @@ export async function GET(request) {
         : Promise.resolve([]),
     ),
     settled(
-      courses.length
-        ? mapWithConcurrency(courses, 6, (c) =>
-            cachedCanvasRead(user.id, `assignments:${c.id}`, () => listAssignments(client, c.id)),
+      calendarCourses.length
+        ? mapWithConcurrency(calendarCourses, 6, (c) =>
+            isStudentMode
+              ? cachedCanvasRead(user.id, `assignments:student:${c.id}`, () =>
+                  listAssignments(client, c.id, { include: ['submission'] }),
+                )
+              : cachedCanvasRead(user.id, `assignments:${c.id}`, () => listAssignments(client, c.id)),
           ).then((lists) => lists.flat())
         : Promise.resolve([]),
     ),
@@ -114,18 +124,24 @@ export async function GET(request) {
     : deriveStudentTodoItems(
         todoResult.status === 'fulfilled' ? todoResult.value : [],
         missingResult.status === 'fulfilled' ? missingResult.value : [],
-        courses,
+        calendarCourses,
       );
 
-  const rawAssignments = assignmentsResult.status === 'fulfilled' ? assignmentsResult.value : [];
+  const allRawAssignments = assignmentsResult.status === 'fulfilled' ? assignmentsResult.value : [];
   if (assignmentsResult.status === 'rejected') errors.push('assignments');
+
+  // Pendências de correção continuam escopadas aos cursos favoritados (quando existirem).
+  const favoriteAssignments =
+    favoriteCourseIds.size > 0
+      ? allRawAssignments.filter((a) => favoriteCourseIds.has(a.course_id))
+      : allRawAssignments;
 
   // Canvas's own needs_grading_count over-counts real group assignments (one
   // per student instead of one per group — see groupGrading.js). Só necessário
   // na visão professor (ou modo legado sem ?role=), com concorrência limitada.
-  const assignments = isStudentMode
-    ? rawAssignments
-    : await mapWithConcurrency(rawAssignments, 6, async (assignment) => {
+  const gradedAssignments = isStudentMode
+    ? favoriteAssignments
+    : await mapWithConcurrency(favoriteAssignments, 6, async (assignment) => {
         if (!isRealGroupAssignment(assignment) || !assignment.needs_grading_count) return assignment;
         try {
           const needs_grading_count = await correctedGroupNeedsGradingCount(client, assignment.course_id, assignment);
@@ -135,9 +151,35 @@ export async function GET(request) {
         }
       });
 
-  const { pendingAssignmentsCount, pendingGradingSum } = derivePendingGrading(assignments);
-  const pendingGradingItems = derivePendingGradingItems(assignments, courses);
-  const dueDateItems = deriveDueDateItems(assignments, courses);
+  const { pendingAssignmentsCount, pendingGradingSum } = derivePendingGrading(gradedAssignments);
+  const pendingGradingItems = derivePendingGradingItems(gradedAssignments, courses);
+  const rawDueDateItems = deriveDueDateItems(allRawAssignments, calendarCourses, { role: viewRole });
+  const todoIdSet = new Set(todoItems.map((i) => i.id));
+  const overdueIdSet = new Set(todoItems.filter((i) => i.overdue).map((i) => i.id));
+
+  let dueDateItems;
+  if (isStudentMode) {
+    const byId = new Map();
+    for (const item of rawDueDateItems) {
+      const submitted = Boolean(item.submitted);
+      byId.set(item.id, {
+        ...item,
+        submitted,
+        pending: !submitted && todoIdSet.has(item.id),
+        overdue: !submitted && (overdueIdSet.has(item.id) || item.dueAt < new Date()),
+      });
+    }
+    // Mescla entregas de /users/self/todo e missing_submissions que eventualmente
+    // pertençam a cursos fora de calendarCourses.
+    for (const todo of todoItems) {
+      if (!byId.has(todo.id)) {
+        byId.set(todo.id, todo);
+      }
+    }
+    dueDateItems = [...byId.values()];
+  } else {
+    dueDateItems = rawDueDateItems;
+  }
   const recentItems = deriveRecentWindow(dueDateItems);
 
   return NextResponse.json({

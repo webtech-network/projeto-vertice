@@ -3247,7 +3247,54 @@ tr.is-focused-row > td {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.5rem;
   margin-bottom: 0.75rem;
+}
+.calendar-nav-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.calendar-settings-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  margin-bottom: 0.85rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.calendar-settings-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+@media (max-width: 520px) {
+  .calendar-settings-fields {
+    grid-template-columns: 1fr;
+  }
+}
+.calendar-settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+.calendar-settings-field input {
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+}
+.calendar-settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
 }
 /* Each week is its own .calendar-grid (see DueDateCalendar.jsx), stacked as
    separate block-level rows — `gap` alone only spaces cells apart *within*
@@ -3272,8 +3319,10 @@ tr.is-focused-row > td {
 .calendar-cell {
   aspect-ratio: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 3px;
   border: none;
   border-radius: 6px;
   background: var(--paper);
@@ -3281,6 +3330,7 @@ tr.is-focused-row > td {
   font-size: 0.85rem;
   cursor: pointer;
   position: relative;
+  padding: 2px;
 }
 .calendar-cell:hover {
   background: var(--line);
@@ -3289,14 +3339,35 @@ tr.is-focused-row > td {
   background: none;
   cursor: default;
 }
-.calendar-cell.has-items::after {
-  content: '';
-  position: absolute;
-  bottom: 4px;
-  width: 4px;
-  height: 4px;
+.calendar-cell-number {
+  line-height: 1;
+}
+.calendar-dots {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 6px;
+}
+.calendar-dot {
+  width: 6px;
+  height: 6px;
   border-radius: 999px;
-  background: var(--accent);
+  flex-shrink: 0;
+}
+.calendar-dot--low {
+  background: var(--ok);
+}
+.calendar-dot--medium {
+  background: var(--warn);
+}
+.calendar-dot--high {
+  background: var(--err);
+}
+.calendar-dot--submitted {
+  opacity: 0.45;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--ok);
 }
 .calendar-cell.is-today {
   box-shadow: inset 0 0 0 2px var(--accent-strong);
@@ -3305,10 +3376,141 @@ tr.is-focused-row > td {
   background: var(--accent);
   color: #fff9f2;
 }
-.calendar-day-items {
-  margin-top: 0.9rem;
+.calendar-cell.is-selected .calendar-dot {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.75);
+}
+.calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  padding-top: 0.65rem;
   border-top: 1px solid var(--line);
-  padding-top: 0.75rem;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+.calendar-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.dashboard-calendar-grid {
+  align-items: stretch;
+}
+.calendar-summary-card {
+  display: flex;
+  flex-direction: column;
+  height: 0;
+  min-height: 100%;
+  overflow: hidden;
+}
+.calendar-summary-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  text-transform: capitalize;
+}
+.calendar-summary-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 0.35rem;
+}
+.calendar-summary-item .card-link-text {
+  min-width: 0;
+}
+.calendar-summary-item .card-meta {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.calendar-summary-item .card-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+@media (max-width: 860px) {
+  .calendar-summary-card {
+    height: auto;
+    min-height: 0;
+  }
+  .calendar-summary-sections {
+    max-height: 420px;
+  }
+}
+.calendar-summary-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ink-soft);
+  margin-bottom: 0.4rem;
+}
+.calendar-summary-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.calendar-summary-item-main {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+.calendar-summary-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+.calendar-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.calendar-badge--low {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.calendar-badge--medium {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.calendar-badge--high {
+  background: var(--err-bg);
+  color: var(--err);
+}
+.calendar-badge--quiz {
+  background: var(--brand-bg-strong);
+  color: var(--brand-fg);
+}
+.calendar-badge--submitted {
+  gap: 0.25rem;
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.calendar-badge--pending {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+}
+.calendar-summary-item--submitted .card-title {
+  opacity: 0.72;
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--ink-soft) 50%, transparent);
 }
 
 /* RecentDeadlines.jsx — groups the SpeedGrader icon and the overdue/upcoming
@@ -4000,6 +4202,59 @@ tr.is-focused-row > td {
   flex-direction: column;
   gap: 0.6rem;
   min-height: 60px;
+}
+.kanban-add-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  width: 100%;
+  flex-shrink: 0;
+  padding: 0.6rem 0.75rem;
+  background: color-mix(in srgb, var(--paper-raised) 55%, transparent);
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0.85;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease,
+    background 0.15s ease,
+    box-shadow 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.15s ease;
+}
+.kanban-add-card-hint {
+  display: none;
+}
+.kanban-column:hover .kanban-add-card-label {
+  display: none;
+}
+.kanban-column:hover .kanban-add-card-hint {
+  display: inline;
+}
+.kanban-column:hover .kanban-add-card {
+  opacity: 1;
+  background: color-mix(in srgb, var(--brand-bg-strong) 40%, var(--paper-raised));
+  border-color: color-mix(in srgb, var(--brand-fg) 45%, var(--line));
+  color: var(--brand-fg);
+}
+.kanban-add-card:hover,
+.kanban-add-card:focus-visible {
+  opacity: 1;
+  background: var(--paper-raised);
+  border-style: solid;
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: var(--shadow);
+  transform: translateY(-1px);
+  outline: none;
 }
 
 /* Per-column collapse (any status — KanbanColumn.jsx's own close button, or

@@ -234,8 +234,12 @@ export async function listMissingSubmissions(client) {
  * flow needs. Don't confuse it with `is_quiz_assignment`, which flags New
  * Quizzes (LTI) assignments that this app's import endpoint cannot target.
  */
-export async function listAssignments(client, courseId) {
-  return fetchAllPages(client, `/courses/${courseId}/assignments`, { per_page: 100 });
+export async function listAssignments(client, courseId, { include } = {}) {
+  const params = { per_page: 100 };
+  if (Array.isArray(include) && include.length > 0) {
+    params['include[]'] = include;
+  }
+  return fetchAllPages(client, `/courses/${courseId}/assignments`, params);
 }
 
 /**

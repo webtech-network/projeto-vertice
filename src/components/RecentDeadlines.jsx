@@ -19,7 +19,7 @@ function formatDate(iso) {
 // (RecentDeadlines has no session.baseUrl of its own to work with, unlike
 // canvasLinks.js's other callers, so the item's already-absolute Canvas URL
 // is the only domain we have on hand).
-export default function RecentDeadlines({ items, loading }) {
+export default function RecentDeadlines({ items, loading, isStudentView = false }) {
   const now = Date.now();
 
   return (
@@ -33,6 +33,22 @@ export default function RecentDeadlines({ items, loading }) {
         <ul className="card-list">
           {items.map((item) => {
             const overdue = new Date(item.dueAt).getTime() < now;
+            if (isStudentView) {
+              return (
+                <li key={item.id}>
+                  <a href={item.htmlUrl} target="_blank" rel="noopener noreferrer" className="card-link">
+                    <span className="card-link-text">
+                      <span className="card-meta">{item.courseName}</span>
+                      <span className="card-title">
+                        {item.name}
+                        <ExternalLink size={13} strokeWidth={1.8} aria-hidden="true" />
+                      </span>
+                    </span>
+                    <span className={`deadline-tag${overdue ? ' overdue' : ' upcoming'}`}>{formatDate(item.dueAt)}</span>
+                  </a>
+                </li>
+              );
+            }
             const baseUrl = new URL(item.htmlUrl).origin;
             return (
               <ActivityGradeLink

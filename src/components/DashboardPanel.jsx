@@ -1,9 +1,11 @@
 'use client';
 
+import { useState } from 'react';
 import { useDashboardSummaryQuery, cacheStatus } from '@/lib/query/canvasQueries';
 import { useViewRole } from './ViewRoleProvider';
 import DashboardStats from './DashboardStats';
 import DueDateCalendar from './DueDateCalendar';
+import CalendarDaySummary from './CalendarDaySummary';
 import RecentDeadlines from './RecentDeadlines';
 import DashboardDoingTasks from './DashboardDoingTasks';
 import DashboardShortcuts from './DashboardShortcuts';
@@ -26,6 +28,9 @@ const EMPTY_SUMMARY = {
 // carregamento em vez de números vazios; erro só aparece se não há cache.
 export default function DashboardPanel() {
   const { viewRole, isTeacherView, isStudentView, rolesLoaded } = useViewRole();
+  const [selectedDate, setSelectedDate] = useState(() => new Date());
+  const [selectedDayItems, setSelectedDayItems] = useState([]);
+
   const query = useDashboardSummaryQuery(viewRole, { enabled: rolesLoaded });
   const { hasData, stale, initialLoading } = cacheStatus(query);
   const summary = query.data ?? EMPTY_SUMMARY;
@@ -57,17 +62,30 @@ export default function DashboardPanel() {
         <DashboardShortcuts />
       </div>
 
-      <div className="dashboard-grid">
-        <DueDateCalendar items={summary.calendar?.items} loading={showLoading} />
-        <RecentDeadlines items={summary.recent?.items} loading={showLoading} />
+      <div className="dashboard-grid dashboard-calendar-grid">
+        <DueDateCalendar
+          items={summary.calendar?.items}
+          loading={showLoading}
+          selectedDate={selectedDate}
+          onSelectDate={setSelectedDate}
+          onSelectedItemsChange={setSelectedDayItems}
+        />
+        <CalendarDaySummary
+          date={selectedDate}
+          items={selectedDayItems}
+          loading={showLoading}
+          isStudentView={isStudentView}
+        />
       </div>
 
-      {/* Pendências (pendencias.md + ADR-0027): "a corrigir" na visão Professor;
-          "a fazer" na visão Aluno. */}
-      {isTeacherView && (showLoading || summary.courses?.total !== 0) && (
-        <PendingGradingList items={summary.grading?.items} loading={showLoading} />
-      )}
-      {isStudentView && <PendingTodoList items={summary.todo?.items} loading={showLoading} />}
+      {/* Pendências (pendencias.md + ADR-0027) lado a lado com Atividades recentes */}
+      <div className="dashboard-grid">
+        {isTeacherView && (showLoading || summary.courses?.total !== 0) && (
+          <PendingGradingList items={summary.grading?.items} loading={showLoading} />
+        )}
+        {isStudentView && <PendingTodoList items={summary.todo?.items} loading={showLoading} />}
+        <RecentDeadlines items={summary.recent?.items} loading={showLoading} isStudentView={isStudentView} />
+      </div>
     </div>
   );
 }

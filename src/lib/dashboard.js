@@ -68,14 +68,22 @@ export function deriveStudentTodoItems(todoItems, missing, courses = [], now = n
   const add = (a, courseId, courseName) => {
     if (!a?.due_at || byId.has(a.id)) return;
     const dueAt = new Date(a.due_at);
+    const classification = classifyCanvasAssignmentLevel(a);
     byId.set(a.id, {
       id: a.id,
       name: a.name,
       dueAt,
       overdue: dueAt < now,
+      pending: true,
+      submitted: false,
       courseId,
       courseName: courseName ?? courseNameById.get(courseId) ?? '',
       htmlUrl: a.html_url,
+      pointsPossible: classification.pointsPossible,
+      isQuiz: classification.isQuiz,
+      convertedQuiz: classification.convertedQuiz,
+      priorityLevel: classification.level,
+      source: 'canvas',
     });
   };
   for (const m of missing ?? []) add(m, m.course_id, m.course?.name);
@@ -93,24 +101,120 @@ export function countTodoByCourse(items) {
   return counts;
 }
 
+export const DEFAULT_POINT_THRESHOLDS = {
+  lowMax: 2,
+  mediumMax: 8,
+  highMin: 8,
+};
+
+export function normalizePointThresholds(thresholds = {}) {
+  const rawLow = Number(thresholds?.lowMax);
+  const rawMedium = Number(thresholds?.mediumMax);
+  const rawHigh = Number(thresholds?.highMin);
+  const lowMax = Number.isFinite(rawLow) && rawLow >= 0 ? rawLow : DEFAULT_POINT_THRESHOLDS.lowMax;
+  const highMin =
+    Number.isFinite(rawHigh) && rawHigh > lowMax
+      ? rawHigh
+      : Number.isFinite(rawMedium) && rawMedium > lowMax
+        ? rawMedium
+        : Math.max(lowMax + 1, DEFAULT_POINT_THRESHOLDS.highMin);
+  const mediumMax =
+    Number.isFinite(rawMedium) && rawMedium > lowMax && rawMedium <= highMin ? rawMedium : highMin;
+  return { lowMax, mediumMax, highMin };
+}
+
+export function isCanvasQuizAssignment(assignment) {
+  return Boolean(
+    assignment?.isQuiz ||
+      assignment?.quiz_id != null ||
+      assignment?.is_quiz_assignment === true ||
+      (Array.isArray(assignment?.submission_types) && assignment.submission_types.includes('online_quiz')),
+  );
+}
+
+/**
+ * Classifica o nível de prioridade/peso de uma atividade do Canvas:
+ * - Quizzes de 100 pontos (convertidos posteriormente) ficam em `medium` com `convertedQuiz: true`.
+ * - Demais atividades seguem os limiares configuráveis (`<= lowMax` → `low`, `< highMin` → `medium`, `>= highMin` → `high`).
+ */
+export function classifyCanvasAssignmentLevel(assignment, thresholds = DEFAULT_POINT_THRESHOLDS) {
+  const { lowMax, highMin } = normalizePointThresholds(thresholds);
+  const isQuiz = isCanvasQuizAssignment(assignment);
+  const rawPoints = assignment?.pointsPossible ?? assignment?.points_possible;
+  const pointsPossible = rawPoints == null || rawPoints === '' ? null : Number(rawPoints);
+  const hasNumericPoints = Number.isFinite(pointsPossible);
+  const convertedQuiz = isQuiz && (!hasNumericPoints || pointsPossible === 100);
+
+  if (convertedQuiz) {
+    return { level: 'medium', isQuiz: true, convertedQuiz: true, pointsPossible: hasNumericPoints ? pointsPossible : null };
+  }
+  if (!hasNumericPoints || pointsPossible <= lowMax) {
+    return { level: 'low', isQuiz, convertedQuiz: false, pointsPossible: hasNumericPoints ? pointsPossible : null };
+  }
+  if (pointsPossible < highMin) {
+    return { level: 'medium', isQuiz, convertedQuiz: false, pointsPossible };
+  }
+  return { level: 'high', isQuiz, convertedQuiz: false, pointsPossible };
+}
+
+/**
+ * Classifica a prioridade de uma tarefa do Kanban (Eisenhower):
+ * - `urgent && important` → `'high'`
+ * - `urgent || important` → `'medium'`
+ * - nenhum dos dois → `'low'`
+ */
+export function classifyTaskLevel(task) {
+  const urgent = Boolean(task?.priority?.urgent);
+  const important = Boolean(task?.priority?.important);
+  if (urgent && important) return 'high';
+  if (urgent || important) return 'medium';
+  return 'low';
+}
+
+export function isAssignmentSubmitted(assignment) {
+  const sub = assignment?.submission;
+  if (!sub || typeof sub !== 'object') return false;
+  return Boolean(
+    sub.submitted_at ||
+      sub.workflow_state === 'submitted' ||
+      sub.workflow_state === 'graded' ||
+      sub.workflow_state === 'pending_review',
+  );
+}
+
 // Normalizes a flat assignments array (e.g. from
 // Promise.all(courses.map(c => listAssignments(client, c.id))).flat() — each
 // Assignment object already carries its own course_id) into a
 // calendar/list-ready shape. Assignments with no due_at are dropped — they
 // can't appear on a due-date calendar or a "recent deadlines" list.
-export function deriveDueDateItems(assignments, courses) {
+export function deriveDueDateItems(assignments, courses, { role = null, thresholds = DEFAULT_POINT_THRESHOLDS } = {}) {
   const courseById = new Map(courses.map((c) => [c.id, c]));
   return assignments
-    .filter((a) => a.due_at)
-    .map((a) => ({
-      id: a.id,
-      name: a.name,
-      dueAt: new Date(a.due_at),
-      courseId: a.course_id,
-      courseName: courseById.get(a.course_id)?.name ?? '',
-      htmlUrl: a.html_url,
-      needsGrading: (a.needs_grading_count ?? 0) > 0,
-    }));
+    .filter((a) => {
+      if (!a?.due_at) return false;
+      // Para professor e aluno, apenas atividades publicadas são entregas reais.
+      if ((role === 'teacher' || role === 'student') && a.published === false) return false;
+      return true;
+    })
+    .map((a) => {
+      const classification = classifyCanvasAssignmentLevel(a, thresholds);
+      return {
+        id: a.id,
+        name: a.name,
+        dueAt: new Date(a.due_at),
+        courseId: a.course_id,
+        courseName: courseById.get(a.course_id)?.name ?? '',
+        htmlUrl: a.html_url,
+        needsGrading: (a.needs_grading_count ?? 0) > 0,
+        needsGradingCount: a.needs_grading_count ?? 0,
+        submitted: isAssignmentSubmitted(a),
+        pointsPossible: classification.pointsPossible,
+        isQuiz: classification.isQuiz,
+        convertedQuiz: classification.convertedQuiz,
+        priorityLevel: classification.level,
+        source: 'canvas',
+      };
+    });
 }
 
 /**
@@ -148,12 +252,24 @@ export function deriveRecentWindow(dueDateItems, { now = new Date(), windowDays 
  * due-date items that fall on it. Weeks start on Sunday (getDay()'s own
  * convention), padded with leading/trailing nulls so every week has 7 slots.
  */
+const PRIORITY_ORDER = { high: 0, medium: 1, low: 2 };
+
 export function buildCalendarMonth(dueDateItems, { year, month }) {
   const monthStart = startOfMonth(new Date(year, month, 1));
   const monthEnd = endOfMonth(monthStart);
   const days = eachDayOfInterval({ start: monthStart, end: monthEnd }).map((date) => ({
     date,
-    items: dueDateItems.filter((i) => isSameDay(i.dueAt, date)),
+    items: dueDateItems
+      .filter((i) => isSameDay(i.dueAt, date))
+      .sort((a, b) => {
+        const sa = a.submitted ? 1 : 0;
+        const sb = b.submitted ? 1 : 0;
+        if (sa !== sb) return sa - sb;
+        const pa = PRIORITY_ORDER[a.priorityLevel] ?? 2;
+        const pb = PRIORITY_ORDER[b.priorityLevel] ?? 2;
+        if (pa !== pb) return pa - pb;
+        return a.dueAt - b.dueAt;
+      }),
   }));
 
   const leadingBlanks = getDay(monthStart);

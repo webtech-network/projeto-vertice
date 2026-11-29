@@ -54,7 +54,7 @@ export default function TasksView() {
   const [showProjectsManager, setShowProjectsManager] = useState(false);
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [showExportImport, setShowExportImport] = useState(false);
-  // Set by KanbanColumn.jsx's double-click-on-empty-space — opens
+  // Set by KanbanColumn.jsx's bottom "Nova tarefa" card — opens
   // TaskDetailModal in "create" mode with this status pre-selected.
   const [creatingStatus, setCreatingStatus] = useState(null);
   // Looked up fresh every render (rather than storing the clicked object
