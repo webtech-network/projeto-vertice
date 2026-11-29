@@ -16,7 +16,7 @@ export default function DashboardDoingTasks() {
   const projectsQuery = useQuery({ queryKey: localDataKeys.projects, queryFn: fetchActiveProjects, staleTime: 0 });
   const tasks = (tasksQuery.data ?? EMPTY).filter((t) => t.status === 'DOING');
   const projects = projectsQuery.data ?? EMPTY;
-  const loading = tasksQuery.data === undefined && tasksQuery.isPending;
+  const loading = tasksQuery.data === undefined && (tasksQuery.isPending || tasksQuery.isFetching);
 
   return (
     <section className="dashboard-card">

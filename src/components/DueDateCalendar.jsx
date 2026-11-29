@@ -192,7 +192,7 @@ export default function DueDateCalendar({
 
         <button
           type="button"
-          className={`btn btn-ghost btn-sm${showSettings ? ' active' : ''}`}
+          className={`btn btn-ghost btn-sm calendar-nav-settings${showSettings ? ' active' : ''}`}
           onClick={() => setShowSettings((v) => !v)}
           title="Configurar prioridade por pontos do Canvas"
           aria-label="Configurar prioridade por pontos do Canvas"
@@ -258,7 +258,7 @@ export default function DueDateCalendar({
         </form>
       )}
 
-      {loading ? (
+      {loading && combinedItems.length === 0 ? (
         <p className="lede">Carregando calendário…</p>
       ) : (
         <>
@@ -316,6 +316,11 @@ export default function DueDateCalendar({
               Alta (≥ {thresholds.highMin} pts)
             </span>
           </div>
+          {loading && (
+            <p className="field-note" role="status" style={{ marginTop: '0.5rem', marginBottom: 0 }}>
+              Sincronizando atividades do Canvas…
+            </p>
+          )}
         </>
       )}
     </section>

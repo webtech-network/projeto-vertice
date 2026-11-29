@@ -85,10 +85,16 @@ export async function GET(request) {
   }
 
   const courses = filterActiveFavoriteCourses(rawCourses);
+  const availableCourses = rawCourses.filter((c) => c.workflow_state === 'available');
   const publishedCourses = rawCourses.filter(isPublished);
-  // Para o calendário, buscamos atividades de todos os cursos publicados ativos do papel
-  // (não apenas favoritados), garantindo que entregas não fiquem de fora do calendário.
-  const calendarCourses = publishedCourses.length > 0 ? publishedCourses : courses;
+  // União deduplicada de cursos favoritados (preserva Pendências a corrigir mesmo
+  // em cursos `completed` favoritados) + cursos `available` em andamento para o
+  // calendário, evitando buscar dezenas de cursos concluídos não favoritados.
+  const calendarCourseMap = new Map();
+  for (const c of courses) calendarCourseMap.set(c.id, c);
+  for (const c of availableCourses) calendarCourseMap.set(c.id, c);
+  const calendarCourses =
+    calendarCourseMap.size > 0 ? [...calendarCourseMap.values()] : publishedCourses;
   const favoriteCourseIds = new Set(courses.map((c) => c.id));
   const errors = [];
 
@@ -100,7 +106,7 @@ export async function GET(request) {
     ),
     settled(
       calendarCourses.length
-        ? mapWithConcurrency(calendarCourses, 6, (c) =>
+        ? mapWithConcurrency(calendarCourses, 8, (c) =>
             isStudentMode
               ? cachedCanvasRead(user.id, `assignments:student:${c.id}`, () =>
                   listAssignments(client, c.id, { include: ['submission'] }),

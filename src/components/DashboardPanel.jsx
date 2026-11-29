@@ -27,19 +27,24 @@ const EMPTY_SUMMARY = {
 // passou da faixa `live`. Primeira visita (sem cache algum) mostra o estado de
 // carregamento em vez de números vazios; erro só aparece se não há cache.
 export default function DashboardPanel() {
-  const { viewRole, isTeacherView, isStudentView, rolesLoaded } = useViewRole();
+  const { viewRole, isTeacherView, isStudentView, rolesLoaded, canvasConnected } = useViewRole();
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [selectedDayItems, setSelectedDayItems] = useState([]);
 
-  const query = useDashboardSummaryQuery(viewRole, { enabled: rolesLoaded });
+  const query = useDashboardSummaryQuery(viewRole, { enabled: rolesLoaded && canvasConnected });
   const { hasData, stale, initialLoading } = cacheStatus(query);
   const summary = query.data ?? EMPTY_SUMMARY;
   const error = query.error?.message;
-  const showLoading = initialLoading || !rolesLoaded;
+  const showLoading = !rolesLoaded || (canvasConnected && (initialLoading || (query.isPending && !hasData)));
   const hasCache = hasData;
 
   return (
     <div className="dashboard-panel">
+      {showLoading && !hasCache && (
+        <p className="lede" role="status">
+          Carregando dados do painel…
+        </p>
+      )}
       {error && !hasCache && (
         <p className="alert alert-error" role="alert">
           {error}

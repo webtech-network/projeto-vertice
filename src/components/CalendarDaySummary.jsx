@@ -49,12 +49,17 @@ export default function CalendarDaySummary({ date, items = [], loading = false, 
         {!loading && <span className="pending-badge">{items.length}</span>}
       </div>
 
-      {loading ? (
+      {loading && items.length === 0 ? (
         <p className="lede">Carregando atividades do dia…</p>
       ) : items.length === 0 ? (
         <p className="lede">Nenhuma tarefa ou atividade prevista para este dia.</p>
       ) : (
         <div className="calendar-summary-sections">
+          {loading && (
+            <p className="field-note" role="status" style={{ margin: 0 }}>
+              Sincronizando atividades do Canvas…
+            </p>
+          )}
           {canvasItems.length > 0 && (
             <div className="calendar-summary-group">
               <div className="calendar-summary-group-title">

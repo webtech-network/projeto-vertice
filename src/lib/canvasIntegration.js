@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { createSupabaseAdminClient } from '@/lib/supabaseAdminClient';
 import { getSupabaseUser } from '@/lib/supabaseServerClient';
 import { createClient as createCanvasClient } from '@/lib/canvasClient';
@@ -171,6 +172,10 @@ export async function getCanvasIntegrationMeta(userId) {
     avatarUrl: data.avatar_url,
   };
 }
+
+// Versão memoizada por requisição (React cache) para Server Components
+// (layout + pages) não repetirem a mesma leitura leve ao Postgres no mesmo render.
+export const getCanvasIntegrationMetaCached = cache(getCanvasIntegrationMeta);
 
 export async function requireCanvasIntegrationMeta() {
   const { user } = await getSupabaseUser();

@@ -105,9 +105,10 @@ export function useRole(courseId = null, workspaceCourseIds = null) {
  * - Quando `NEXT_PUBLIC_ROLES_ENABLED === 'true'`: ativa os 5 papéis granulares
  *   do ADR-0028 com escopo global/curso e matriz `can(role, action)`.
  */
-export function ViewRoleProvider({ children }) {
+export function ViewRoleProvider({ children, initialStatus = null }) {
   const rolesFeatureEnabled = isRolesFeatureEnabled();
   const statusQuery = useCanvasStatusQuery();
+  const statusData = statusQuery.data ?? initialStatus;
   const [storedRole, setStoredRole] = useState(null);
   const [storedRoleByCourse, setStoredRoleByCourse] = useState({});
   const [hydrated, setHydrated] = useState(false);
@@ -140,28 +141,28 @@ export function ViewRoleProvider({ children }) {
   }, []);
 
   const availableRoles = useMemo(() => {
-    const roles = statusQuery.data?.roles;
+    const roles = statusData?.roles;
     return Array.isArray(roles) ? roles : [];
-  }, [statusQuery.data?.roles]);
+  }, [statusData?.roles]);
 
   const granularRoles = useMemo(() => {
-    const roles = statusQuery.data?.granularRoles;
+    const roles = statusData?.granularRoles;
     if (Array.isArray(roles) && roles.length > 0) return roles;
     return availableRoles;
-  }, [statusQuery.data?.granularRoles, availableRoles]);
+  }, [statusData?.granularRoles, availableRoles]);
 
   const rolesByCourse = useMemo(() => {
-    const map = statusQuery.data?.rolesByCourse;
+    const map = statusData?.rolesByCourse;
     return map && typeof map === 'object' ? map : {};
-  }, [statusQuery.data?.rolesByCourse]);
+  }, [statusData?.rolesByCourse]);
 
-  const canvasConnected = Boolean(statusQuery.data?.connected);
-  const tokenInvalid = Boolean(statusQuery.data?.tokenInvalid);
-  const rolesStale = Boolean(statusQuery.data?.rolesStale);
+  const canvasConnected = Boolean(statusData?.connected);
+  const tokenInvalid = Boolean(statusData?.tokenInvalid);
+  const rolesStale = Boolean(statusData?.rolesStale);
 
   const legacyResolved = useMemo(
-    () => resolveViewRole({ status: statusQuery.data ?? null, storedRole }),
-    [statusQuery.data, storedRole],
+    () => resolveViewRole({ status: statusData ?? null, storedRole }),
+    [statusData, storedRole],
   );
 
   const granularResolved = useMemo(
@@ -207,7 +208,10 @@ export function ViewRoleProvider({ children }) {
     [],
   );
 
-  const rolesLoaded = hydrated && !statusQuery.isLoading;
+  // Com `initialStatus` vindo do SSR já temos os papéis na primeira pintura;
+  // sem ele, aguarda o statusQuery resolver (não usa `!isLoading` porque o
+  // PersistQueryClientProvider pausa a query durante a leitura do IndexedDB).
+  const rolesLoaded = hydrated && (statusData != null || statusQuery.isError);
 
   const value = useMemo(
     () => ({
