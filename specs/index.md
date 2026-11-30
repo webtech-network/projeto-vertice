@@ -42,6 +42,7 @@ Legenda: `canvas` · `ai` · `data` · `frontend` (domínios de produto) · `bac
 | [pendencias.md](capabilities/pendencias.md) | canvas | implemented | Pendências: a corrigir (professor) e a fazer (aluno) |
 | [course-workspace.md](capabilities/course-workspace.md) | canvas | implemented | Página do curso + `CourseWorkspaceTabs` (notas/atividades/mensagens/alunos/arquivos) |
 | [atividades.md](capabilities/atividades.md) | canvas | implemented | Lista de atividades do curso → importar questões / corrigir rubrica |
+| [student-grades.md](capabilities/student-grades.md) | canvas | implemented | Notas do aluno por curso (sem quizzes, seleção inteligente de 100 pts) |
 | [quiz-import.md](capabilities/quiz-import.md) | canvas | implemented | Importação de questões num quiz via Canvas API |
 | [rubric-grading.md](capabilities/rubric-grading.md) | canvas | implemented | Correção com rubrica (envia `rubric_assessment` estruturado) |
 | [peer-review-distribution.md](capabilities/peer-review-distribution.md) | canvas | implemented | Distribui avaliação por pares só entre grupos diferentes, com carga equilibrada |

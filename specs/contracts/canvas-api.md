@@ -34,7 +34,7 @@ updated: 2026-11-19
 **Identidade/curso**: `getSelf`, `getCourse(courseId)`, `listCourses({ enrollmentType='teacher',
 enrollmentState='active' })` — sempre `include[]=favorites,needs_grading_count,total_students`. `listUserCourses()` / `listUserCoursesDetailed()` busca todos os cursos ativos em **uma única chamada** (`/courses` sem `enrollment_type`) e deriva `user_roles` e `user_role` a partir de `course.enrollments` na precedência `teacher > ta > designer > student > observer` (com fallback para buscas por papel se `enrollments` vier ausente) — usado por `/courses`, `/mensagens` e `/dashboard`.
 
-**Atividades/quiz**: `listAssignments(courseId)`, `getAssignment(courseId, assignmentId)`
+**Atividades/quiz**: `listAssignments(courseId, { include })` (`include: ['submission']` traz a submissão própria do aluno no endpoint `/api/canvas/courses/[courseId]/student-grades`), `getAssignment(courseId, assignmentId)`
 (única ação documentada que garante o campo `rubric`), `getQuiz(courseId, quizId)`,
 `createQuestion(courseId, quizId, payload)` (POST `.../questions`, a API de import de questões).
 
