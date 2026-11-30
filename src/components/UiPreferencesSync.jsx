@@ -15,6 +15,11 @@ import {
   setStoredRoleByCourse,
   hasUserChangedCourseRole,
 } from '@/lib/viewRolePreference';
+import {
+  getStoredStudentGradeSelections,
+  setStoredStudentGradeSelections,
+  hasUserChangedStudentGradeSelections,
+} from '@/lib/studentGradePreferences';
 
 // Memoizado a nível de módulo (não React state) — a primeira chamada, de
 // QUALQUER consumidor, em QUALQUER ordem de mount, dispara a leitura real
@@ -97,6 +102,9 @@ async function performSync() {
     if (prefs.activeRoleByCourse && !hasUserChangedCourseRole()) {
       setStoredRoleByCourse(prefs.activeRoleByCourse, { syncRemote: false });
     }
+    if (prefs.studentGradeSelections && !hasUserChangedStudentGradeSelections()) {
+      setStoredStudentGradeSelections(prefs.studentGradeSelections, { syncRemote: false });
+    }
   } else {
     // Primeiro acesso deste usuário — semeia o Postgres com o que já está
     // neste dispositivo (migração automática e silenciosa, sem precisar de
@@ -120,6 +128,10 @@ async function performSync() {
     const roleByCourse = getStoredRoleByCourse();
     if (Object.keys(roleByCourse).length > 0) {
       await upsertUiPreferences({ active_role_by_course: roleByCourse }).catch(() => {});
+    }
+    const gradeSelections = getStoredStudentGradeSelections();
+    if (Object.keys(gradeSelections).length > 0) {
+      await upsertUiPreferences({ student_grade_selections: gradeSelections }).catch(() => {});
     }
   }
 }

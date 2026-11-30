@@ -12,6 +12,7 @@ export const canvasKeys = {
   messagesInbox: ['canvas', 'messages', 'inbox'],
   course: (courseId) => ['canvas', 'courses', String(courseId)],
   assignments: (courseId) => ['canvas', 'courses', String(courseId), 'assignments'],
+  studentGrades: (courseId) => ['canvas', 'courses', String(courseId), 'student-grades'],
   students: (courseId) => ['canvas', 'courses', String(courseId), 'students'],
   courseMessages: (courseId) => ['canvas', 'courses', String(courseId), 'messages'],
   courseFiles: (courseId) => ['canvas', 'courses', String(courseId), 'files'],
@@ -62,6 +63,11 @@ export const fetchMessagesInbox = () => fetchJson('/api/canvas/messages', 'Falha
 export const fetchCourseAssignments = (courseId) =>
   fetchJson(`/api/canvas/courses/${courseId}/assignments`, 'Falha ao carregar as atividades do curso.').then(
     (data) => data.assignments,
+  );
+
+export const fetchCourseStudentGrades = (courseId) =>
+  fetchJson(`/api/canvas/courses/${courseId}/student-grades`, 'Falha ao carregar as notas do curso.').then(
+    (data) => data.assignments || [],
   );
 
 export const fetchCourseStudents = (courseId) =>
@@ -166,6 +172,15 @@ export function useCourseMessagesQuery(courseId, { enabled = true } = {}) {
     queryKey: canvasKeys.courseMessages(courseId),
     queryFn: () => fetchCourseMessages(courseId),
     staleTime: STALE.live,
+    enabled: Boolean(courseId) && enabled,
+  });
+}
+
+export function useCourseStudentGradesQuery(courseId, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: canvasKeys.studentGrades(courseId),
+    queryFn: () => fetchCourseStudentGrades(courseId),
+    staleTime: STALE.volatile,
     enabled: Boolean(courseId) && enabled,
   });
 }

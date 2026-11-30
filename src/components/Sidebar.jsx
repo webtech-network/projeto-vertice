@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   LayoutDashboard,
   GraduationCap,
+  Award,
   KanbanSquare,
   Mail,
   BookOpen,
@@ -29,6 +30,7 @@ import { STALE } from '@/lib/query/queryClient';
 const NAV_ITEMS = [
   { href: '/', label: 'Dashboard', Icon: LayoutDashboard, exact: true },
   { href: '/courses', label: 'Cursos', Icon: GraduationCap, requiredAction: 'viewCourses', requiresCanvas: true },
+  { href: '/notas', label: 'Notas', Icon: Award, requiredAction: 'viewGrades', requiresCanvas: true, studentOnly: true },
   { href: '/tarefas', label: 'Tarefas', Icon: KanbanSquare },
   { href: '/mensagens', label: 'Mensagens', Icon: Mail, requiredAction: 'viewMessages', requiresCanvas: true },
   { href: '/tutorial', label: 'Tutorial', Icon: BookOpen },
@@ -53,6 +55,7 @@ export default function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
 
   const visibleNavItems = NAV_ITEMS.filter((item) => {
+    if (item.studentOnly && (!rolesLoaded || viewRole !== 'student')) return false;
     if (!rolesFeatureEnabled) return true;
     if (item.requiresCanvas && rolesLoaded && !canvasConnected) return false;
     if (item.requiredAction && rolesLoaded && !can(item.requiredAction)) return false;
@@ -66,7 +69,7 @@ export default function Sidebar() {
         queryFn: () => fetchDashboardSummary(viewRole),
         staleTime: STALE.live,
       });
-    } else if (href === '/courses') {
+    } else if (href === '/courses' || href === '/notas') {
       queryClient.prefetchQuery({
         queryKey: canvasKeys.courses,
         queryFn: fetchCourses,

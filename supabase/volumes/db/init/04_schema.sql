@@ -598,6 +598,7 @@ create table public.ui_preferences (
   sidebar_collapsed boolean not null default false,
   active_view_mode text check (active_view_mode in ('teacher', 'ta', 'student', 'designer', 'observer')),
   active_role_by_course jsonb not null default '{}'::jsonb,
+  student_grade_selections jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

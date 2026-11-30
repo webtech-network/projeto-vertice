@@ -15,6 +15,10 @@ export function toApp(row) {
     sidebarCollapsed: row.sidebar_collapsed,
     activeViewMode: row.active_view_mode ?? null,
     activeRoleByCourse: row.active_role_by_course && typeof row.active_role_by_course === 'object' ? row.active_role_by_course : {},
+    studentGradeSelections:
+      row.student_grade_selections && typeof row.student_grade_selections === 'object'
+        ? row.student_grade_selections
+        : {},
     updatedAt: new Date(row.updated_at).getTime(),
   };
 }
