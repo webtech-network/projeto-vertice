@@ -19,6 +19,9 @@ do Canvas no Vault. O CLI usa token pessoal fixo do `.env`, sem relação com o 
 4. **Decisão não óbvia**: registre em `specs/decisions/` (ADR numerado, kebab-case).
 5. **Multiagente**: `specs/agents/README.md` define 4 agentes de domínio + 3 de papel
    técnico (`backend`/`ux_ui`/`devops_cloud`) + orquestrador; executáveis em `.claude/agents/*.md`.
+6. **Backlog/produto**: o agente **Iago** (`.claude/agents/iago.md`, projeto em
+   `projects/vertice/`) entrevista e gera o Product Brief que origina o backlog
+   (`/descoberta-do-produto vertice`). Ele não edita specs nem código (ADR-0027).
 
 ## Estrutura das specs
 
