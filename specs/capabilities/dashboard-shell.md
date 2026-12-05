@@ -15,8 +15,7 @@ updated: 2026-11-19
 - `(dashboard)/layout.jsx` renderiza `Sidebar.jsx` + `Topbar.jsx` em volta do `<main>`.
 - **Sidebar** (`'use client'`, usa `usePathname()` para o estado ativo): rail fixo, **sempre
   escuro** (`--sidebar-bg`/`--sidebar-fg`, independente do tema) — o `logo.png` é marca em
-  traço claro e não lê sobre fundo claro. Logo → `<Link href="/">`. Na **Visão Aluno**, exibe
-  também a aba **Notas** (`/notas`).
+  traço claro e não lê sobre fundo claro. Logo → `<Link href="/">`.
 - **Topbar** (Server Component, lê `getSupabaseUser()`): `WorkspaceSwitcher`,
   `ViewRoleSwitcher` (alterna entre Visão Professor e Visão Aluno quando disponível,
   [ADR-0027](../decisions/0027-sistema-de-roles-e-visao-ativa.md)),

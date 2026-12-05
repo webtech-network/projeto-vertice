@@ -7,17 +7,18 @@ updated: 2026-11-29
 
 # Notas do aluno por curso
 
-> Aba lateral **Notas** (`/notas`) exclusiva para a **Visão Aluno**, onde o estudante acompanha
-> suas notas por curso, desconsiderando quizzes, com seleção inteligente automática para fechar
+> Aba **Notas** (`key: 'notas-aluno'`) dentro do workspace do curso (`CourseWorkspaceTabs`),
+> exibida automaticamente ao abrir um curso na **Visão Aluno**, onde o estudante acompanha suas
+> notas, considerando quizzes `< 100` pontos, com seleção inteligente automática para fechar
 > 100 pontos e edição interativa das atividades consideradas.
 
 ## Comportamento
 
-- **Visibilidade**: o item `Notas` aparece na `Sidebar` apenas quando `viewRole === 'student'` e
-  o Canvas está conectado (`requiresCanvas: true`, `requiredAction: 'viewGrades'`).
-- **Escopo de cursos**: `/notas` lista os cursos em que o usuário possui matrícula de
-  aluno (`user_roles.includes('student')`) e oculta automaticamente cursos vazios (sem
-  atividades elegíveis após o carregamento), buscando atividades + submissão própria via
+- **Visibilidade e aba padrão**: a aba `Notas` (`notas-aluno`) aparece em `CourseWorkspaceTabs`
+  quando o usuário atua como aluno no curso (`role === 'student'` ou `isStudentView`) e tem
+  permissão `viewGrades`. Sem `?tab=` explícito, ela é a aba padrão ao abrir um curso como aluno.
+  A rota legada `/notas` redireciona para `/courses`.
+- **Fonte de dados**: busca atividades + submissão própria via
   `GET /api/canvas/courses/[courseId]/student-grades` (`listAssignments(..., { include: ['submission'] })`).
 - **Exclusão parcial de quizzes**: atividades com `quiz_id`, `is_quiz_assignment` ou
   `submission_types.includes('online_quiz')` são desconsideradas **apenas quando valem 100 ou
@@ -40,8 +41,8 @@ updated: 2026-11-29
 
 ## Arquivos-chave
 
-- [src/app/(dashboard)/notas/page.jsx](src/app/(dashboard)/notas/page.jsx) ·
-  [StudentGradesBoard.jsx](src/components/StudentGradesBoard.jsx) ·
+- [CourseWorkspaceTabs.jsx](src/components/CourseWorkspaceTabs.jsx) ·
+  [StudentCourseGradesPanel.jsx](src/components/StudentCourseGradesPanel.jsx) ·
   [studentGrades.js](src/lib/studentGrades.js) ·
   [studentGradePreferences.js](src/lib/studentGradePreferences.js) ·
   [student-grades/route.js](src/app/api/canvas/courses/[courseId]/student-grades/route.js).

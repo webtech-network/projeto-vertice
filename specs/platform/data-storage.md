@@ -67,7 +67,7 @@ pro Postgres): `tasks`, `projects`, `workspaces`, `workspaceLinks`, `shortcuts`,
 
 Chaves reais: `vertice:theme`, `vertice:sidebar-collapsed`,
 `vertice:active-workspace-id`, `vertice:tarefas-default-prefs`,
-`vertice:student-grade-selections` (as antigas `canvastools:*` são
+`vertice:student-grade-selections`, `vertice:course-tabs-order` (as antigas `canvastools:*` são
 migradas pelo script de tema, antes de qualquer leitura). Todas são **cache
 local + write-through** para `ui_preferences` (Postgres), reconciliadas uma vez no mount por
 `ensureUiPreferencesSynced()` (`UiPreferencesSync.jsx`). Sem Realtime para prefs (decisão

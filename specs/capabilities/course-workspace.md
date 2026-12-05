@@ -12,11 +12,14 @@ updated: 2026-11-19
 
 ## Comportamento
 
-- `CourseWorkspaceTabs.jsx` (`'use client'`) tem 5 abas (4 na Visão Aluno: **Alunos** é
-  oculta quando `viewRole === 'student'`, com fallback para **Anotações**). Cada aba busca
-  seus dados **lazily,
-  só na primeira vez que abre** (nunca todas de uma vez). Default: **Anotações**; `?tab=`
-  preseleciona (ex.: link de tarefa atrelada a uma atividade do Canvas).
+- `CourseWorkspaceTabs.jsx` (`'use client'`) tem abas **Notas** (visão aluno, `notas-aluno`),
+  **Anotações**, **Atividades**, **Mensagens**, **Alunos** (oculta na visão aluno legada) e
+  **Arquivos**. Cada aba pode ser **reordenada por drag-and-drop** (arrastando o botão da aba na
+  barra `.tab-folder`), com a ordem salva em `vertice:course-tabs-order` (`localStorage`) e
+  `ui_preferences.course_tabs_order` (Postgres). Cada aba busca seus dados **lazily, só na
+  primeira vez que abre** (nunca todas de uma vez). Default: primeira aba visível (**Notas**
+  quando o usuário está como aluno no curso, ou **Anotações** nos demais papéis, respeitando a
+  ordem customizada); `?tab=` preseleciona (ex.: link de tarefa atrelada a uma atividade do Canvas).
 - Todas as leituras das abas passam pelo cache de consultas ([ADR-0015](../decisions/0015-cache-local-tanstack-query.md),
   `src/lib/query/canvasQueries.js`): pintam na hora a partir do cache e revalidam em segundo
   plano. **Atividades**/**Alunos** na faixa `volatile` (contadores e notas); **Mensagens** do
