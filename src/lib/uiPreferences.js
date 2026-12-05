@@ -19,6 +19,7 @@ export function toApp(row) {
       row.student_grade_selections && typeof row.student_grade_selections === 'object'
         ? row.student_grade_selections
         : {},
+    courseTabsOrder: Array.isArray(row.course_tabs_order) ? row.course_tabs_order : [],
     updatedAt: new Date(row.updated_at).getTime(),
   };
 }

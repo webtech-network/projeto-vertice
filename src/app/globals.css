@@ -5665,7 +5665,7 @@ tr.is-expanded .quiz-review-title {
   padding: 3rem 1.5rem;
   border: 1px dashed var(--line);
   border-radius: var(--radius);
-  color: var(--ink-muted);
+  color: var(--ink-soft);
 }
 .notas-empty h2 {
   margin: 0;
@@ -5696,7 +5696,7 @@ tr.is-expanded .quiz-review-title {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--ink-muted);
+  color: var(--ink-soft);
 }
 
 .notas-course-tabs {
@@ -5713,7 +5713,7 @@ tr.is-expanded .quiz-review-title {
   padding: 0.55rem 0.85rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--paper);
+  background: var(--paper-raised);
   color: var(--ink);
   cursor: pointer;
   text-align: left;
@@ -5721,17 +5721,17 @@ tr.is-expanded .quiz-review-title {
   max-width: 18rem;
 }
 .notas-course-pill:hover {
-  border-color: var(--accent, #2563eb);
+  border-color: var(--brand-fg);
 }
 .notas-course-pill.is-active {
-  border-color: var(--accent, #2563eb);
-  background: color-mix(in srgb, var(--accent, #2563eb) 10%, var(--paper));
-  box-shadow: 0 0 0 1px var(--accent, #2563eb);
+  border-color: var(--brand-fg);
+  background: var(--brand-bg-strong);
+  box-shadow: 0 0 0 1px var(--brand-fg);
 }
 .notas-course-pill-code {
   font-size: 0.72rem;
   font-weight: 600;
-  color: var(--ink-muted);
+  color: var(--ink-soft);
 }
 .notas-course-pill-name {
   font-size: 0.88rem;
@@ -5745,11 +5745,11 @@ tr.is-expanded .quiz-review-title {
 .notas-course-panel {
   display: flex;
   flex-direction: column;
-  gap: 1.1rem;
+  gap: 1.05rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 1.15rem;
-  background: var(--paper);
+  background: var(--paper-raised);
 }
 
 .notas-panel-header {
@@ -5766,7 +5766,7 @@ tr.is-expanded .quiz-review-title {
 .notas-panel-subtitle {
   margin: 0.25rem 0 0;
   font-size: 0.86rem;
-  color: var(--ink-muted);
+  color: var(--ink-soft);
 }
 .notas-panel-header-actions {
   display: flex;
@@ -5787,11 +5787,11 @@ tr.is-expanded .quiz-review-title {
   padding: 0.85rem 0.95rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--surface, var(--paper));
+  background: var(--paper);
 }
 .notas-kpi-label {
   font-size: 0.78rem;
-  color: var(--ink-muted);
+  color: var(--ink-soft);
 }
 .notas-kpi-value {
   font-size: 1.45rem;
@@ -5801,7 +5801,7 @@ tr.is-expanded .quiz-review-title {
 .notas-kpi-unit {
   font-size: 0.9rem;
   font-weight: 500;
-  color: var(--ink-muted);
+  color: var(--ink-soft);
 }
 .notas-kpi-meta,
 .notas-kpi-badge {
@@ -5809,27 +5809,30 @@ tr.is-expanded .quiz-review-title {
   align-items: center;
   gap: 0.3rem;
   font-size: 0.78rem;
-  color: var(--ink-muted);
+  color: var(--ink-soft);
 }
 .notas-kpi-card--status-exact_100 {
-  border-color: #16a34a;
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
+  background: var(--ok-bg);
 }
 .notas-kpi-card--status-exact_100 .notas-kpi-badge {
-  color: #16a34a;
+  color: var(--ok);
   font-weight: 600;
 }
 .notas-kpi-card--status-under_100 {
-  border-color: #d97706;
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--line));
+  background: var(--warn-bg);
 }
 .notas-kpi-card--status-under_100 .notas-kpi-badge {
-  color: #d97706;
+  color: var(--warn);
   font-weight: 600;
 }
 .notas-kpi-card--status-over_100 {
-  border-color: #dc2626;
+  border-color: color-mix(in srgb, var(--err) 45%, var(--line));
+  background: var(--err-bg);
 }
 .notas-kpi-card--status-over_100 .notas-kpi-badge {
-  color: #dc2626;
+  color: var(--err);
   font-weight: 600;
 }
 
@@ -5840,28 +5843,29 @@ tr.is-expanded .quiz-review-title {
 }
 .notas-progress-bar {
   display: flex;
-  height: 0.65rem;
+  height: 0.6rem;
   width: 100%;
   border-radius: 999px;
   overflow: hidden;
-  background: color-mix(in srgb, var(--line) 55%, transparent);
+  background: var(--paper);
+  border: 1px solid var(--line);
 }
 .notas-progress-fill {
   height: 100%;
   transition: width 0.25s ease;
 }
 .notas-progress-fill--earned {
-  background: #16a34a;
+  background: var(--ok);
 }
 .notas-progress-fill--sim {
-  background: #3b82f6;
+  background: var(--brand-fg);
 }
 .notas-progress-legend {
   display: flex;
   flex-wrap: wrap;
   gap: 0.85rem;
   font-size: 0.78rem;
-  color: var(--ink-muted);
+  color: var(--ink-soft);
 }
 .notas-progress-legend .dot {
   display: inline-block;
@@ -5871,10 +5875,10 @@ tr.is-expanded .quiz-review-title {
   margin-right: 0.25rem;
 }
 .notas-progress-legend .dot--earned {
-  background: #16a34a;
+  background: var(--ok);
 }
 .notas-progress-legend .dot--sim {
-  background: #3b82f6;
+  background: var(--brand-fg);
 }
 
 .notas-toolbar {
@@ -5883,7 +5887,7 @@ tr.is-expanded .quiz-review-title {
   justify-content: space-between;
   gap: 0.75rem;
   flex-wrap: wrap;
-  padding-top: 0.25rem;
+  padding-top: 0.5rem;
   border-top: 1px solid var(--line);
 }
 .notas-toolbar-actions,
@@ -5898,37 +5902,43 @@ tr.is-expanded .quiz-review-title {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.42rem 0.75rem;
-  border-radius: var(--radius);
-  border: 1px solid var(--accent, #2563eb);
-  background: color-mix(in srgb, var(--accent, #2563eb) 10%, transparent);
-  color: var(--accent, #2563eb);
+  padding: 0.42rem 0.78rem;
+  border-radius: 8px;
+  border: 1px solid var(--brand-fg);
+  background: var(--paper-raised);
+  color: var(--brand-fg);
   font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+.btn-smart:hover:not(.is-active) {
+  background: var(--brand-bg-strong);
 }
 .btn-smart.is-active {
-  background: var(--accent, #2563eb);
+  background: var(--brand);
+  border-color: var(--brand);
   color: #fff;
 }
 
 .notas-filter-pills {
   display: inline-flex;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: 8px;
   overflow: hidden;
+  background: var(--paper);
 }
 .notas-filter-pill {
   padding: 0.35rem 0.65rem;
   border: 0;
   background: transparent;
-  color: var(--ink-muted);
+  color: var(--ink-soft);
   font-size: 0.82rem;
   cursor: pointer;
 }
 .notas-filter-pill.is-active {
-  background: color-mix(in srgb, var(--accent, #2563eb) 14%, transparent);
-  color: var(--ink);
+  background: var(--brand-bg-strong);
+  color: var(--brand-fg);
   font-weight: 600;
 }
 
@@ -5938,9 +5948,9 @@ tr.is-expanded .quiz-review-title {
   gap: 0.4rem;
   padding: 0.32rem 0.6rem;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--paper);
-  color: var(--ink-muted);
+  border-radius: 8px;
+  background: var(--paper-raised);
+  color: var(--ink-soft);
 }
 .notas-search-box input {
   border: 0;
@@ -5968,13 +5978,15 @@ tr.is-expanded .quiz-review-title {
   padding: 0.7rem 0.85rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  transition: opacity 0.15s, border-color 0.15s;
+  background: var(--paper-raised);
+  transition: opacity 0.15s, border-color 0.15s, background-color 0.15s;
 }
 .notas-activity-row.is-selected {
-  border-color: color-mix(in srgb, var(--accent, #2563eb) 40%, var(--line));
+  border-color: color-mix(in srgb, var(--brand-fg) 42%, var(--line));
 }
 .notas-activity-row.is-excluded {
-  opacity: 0.58;
+  opacity: 0.62;
+  background: var(--paper);
 }
 .notas-activity-check {
   display: flex;
@@ -5984,6 +5996,7 @@ tr.is-expanded .quiz-review-title {
 .notas-activity-check input {
   width: 1rem;
   height: 1rem;
+  accent-color: var(--brand);
   cursor: pointer;
 }
 .notas-activity-main {
@@ -6009,39 +6022,41 @@ tr.is-expanded .quiz-review-title {
   gap: 0.55rem;
   flex-wrap: wrap;
   font-size: 0.78rem;
-  color: var(--ink-muted);
+  color: var(--ink-soft);
 }
 
 .notas-status-badge,
 .notas-tag {
   display: inline-flex;
   align-items: center;
-  padding: 0.12rem 0.45rem;
+  padding: 0.12rem 0.48rem;
   border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 600;
 }
 .notas-status-badge--graded {
-  background: rgba(22, 163, 74, 0.14);
-  color: #16a34a;
+  background: var(--ok-bg);
+  color: var(--ok);
 }
 .notas-status-badge--submitted {
-  background: rgba(59, 130, 246, 0.14);
-  color: #2563eb;
+  background: var(--brand-bg-strong);
+  color: var(--brand-fg);
 }
 .notas-status-badge--pending {
-  background: rgba(107, 114, 128, 0.14);
-  color: var(--ink-muted);
+  background: var(--paper);
+  color: var(--ink-soft);
+  border: 1px solid var(--line);
 }
 .notas-status-badge--late,
 .notas-status-badge--missing {
-  background: rgba(220, 38, 38, 0.14);
-  color: #dc2626;
+  background: var(--err-bg);
+  color: var(--err);
 }
 .notas-status-badge--excused,
 .notas-tag--muted {
-  background: rgba(107, 114, 128, 0.14);
-  color: var(--ink-muted);
+  background: var(--paper);
+  color: var(--ink-soft);
+  border: 1px solid var(--line);
 }
 
 .notas-activity-score-col {
@@ -6051,10 +6066,13 @@ tr.is-expanded .quiz-review-title {
   gap: 0.3rem;
 }
 .notas-score-display {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
   font-size: 0.88rem;
 }
 .notas-score-display span {
-  color: var(--ink-muted);
+  color: var(--ink-soft);
   font-size: 0.8rem;
 }
 .notas-sim-input-wrap {
@@ -6066,34 +6084,38 @@ tr.is-expanded .quiz-review-title {
   width: 4.5rem;
   padding: 0.22rem 0.35rem;
   border: 1px solid var(--line);
-  border-radius: 0.35rem;
+  border-radius: 6px;
   background: var(--paper);
   color: var(--ink);
   font-size: 0.82rem;
   text-align: right;
 }
+.notas-sim-input:focus {
+  outline: none;
+  border-color: var(--brand-fg);
+}
 .notas-sim-max {
   font-size: 0.78rem;
-  color: var(--ink-muted);
+  color: var(--ink-soft);
 }
 
 .notas-mini-bar {
   width: 100%;
   height: 0.32rem;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--line) 55%, transparent);
+  background: var(--paper);
   overflow: hidden;
 }
 .notas-mini-bar-fill {
   height: 100%;
-  background: #16a34a;
+  background: var(--ok);
 }
 .notas-mini-bar-fill.is-sim {
-  background: #3b82f6;
+  background: var(--brand-fg);
 }
 
 .notas-activity-link {
-  color: var(--ink-muted);
+  color: var(--ink-soft);
   padding: 0.25rem;
 }
 .notas-activity-link:hover {
@@ -6110,7 +6132,7 @@ tr.is-expanded .quiz-review-title {
   gap: 0.35rem;
   border: 0;
   background: transparent;
-  color: var(--ink-muted);
+  color: var(--ink-soft);
   font-size: 0.84rem;
   cursor: pointer;
   padding: 0;
@@ -6122,7 +6144,7 @@ tr.is-expanded .quiz-review-title {
   flex-direction: column;
   gap: 0.3rem;
   font-size: 0.82rem;
-  color: var(--ink-muted);
+  color: var(--ink-soft);
 }
 .notas-quizzes-list li {
   display: flex;
@@ -6135,7 +6157,7 @@ tr.is-expanded .quiz-review-title {
 .notas-error {
   padding: 1.5rem;
   text-align: center;
-  color: var(--ink-muted);
+  color: var(--ink-soft);
   font-size: 0.9rem;
 }
 
@@ -6155,17 +6177,12 @@ tr.is-expanded .quiz-review-title {
 }
 
 .notas-tag--quiz {
-  background: rgba(139, 92, 246, 0.14);
-  color: #7c3aed;
+  background: var(--warn-bg);
+  color: var(--warn);
 }
 .notas-tag--sim {
-  background: rgba(59, 130, 246, 0.14);
-  color: #2563eb;
-}
-.notas-score-display {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
+  background: var(--brand-bg-strong);
+  color: var(--brand-fg);
 }
 .notas-sim-toggle,
 .notas-sim-clear {
@@ -6174,7 +6191,7 @@ tr.is-expanded .quiz-review-title {
   justify-content: center;
   border: 0;
   background: transparent;
-  color: var(--ink-muted);
+  color: var(--ink-soft);
   cursor: pointer;
   padding: 0.15rem;
   border-radius: 0.25rem;
@@ -6182,5 +6199,32 @@ tr.is-expanded .quiz-review-title {
 .notas-sim-toggle:hover,
 .notas-sim-clear:hover {
   color: var(--ink);
-  background: color-mix(in srgb, var(--line) 45%, transparent);
+  background: var(--paper);
+}
+
+.notas-course-panel--embedded {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+/* Reordenação por drag-and-drop nas abas do curso */
+.tab-folder-btn[draggable='true'] {
+  cursor: grab;
+}
+.tab-folder-btn[draggable='true']:active {
+  cursor: grabbing;
+}
+.tab-folder-grip {
+  opacity: 0.45;
+  flex-shrink: 0;
+}
+.tab-folder-btn:hover .tab-folder-grip {
+  opacity: 0.85;
+}
+.tab-folder-btn.is-dragging {
+  opacity: 0.45;
+}
+.tab-folder-btn.is-drag-over {
+  box-shadow: inset 2px 0 0 var(--brand-fg);
 }

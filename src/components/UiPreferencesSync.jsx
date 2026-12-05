@@ -20,6 +20,11 @@ import {
   setStoredStudentGradeSelections,
   hasUserChangedStudentGradeSelections,
 } from '@/lib/studentGradePreferences';
+import {
+  getStoredCourseTabsOrder,
+  setStoredCourseTabsOrder,
+  hasUserChangedCourseTabsOrder,
+} from '@/lib/courseTabsPreference';
 
 // Memoizado a nível de módulo (não React state) — a primeira chamada, de
 // QUALQUER consumidor, em QUALQUER ordem de mount, dispara a leitura real
@@ -105,6 +110,9 @@ async function performSync() {
     if (prefs.studentGradeSelections && !hasUserChangedStudentGradeSelections()) {
       setStoredStudentGradeSelections(prefs.studentGradeSelections, { syncRemote: false });
     }
+    if (Array.isArray(prefs.courseTabsOrder) && prefs.courseTabsOrder.length > 0 && !hasUserChangedCourseTabsOrder()) {
+      setStoredCourseTabsOrder(prefs.courseTabsOrder, { syncRemote: false });
+    }
   } else {
     // Primeiro acesso deste usuário — semeia o Postgres com o que já está
     // neste dispositivo (migração automática e silenciosa, sem precisar de
@@ -133,5 +141,7 @@ async function performSync() {
     if (Object.keys(gradeSelections).length > 0) {
       await upsertUiPreferences({ student_grade_selections: gradeSelections }).catch(() => {});
     }
+    const tabsOrder = getStoredCourseTabsOrder();
+    await upsertUiPreferences({ course_tabs_order: tabsOrder }).catch(() => {});
   }
 }

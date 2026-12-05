@@ -599,6 +599,7 @@ create table public.ui_preferences (
   active_view_mode text check (active_view_mode in ('teacher', 'ta', 'student', 'designer', 'observer')),
   active_role_by_course jsonb not null default '{}'::jsonb,
   student_grade_selections jsonb not null default '{}'::jsonb,
+  course_tabs_order text[] not null default '{}',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

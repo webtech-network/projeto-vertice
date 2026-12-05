@@ -1,17 +1,24 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { NotebookText, ListChecks, Mail, Users, Maximize2, Files } from 'lucide-react';
+import { NotebookText, ListChecks, Mail, Users, Maximize2, Files, Award, GripVertical } from 'lucide-react';
 import CourseFiles from './CourseFiles';
 import CourseNoteEditor from './CourseNoteEditor';
 import AssignmentsTable from './AssignmentsTable';
 import ComposeMessage from './ComposeMessage';
 import MessageList from './MessageList';
 import StudentReport from './StudentReport';
+import StudentCourseGradesPanel from './StudentCourseGradesPanel';
 import { useRole, useViewRole } from './ViewRoleProvider';
 import { buildStudentRows } from '@/lib/studentReport';
+import {
+  DEFAULT_COURSE_TABS_ORDER,
+  getStoredCourseTabsOrder,
+  setStoredCourseTabsOrder,
+} from '@/lib/courseTabsPreference';
+import { ensureUiPreferencesSynced } from './UiPreferencesSync';
 import {
   canvasKeys,
   cacheStatus,
@@ -24,6 +31,7 @@ import {
 } from '@/lib/query/canvasQueries';
 
 const TABS = [
+  { key: 'notas-aluno', label: 'Notas', Icon: Award },
   { key: 'notas', label: 'Anotações', Icon: NotebookText },
   { key: 'atividades', label: 'Atividades', Icon: ListChecks },
   { key: 'mensagens', label: 'Mensagens', Icon: Mail },
@@ -57,24 +65,70 @@ export default function CourseWorkspaceTabs({
   focusLatestMessage = false,
 }) {
   const { isStudentView, rolesLoaded } = useViewRole();
-  const { can, rolesFeatureEnabled } = useRole(courseId);
+  const { role, can, rolesFeatureEnabled } = useRole(courseId);
+
+  const canSeeStudentGrades = rolesFeatureEnabled
+    ? rolesLoaded && (role === 'student' || role === 'observer') && can('viewGrades')
+    : rolesLoaded && isStudentView;
+
+  const [tabsOrder, setTabsOrder] = useState(DEFAULT_COURSE_TABS_ORDER);
+  const [draggedKey, setDraggedKey] = useState(null);
+  const [dragOverKey, setDragOverKey] = useState(null);
+
+  useEffect(() => {
+    setTabsOrder(getStoredCourseTabsOrder());
+    let cancelled = false;
+    ensureUiPreferencesSynced().then(() => {
+      if (!cancelled) setTabsOrder(getStoredCourseTabsOrder());
+    });
+    const onOrderChange = () => setTabsOrder(getStoredCourseTabsOrder());
+    window.addEventListener('vertice:course-tabs-order-change', onOrderChange);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('vertice:course-tabs-order-change', onOrderChange);
+    };
+  }, []);
+
+  const orderedTabs = useMemo(() => {
+    const byKey = new Map(TABS.map((t) => [t.key, t]));
+    return tabsOrder.map((key) => byKey.get(key)).filter(Boolean);
+  }, [tabsOrder]);
 
   const visibleTabs = useMemo(() => {
     if (rolesFeatureEnabled) {
-      if (!rolesLoaded) return TABS.filter((t) => t.key === 'notas');
-      return TABS.filter((t) => {
+      if (!rolesLoaded) return orderedTabs.filter((t) => t.key === 'notas');
+      return orderedTabs.filter((t) => {
+        if (t.key === 'notas-aluno') return canSeeStudentGrades;
         if (t.key === 'mensagens') return can('viewMessages');
         if (t.key === 'alunos') return can('viewStudents');
         return true;
       });
     }
     const hideTeacherTabs = isStudentView || !rolesLoaded;
-    return hideTeacherTabs ? TABS.filter((t) => t.key !== 'alunos') : TABS;
-  }, [rolesFeatureEnabled, rolesLoaded, can, isStudentView]);
+    return orderedTabs.filter((t) => {
+      if (t.key === 'notas-aluno') return canSeeStudentGrades;
+      if (hideTeacherTabs && t.key === 'alunos') return false;
+      return true;
+    });
+  }, [orderedTabs, rolesFeatureEnabled, rolesLoaded, can, isStudentView, canSeeStudentGrades]);
 
-  const [rawTab, setTabState] = useState(TAB_KEYS.includes(initialTab) ? initialTab : 'notas');
-  const isTabAllowed = visibleTabs.some((t) => t.key === rawTab);
-  const tab = rolesLoaded && !isTabAllowed ? 'notas' : rawTab;
+  function reorderTabs(sourceKey, targetKey) {
+    if (!sourceKey || !targetKey || sourceKey === targetKey) return;
+    const next = [...tabsOrder];
+    const fromIdx = next.indexOf(sourceKey);
+    const toIdx = next.indexOf(targetKey);
+    if (fromIdx < 0 || toIdx < 0) return;
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    setTabsOrder(next);
+    setStoredCourseTabsOrder(next, { syncRemote: true });
+  }
+
+  const defaultTab = visibleTabs[0]?.key ?? (canSeeStudentGrades ? 'notas-aluno' : 'notas');
+  const [rawTab, setTabState] = useState(TAB_KEYS.includes(initialTab) ? initialTab : null);
+  const currentTab = rawTab ?? defaultTab;
+  const isTabAllowed = visibleTabs.some((t) => t.key === currentTab);
+  const tab = rolesLoaded && !isTabAllowed ? defaultTab : currentTab;
   const canSeeStudents = rolesFeatureEnabled ? rolesLoaded && can('viewStudents') : rolesLoaded && !isStudentView;
   const canViewMessages = rolesFeatureEnabled ? rolesLoaded && can('viewMessages') : true;
   const canBroadcastCourseMessage = rolesFeatureEnabled ? can('editQuizzes') : !isStudentView;
@@ -156,10 +210,38 @@ export default function CourseWorkspaceTabs({
               key={key}
               type="button"
               role="tab"
+              draggable
               aria-selected={tab === key}
-              className={`tab-folder-btn${tab === key ? ' active' : ''}`}
+              title="Clique para abrir ou arraste para reordenar"
+              className={`tab-folder-btn${tab === key ? ' active' : ''}${draggedKey === key ? ' is-dragging' : ''}${dragOverKey === key ? ' is-drag-over' : ''}`}
               onClick={() => setTab(key)}
+              onDragStart={(e) => {
+                setDraggedKey(key);
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', key);
+              }}
+              onDragOver={(e) => {
+                if (!draggedKey || draggedKey === key) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                if (dragOverKey !== key) setDragOverKey(key);
+              }}
+              onDragLeave={() => {
+                if (dragOverKey === key) setDragOverKey(null);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                const source = draggedKey || e.dataTransfer.getData('text/plain');
+                reorderTabs(source, key);
+                setDraggedKey(null);
+                setDragOverKey(null);
+              }}
+              onDragEnd={() => {
+                setDraggedKey(null);
+                setDragOverKey(null);
+              }}
             >
+              <GripVertical size={12} className="tab-folder-grip" aria-hidden="true" />
               <Icon size={16} strokeWidth={1.8} />
               {label}
             </button>
@@ -174,6 +256,10 @@ export default function CourseWorkspaceTabs({
       </div>
 
       <div className="tab-folder-panel" role="tabpanel">
+        {tab === 'notas-aluno' && (
+          <StudentCourseGradesPanel courseId={courseId} courseCode={courseCode} />
+        )}
+
         {tab === 'notas' && <CourseNoteEditor courseId={courseId} courseCode={courseCode} />}
 
         {tab === 'atividades' &&
