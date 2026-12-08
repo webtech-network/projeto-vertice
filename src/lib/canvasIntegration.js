@@ -65,6 +65,19 @@ const recentRefresh = new Map(); // userId -> { token, at }
 async function refreshAndPersist(userId, integration) {
   const refreshed = await refreshAccessToken(integration.refreshToken);
   const admin = createSupabaseAdminClient();
+  // O `integration.metadata` foi lido no início da requisição; nesse intervalo o
+  // guard pode ter gravado papéis novos. Relê o metadata atual logo antes de
+  // gravar para o refresh não sobrescrever (e perder) a revalidação de papéis.
+  let currentMetadata = integration.metadata ?? {};
+  try {
+    const { data: latest } = await admin.rpc('get_integration_tokens', {
+      p_user_id: userId,
+      p_provider: 'canvas',
+    });
+    if (latest?.[0]?.metadata && typeof latest[0].metadata === 'object') currentMetadata = latest[0].metadata;
+  } catch {
+    // mantém o metadata lido antes
+  }
   const { error } = await admin.rpc('upsert_integration_tokens', {
     p_user_id: userId,
     p_provider: 'canvas',
@@ -74,7 +87,7 @@ async function refreshAndPersist(userId, integration) {
     p_display_name: integration.displayName,
     p_avatar_url: integration.avatarUrl,
     p_access_token_expires_at: new Date(Date.now() + refreshed.expires_in * 1000).toISOString(),
-    p_metadata: { ...(integration.metadata ?? {}), base_url: integration.baseUrl },
+    p_metadata: { ...currentMetadata, base_url: integration.baseUrl },
   });
   // Falha ao persistir não invalida o token novo — ele vale para esta
   // requisição; a próxima leitura do Vault só renovará de novo.

@@ -4,6 +4,11 @@
 ALTER TABLE public.ui_preferences
   ADD COLUMN IF NOT EXISTS active_role_by_course jsonb NOT NULL DEFAULT '{}'::jsonb;
 
+-- A coluna nasce na 15_ui_preferences_active_view_mode.sql (ou no init/04_schema.sql);
+-- garantimos aqui para que esta migração funcione em qualquer ordem de aplicação.
+ALTER TABLE public.ui_preferences
+  ADD COLUMN IF NOT EXISTS active_view_mode text;
+
 ALTER TABLE public.ui_preferences
   DROP CONSTRAINT IF EXISTS ui_preferences_active_view_mode_check;
 

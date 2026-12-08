@@ -42,3 +42,11 @@ O [ADR-0027](0027-sistema-de-roles-e-visao-ativa.md) introduziu a detecção de 
 - O fluxo de Professor (`cursos → quizzes → importar`) permanece intocado quando `ROLES_ENABLED=false` e integralmente permitido quando `ROLES_ENABLED=true`.
 - Alunos, Designers e Observadores não conseguem chamar endpoints de importação ou geração IA docente mesmo burlando o front-end.
 - Em caso de falha/offline do Canvas, `mergeRolesMetadata` preserva os últimos papéis conhecidos e sinaliza `rolesStale: true` em `/api/canvas/status`.
+
+> **Atualização 2026-12-08 — endurecimento do guard (revisão da branch).**
+> - Curso ausente do mapa `roles_by_course` dispara uma revalidação (máx. 1/min) antes do 403, para matrículas recentes.
+> - Falha na revalidação de papéis é cacheada (cache negativo, 5 min) em `cachedCanvasRead` via `errorTtlMs`.
+> - Com `ROLES_ENABLED` desligada, o servidor não concede mais `teacher` a todos: usa o papel legado real (`metadata.roles`) e aplica a mesma matriz. `ROLES_ENABLED` (runtime) e `NEXT_PUBLIC_ROLES_ENABLED` (build) devem ser mantidas iguais.
+> - `GET /students` para não-docentes devolve só o mínimo (id, nomes, avatar, matrículas de aluno sem ids/papéis).
+> - O cache do servidor guarda o JSON serializado e tem teto de memória (64 MB no total, 8 MB por entrada).
+> - Migrations 12 e 15 são independentes de ordem (ambas garantem a coluna `active_view_mode` e o CHECK com 5 papéis); a 13 renomeia nomes duplicados antes de criar o índice único; o refresh do token relê o `metadata` antes de gravar para não apagar papéis.

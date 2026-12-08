@@ -3,13 +3,14 @@ import { requireRole } from '@/lib/roles/guard';
 import { canAny } from '@/lib/roles/permissions';
 import { listCourseStudents } from '@/lib/canvasClient';
 
+// Não-docentes veem a lista da turma (decisão de produto, ADR-0028), mas só com o
+// mínimo para identificar colegas: sem e-mail, notas, ids de matrícula nem papéis
+// customizados. Só entram matrículas de aluno.
 function sanitizeStudentForNonTeacher(student) {
   const enrollments = Array.isArray(student.enrollments)
     ? student.enrollments.map((enr) => ({
-        id: enr.id,
         type: enr.type,
         enrollment_state: enr.enrollment_state,
-        role: enr.role,
       }))
     : [];
   return {
@@ -46,7 +47,11 @@ export async function GET(request, { params }) {
       }
     }
 
-    const payload = canSeeTeacherData ? students : students.map(sanitizeStudentForNonTeacher);
+    const payload = canSeeTeacherData
+      ? students
+      : students
+          .filter((s) => !Array.isArray(s.enrollments) || s.enrollments.length === 0 || s.enrollments.some((e) => e.type === 'StudentEnrollment'))
+          .map(sanitizeStudentForNonTeacher);
     return NextResponse.json({ students: payload });
   } catch {
     return NextResponse.json({ error: 'Falha ao carregar os alunos do curso.' }, { status: 502 });

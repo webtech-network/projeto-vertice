@@ -94,6 +94,11 @@ export function isValidRole(role) {
   return typeof role === 'string' && Object.prototype.hasOwnProperty.call(ROLE_PERMISSIONS, role);
 }
 
+// Atenção: no servidor lê `ROLES_ENABLED` (runtime); no cliente só existe
+// `NEXT_PUBLIC_ROLES_ENABLED`, fixada no build. Os dois podem divergir, por isso
+// a flag só controla a UI/papéis granulares — o guard do servidor (`requireRole`)
+// continua aplicando a matriz com o papel legado real quando ela está desligada,
+// nunca concedendo `teacher` a quem não é docente. Mantenha as duas variáveis iguais.
 export function isRolesFeatureEnabled() {
   const raw =
     typeof window === 'undefined'

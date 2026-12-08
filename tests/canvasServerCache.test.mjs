@@ -57,3 +57,37 @@ test('invalidar durante fetch em voo não cacheia o valor antigo', async () => {
   assert.equal(await pending, 'velho'); // quem esperava recebe...
   assert.equal(await cachedCanvasRead('u6', 'k', async () => 'novo'), 'novo'); // ...mas não fica em cache
 });
+
+test('cache negativo: falha com errorTtlMs não repete o fetch', async () => {
+  let calls = 0;
+  const fetcher = async () => {
+    calls += 1;
+    throw new Error('canvas fora');
+  };
+  const opts = { ttlMs: 1000, errorTtlMs: 1000 };
+  await assert.rejects(cachedCanvasRead('neg1', 'k', fetcher, opts), /canvas fora/);
+  await assert.rejects(cachedCanvasRead('neg1', 'k', fetcher, opts), /canvas fora/);
+  assert.equal(calls, 1);
+});
+
+test('sem errorTtlMs a falha não é cacheada', async () => {
+  let calls = 0;
+  const fetcher = async () => {
+    calls += 1;
+    throw new Error('x');
+  };
+  await assert.rejects(cachedCanvasRead('neg2', 'k', fetcher));
+  await assert.rejects(cachedCanvasRead('neg2', 'k', fetcher));
+  assert.equal(calls, 2);
+});
+
+test('resposta gigante não entra no cache (só single-flight)', async () => {
+  let calls = 0;
+  const fetcher = async () => {
+    calls += 1;
+    return { big: 'x'.repeat(9 * 1024 * 1024) };
+  };
+  await cachedCanvasRead('big1', 'k', fetcher);
+  await cachedCanvasRead('big1', 'k', fetcher);
+  assert.equal(calls, 2);
+});
