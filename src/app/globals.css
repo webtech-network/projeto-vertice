@@ -631,6 +631,25 @@ a {
   flex: none;
   color: var(--accent);
 }
+/* Filtro de papéis: o check fica numa coluna fixa à ESQUERDA (invisível quando o
+   item não está marcado), então ícone e nome nunca mudam de lugar. */
+.role-filter .workspace-switcher-item {
+  justify-content: flex-start;
+}
+.role-filter .workspace-switcher-item svg:last-child {
+  margin-left: 0;
+  color: inherit;
+}
+.role-filter .role-check {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--accent);
+  visibility: hidden;
+}
+.role-filter .workspace-switcher-item.active .role-check {
+  visibility: visible;
+}
 .workspace-switcher-actions {
   margin-top: 0.3rem;
   padding-top: 0.3rem;
@@ -6227,4 +6246,137 @@ tr.is-expanded .quiz-review-title {
 }
 .tab-folder-btn.is-drag-over {
   box-shadow: inset 2px 0 0 var(--brand-fg);
+}
+
+/* Compose do aluno: destinatários escolhidos (chips) e lista de busca. */
+.compose-recipient-chips {
+  list-style: none;
+  margin: 0 0 0.4rem;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.compose-recipient-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.3rem 0.2rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  font-size: 0.85rem;
+}
+.compose-recipient-chip button {
+  display: inline-flex;
+  border: none;
+  background: none;
+  padding: 0.15rem;
+  border-radius: 50%;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.compose-recipient-chip button:hover {
+  background: var(--paper-raised);
+  color: var(--ink);
+}
+.compose-recipient-list {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0.3rem;
+  max-height: 200px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+}
+.compose-recipient-list button {
+  display: block;
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.88rem;
+  text-align: left;
+  cursor: pointer;
+}
+.compose-recipient-list button:hover {
+  background: var(--paper);
+}
+.compose-recipient-group {
+  display: block;
+  padding: 0.35rem 0.6rem 0.15rem;
+  font-size: 0.72rem !important;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+}
+
+/* AssignmentsTable.jsx: cabeçalhos alinhados às células (valor/entrega/nota
+   centralizados, Ações à direita) e nota do aluno como link para a aba Notas. */
+.data-table th.th-center .th-sort-btn {
+  justify-content: center;
+}
+.data-table th.th-actions {
+  padding: 0.65rem 0.85rem;
+  text-align: right;
+}
+.grade-link {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+}
+.grade-link:hover {
+  color: var(--ink);
+  text-decoration-color: currentColor;
+}
+.data-table th.th-actions.is-centered,
+.data-table td.actions-cell.is-centered {
+  text-align: center;
+}
+/* RoleFilterDropdown: papel único = rótulo fixo, sem menu. */
+.role-filter .role-static {
+  cursor: default;
+}
+/* NewMessagePanel: seletor de curso com o visual do filtro "Contexto", só
+   do tamanho do nome (não estica a largura do painel). */
+.compose-message-field select {
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 100%;
+  font: inherit;
+  font-size: 0.92rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper-raised);
+  color: var(--ink);
+}
+.compose-message-field select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+/* MessageSections: texto de seção vazia, centralizado e sem cortar. */
+.message-empty-hint {
+  margin: 0;
+  padding: 1.75rem 1rem;
+  text-align: center;
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+
+/* Favoritas aninhadas dentro de um grupo de mensagens. */
+.message-group-body > .message-group {
+  margin: 0.75rem 0;
 }

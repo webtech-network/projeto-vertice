@@ -243,6 +243,20 @@ export async function listAssignments(client, courseId, { include } = {}) {
 }
 
 /**
+ * Destinatários que o Canvas permite ao usuário atual numa conversa do curso
+ * (`/search/recipients`): `role` 'teachers' (professores e tutores) ou
+ * 'students' (colegas). Já vem filtrado pelas permissões do usuário.
+ */
+export async function listCourseRecipients(client, courseId, role) {
+  const users = await fetchAllPages(client, '/search/recipients', {
+    per_page: 100,
+    type: 'user',
+    context: `course_${courseId}_${role}`,
+  });
+  return users.map((u) => ({ id: String(u.id), name: u.full_name || u.name }));
+}
+
+/**
  * Lists the files in a course's Files area. Canvas's own Files screen has no
  * "ordem de envio" view (reclamação recorrente), so we ask for them by upload
  * time (`created_at`, newest first) and the UI lets the user flip it.
@@ -515,5 +529,22 @@ export async function getStudentSummaries(client, courseId) {
  */
 export async function getStudentAssignmentAnalytics(client, courseId, studentId) {
   const response = await client.get(`/courses/${courseId}/analytics/users/${studentId}/assignments`);
+  return response.data;
+}
+
+// Favorita/desfavorita (`starred` do Canvas) — vale para qualquer papel; o
+// estado fica no próprio Canvas, então aparece igual na Caixa de Entrada de lá.
+export async function setConversationStarred(client, conversationId, starred) {
+  const response = await client.put(`/conversations/${conversationId}`, {
+    conversation: { starred: Boolean(starred) },
+  });
+  return response.data;
+}
+
+// Desarquiva: volta a conversa para a Caixa de Entrada (como lida).
+export async function unarchiveConversation(client, conversationId) {
+  const response = await client.put(`/conversations/${conversationId}`, {
+    conversation: { workflow_state: 'read' },
+  });
   return response.data;
 }

@@ -10,10 +10,13 @@ export const canvasKeys = {
   dashboardSummary: (role = 'teacher') => ['dashboard', 'summary', role],
   courses: ['canvas', 'courses'],
   messagesInbox: ['canvas', 'messages', 'inbox'],
+  messagesArchived: (courseId = null) => ['canvas', 'messages', 'archived', courseId ? String(courseId) : 'all'],
   course: (courseId) => ['canvas', 'courses', String(courseId)],
   assignments: (courseId) => ['canvas', 'courses', String(courseId), 'assignments'],
   studentGrades: (courseId) => ['canvas', 'courses', String(courseId), 'student-grades'],
   students: (courseId) => ['canvas', 'courses', String(courseId), 'students'],
+  assignmentsWithSubmission: (courseId) => ['canvas', 'courses', String(courseId), 'assignments', 'submission'],
+  recipients: (courseId) => ['canvas', 'courses', String(courseId), 'recipients'],
   courseMessages: (courseId) => ['canvas', 'courses', String(courseId), 'messages'],
   courseFiles: (courseId) => ['canvas', 'courses', String(courseId), 'files'],
   groupCategories: (courseId) => ['canvas', 'courses', String(courseId), 'group-categories'],
@@ -60,10 +63,14 @@ export const fetchCourses = () =>
 // { courses, conversations, loadError? }
 export const fetchMessagesInbox = () => fetchJson('/api/canvas/messages', 'Falha ao carregar as mensagens.');
 
-export const fetchCourseAssignments = (courseId) =>
-  fetchJson(`/api/canvas/courses/${courseId}/assignments`, 'Falha ao carregar as atividades do curso.').then(
-    (data) => data.assignments,
-  );
+export const fetchCourseAssignments = (courseId, { withSubmission = false } = {}) =>
+  fetchJson(
+    `/api/canvas/courses/${courseId}/assignments${withSubmission ? '?include=submission' : ''}`,
+    'Falha ao carregar as atividades do curso.',
+  ).then((data) => data.assignments);
+
+export const fetchCourseRecipients = (courseId) =>
+  fetchJson(`/api/canvas/courses/${courseId}/recipients`, 'Falha ao carregar os destinatários do curso.');
 
 export const fetchCourseStudentGrades = (courseId) =>
   fetchJson(`/api/canvas/courses/${courseId}/student-grades`, 'Falha ao carregar as notas do curso.').then(
@@ -167,6 +174,15 @@ export function useCourseQuery(courseId) {
   };
 }
 
+export function useCourseRecipientsQuery(courseId, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: canvasKeys.recipients(courseId),
+    queryFn: () => fetchCourseRecipients(courseId),
+    staleTime: STALE.stable,
+    enabled: Boolean(courseId) && enabled,
+  });
+}
+
 export function useCourseMessagesQuery(courseId, { enabled = true } = {}) {
   return useQuery({
     queryKey: canvasKeys.courseMessages(courseId),
@@ -240,14 +256,29 @@ export function useCoursesQuery() {
   return useQuery({ queryKey: canvasKeys.courses, queryFn: fetchCourses, staleTime: STALE.volatile });
 }
 
+export const fetchArchivedMessages = (courseId = null) =>
+  fetchJson(
+    `/api/canvas/messages/archived${courseId ? `?course=${courseId}` : ''}`,
+    'Falha ao carregar as mensagens arquivadas.',
+  );
+
+export function useArchivedMessagesQuery(courseId = null, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: canvasKeys.messagesArchived(courseId),
+    queryFn: () => fetchArchivedMessages(courseId),
+    staleTime: STALE.live,
+    enabled,
+  });
+}
+
 export function useMessagesInboxQuery() {
   return useQuery({ queryKey: canvasKeys.messagesInbox, queryFn: fetchMessagesInbox, staleTime: STALE.live });
 }
 
-export function useCourseAssignmentsQuery(courseId, { enabled = true } = {}) {
+export function useCourseAssignmentsQuery(courseId, { enabled = true, withSubmission = false } = {}) {
   return useQuery({
-    queryKey: canvasKeys.assignments(courseId),
-    queryFn: () => fetchCourseAssignments(courseId),
+    queryKey: withSubmission ? canvasKeys.assignmentsWithSubmission(courseId) : canvasKeys.assignments(courseId),
+    queryFn: () => fetchCourseAssignments(courseId, { withSubmission }),
     staleTime: STALE.volatile,
     enabled: Boolean(courseId) && enabled,
   });

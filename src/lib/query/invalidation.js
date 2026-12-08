@@ -29,6 +29,7 @@ export function invalidateAfterGrading(courseId) {
 // contadores (lista de cursos e painel).
 export function invalidateAfterMessaging(courseId) {
   invalidate(canvasKeys.messagesInbox);
+  invalidate(['canvas', 'messages', 'archived']);
   invalidate(courseId ? canvasKeys.courseMessages(courseId) : anyCourseMessages);
   invalidate(canvasKeys.courses);
   invalidate(canvasKeys.dashboardSummary);

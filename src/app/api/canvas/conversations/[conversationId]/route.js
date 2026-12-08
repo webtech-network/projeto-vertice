@@ -1,6 +1,12 @@
 import { NextResponse } from 'next/server';
 import { requireRole } from '@/lib/roles/guard';
-import { getConversation, archiveConversation, replyToConversation } from '@/lib/canvasClient';
+import {
+  getConversation,
+  archiveConversation,
+  unarchiveConversation,
+  setConversationStarred,
+  replyToConversation,
+} from '@/lib/canvasClient';
 
 // Backs the "expand row" thread view on the messages screens — fetched only
 // when a row is actually expanded, not eagerly for every conversation.
@@ -18,12 +24,38 @@ export async function GET(request, { params }) {
   }
 }
 
-// Backs the "Arquivar" button on the expanded-row action bar.
+// Backs the "Arquivar" button and the star ("Favoritar") on each message row.
+// Body `{ starred: boolean }` favorita/desfavorita (qualquer papel que vê
+// mensagens); `{ archived: false }` desarquiva; sem corpo, arquiva (os dois
+// exigem poder enviar mensagens).
 export async function PUT(request, { params }) {
-  const { canvas, error } = await requireRole(request, { action: 'sendMessages' });
+  const requestBody = await request.json().catch(() => null);
+  const starred = typeof requestBody?.starred === 'boolean' ? requestBody.starred : null;
+  const unarchive = requestBody?.archived === false;
+  const { canvas, error } = await requireRole(request, {
+    action: starred === null ? 'sendMessages' : 'viewMessages',
+  });
   if (error) return error;
 
   const { conversationId } = await params;
+
+  if (unarchive) {
+    try {
+      const conversation = await unarchiveConversation(canvas.client, conversationId);
+      return NextResponse.json({ conversation });
+    } catch {
+      return NextResponse.json({ error: 'Falha ao desarquivar a mensagem.' }, { status: 502 });
+    }
+  }
+
+  if (starred !== null) {
+    try {
+      const conversation = await setConversationStarred(canvas.client, conversationId, starred);
+      return NextResponse.json({ conversation });
+    } catch {
+      return NextResponse.json({ error: 'Falha ao favoritar a mensagem.' }, { status: 502 });
+    }
+  }
 
   try {
     const conversation = await archiveConversation(canvas.client, conversationId);

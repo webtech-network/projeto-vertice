@@ -2,12 +2,13 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight, Paperclip, ExternalLink, Archive, Reply, Wand2, Send, Copy } from 'lucide-react';
+import { ChevronRight, Paperclip, ExternalLink, Archive, Reply, Wand2, Send, Copy, Star, ArchiveRestore } from 'lucide-react';
 import SortIcon from './SortIcon';
 import Modal from './Modal';
 import { getCustomPrompt } from '@/lib/customPrompts';
 import { courseMessagesUrl } from '@/lib/canvasLinks';
 import { invalidateAfterMessaging } from '@/lib/query/invalidation';
+import { patchConversationInCaches, removeConversationFromArchivedCaches } from '@/lib/query/messageCache';
 import { useRole } from './ViewRoleProvider';
 
 function formatDate(iso) {
@@ -103,6 +104,7 @@ export default function MessageList({
   baseUrl,
   integrations = [],
   onArchived,
+  archived = false, // lista de arquivadas: sem o botão Arquivar
   focusLatest = false,
   canUseMessageAI: canUseMessageAIProp,
   canSuggestReply: canSuggestReplyProp,
@@ -308,6 +310,44 @@ export default function MessageList({
     }
   }
 
+  // Estrela: favorita no Canvas (`starred`) para qualquer papel. Atualiza o
+  // cache já (a estrela e "Mensagens favoritadas" reagem na hora) e desfaz se falhar.
+  async function handleToggleStar(conversation) {
+    const next = !conversation.starred;
+    patchConversationInCaches(conversation.id, { starred: next });
+    try {
+      const response = await fetch(`/api/canvas/conversations/${conversation.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ starred: next }),
+      });
+      if (!response.ok) throw new Error('Falha ao favoritar a mensagem.');
+    } catch (err) {
+      patchConversationInCaches(conversation.id, { starred: !next });
+      setArchiveError(err.message);
+    }
+  }
+
+  async function handleUnarchive(conversation) {
+    setArchiving(conversation.id);
+    setArchiveError(null);
+    try {
+      const response = await fetch(`/api/canvas/conversations/${conversation.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ archived: false }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Falha ao desarquivar a mensagem.');
+      removeConversationFromArchivedCaches(conversation.id);
+      invalidateAfterMessaging();
+    } catch (err) {
+      setArchiveError(err.message);
+    } finally {
+      setArchiving(null);
+    }
+  }
+
   async function handleArchive(conversation) {
     setArchiving(conversation.id);
     setArchiveError(null);
@@ -326,7 +366,9 @@ export default function MessageList({
   }
 
   if (visible.length === 0) {
-    return <p className="lede">Nenhuma mensagem encontrada.</p>;
+    return (
+      <p className="message-empty-hint">{archived ? 'Nenhuma mensagem arquivada.' : 'Nenhuma mensagem encontrada.'}</p>
+    );
   }
 
   return (
@@ -337,6 +379,9 @@ export default function MessageList({
           <tr>
             <th>
               <span className="sr-only">Expandir</span>
+            </th>
+            <th>
+              <span className="sr-only">Favoritar</span>
             </th>
             <th aria-sort={sortAria('unread')}>
               <button type="button" className="th-sort-btn" onClick={() => toggleSort('unread')}>
@@ -363,9 +408,7 @@ export default function MessageList({
                 <SortIcon direction={sort.key === 'date' ? sort.direction : null} />
               </button>
             </th>
-            <th>
-              <span className="sr-only">Ações</span>
-            </th>
+            <th className="th-actions is-centered">Ações</th>
           </tr>
         </thead>
         <tbody>
@@ -389,6 +432,18 @@ export default function MessageList({
                     </button>
                   </td>
                   <td className="status-cell">
+                    <button
+                      type="button"
+                      className={`fav-toggle-btn${conversation.starred ? ' is-favorite' : ''}`}
+                      onClick={() => handleToggleStar(conversation)}
+                      title={conversation.starred ? 'Remover dos favoritos' : 'Favoritar mensagem'}
+                      aria-label={conversation.starred ? 'Remover dos favoritos' : 'Favoritar mensagem'}
+                      aria-pressed={Boolean(conversation.starred)}
+                    >
+                      <Star size={16} strokeWidth={1.8} fill={conversation.starred ? 'currentColor' : 'none'} />
+                    </button>
+                  </td>
+                  <td className="status-cell">
                     {conversation.workflow_state === 'unread' && (
                       <span className="unread-dot" title="Não lida" aria-label="Não lida" />
                     )}
@@ -406,22 +461,44 @@ export default function MessageList({
                   <td>{senderName(conversation, currentUserId)}</td>
                   <td className="message-snippet">{conversation.last_message || '—'}</td>
                   <td className="pending-cell">{formatDate(conversationDate(conversation))}</td>
-                  <td className="actions-cell">
+                  <td className="actions-cell is-centered">
                     <button
                       type="button"
-                      className="btn btn-secondary btn-icon"
-                      title="Arquivar"
-                      aria-label="Arquivar mensagem"
-                      disabled={archiving === conversation.id}
-                      onClick={() => handleArchive(conversation)}
+                      className="btn btn-primary btn-icon"
+                      title="Responder"
+                      aria-label="Responder mensagem"
+                      onClick={() => openAssist(conversation)}
                     >
-                      <Archive size={16} strokeWidth={1.8} />
+                      <Reply size={16} strokeWidth={1.8} />
                     </button>
+                    {archived ? (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-icon"
+                        title="Desarquivar"
+                        aria-label="Desarquivar mensagem"
+                        disabled={archiving === conversation.id}
+                        onClick={() => handleUnarchive(conversation)}
+                      >
+                        <ArchiveRestore size={16} strokeWidth={1.8} />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-icon"
+                        title="Arquivar"
+                        aria-label="Arquivar mensagem"
+                        disabled={archiving === conversation.id}
+                        onClick={() => handleArchive(conversation)}
+                      >
+                        <Archive size={16} strokeWidth={1.8} />
+                      </button>
+                    )}
                   </td>
                 </tr>
                 {expanded && (
                   <tr className="message-detail-row">
-                    <td colSpan={7}>
+                    <td colSpan={8}>
                       <div className="message-detail">
                         <div className="message-detail-actions">
                           <Link

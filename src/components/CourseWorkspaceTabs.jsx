@@ -9,6 +9,7 @@ import CourseNoteEditor from './CourseNoteEditor';
 import AssignmentsTable from './AssignmentsTable';
 import ComposeMessage from './ComposeMessage';
 import MessageList from './MessageList';
+import { MessageFavorites, MessageArchived } from './MessageSections';
 import StudentReport from './StudentReport';
 import StudentCourseGradesPanel from './StudentCourseGradesPanel';
 import { useRole, useViewRole } from './ViewRoleProvider';
@@ -23,6 +24,7 @@ import { ensureUiPreferencesSynced } from './UiPreferencesSync';
 import {
   canvasKeys,
   cacheStatus,
+  fetchCourseRecipients,
   useCanvasStatusQuery,
   useConfiguredAiIntegrationsQuery,
   useCourseAssignmentsQuery,
@@ -68,6 +70,8 @@ export default function CourseWorkspaceTabs({
   const { rolesLoaded } = useViewRole();
   // Visão (aluno/professor) NESTE curso, não a global.
   const { role, can, rolesFeatureEnabled, isStudentView } = useRole(courseId);
+  // Visão de aluno NESTE curso (papéis por curso, ADR-0028).
+  const studentView = isStudentView;
 
   // Registra o curso aberto para o selo de papel do Topbar (em /courses o curso
   // é expandido na lista e não está na URL).
@@ -161,7 +165,14 @@ export default function CourseWorkspaceTabs({
     }
   }
 
-  const assignmentsQuery = useCourseAssignmentsQuery(courseId, { enabled: tab === 'atividades' });
+  // Visão de aluno: a lista traz a própria entrega (nota) e "Mensagem" abre o
+  // compose com o assunto da atividade e os professores já escolhidos.
+  const [composeDraft, setComposeDraft] = useState(null); // { subject, recipients, token } | null
+
+  const assignmentsQuery = useCourseAssignmentsQuery(courseId, {
+    enabled: tab === 'atividades',
+    withSubmission: studentView,
+  });
   const assignments = {
     data: assignmentsQuery.data ?? [],
     loading: cacheStatus(assignmentsQuery).initialLoading,
@@ -201,7 +212,8 @@ export default function CourseWorkspaceTabs({
     error: filesQuery.data?.loadError ?? (filesQuery.data ? null : (filesQuery.error?.message ?? null)),
   };
 
-  const needsSession = tab === 'mensagens' || tab === 'alunos' || tab === 'arquivos';
+  const needsSession =
+    tab === 'mensagens' || tab === 'alunos' || tab === 'arquivos' || (studentView && tab === 'atividades');
   const statusQuery = useCanvasStatusQuery({ enabled: needsSession });
   const integrationsQuery = useConfiguredAiIntegrationsQuery({ enabled: needsSession });
   const session = {
@@ -209,6 +221,22 @@ export default function CourseWorkspaceTabs({
     currentUserId: statusQuery.data?.providerUserId ? Number(statusQuery.data.providerUserId) : null,
     integrations: integrationsQuery.data ?? [],
   };
+
+  async function handleMessageAboutAssignment(assignment) {
+    let teachers = [];
+    try {
+      const data = await queryClient.fetchQuery({
+        queryKey: canvasKeys.recipients(courseId),
+        queryFn: () => fetchCourseRecipients(courseId),
+        staleTime: 5 * 60 * 1000,
+      });
+      teachers = data.teachers.map((t) => t.id);
+    } catch {
+      // sem professores pré-selecionados: o seletor do compose carrega de novo e o aluno escolhe
+    }
+    setComposeDraft((prev) => ({ subject: assignment.name, recipients: teachers, token: (prev?.token ?? 0) + 1 }));
+    setTab('mensagens');
+  }
 
   return (
     <div className="course-workspace-tabs">
@@ -275,7 +303,15 @@ export default function CourseWorkspaceTabs({
           (assignments.loading && assignments.data.length === 0 ? (
             <p className="lede">Carregando atividades…</p>
           ) : (
-            <AssignmentsTable courseId={courseId} assignments={assignments.data} focusNearest={focusNearest} />
+            <AssignmentsTable
+              courseId={courseId}
+              assignments={assignments.data}
+              focusNearest={focusNearest}
+              baseUrl={session.baseUrl}
+              currentUserId={session.currentUserId}
+              onMessage={handleMessageAboutAssignment}
+              onOpenGrades={canSeeStudentGrades ? () => setTab('notas-aluno') : undefined}
+            />
           ))}
 
         {tab === 'arquivos' &&
@@ -286,21 +322,49 @@ export default function CourseWorkspaceTabs({
               {files.error}
             </p>
           ) : (
-            <CourseFiles courseId={courseId} files={files.data} baseUrl={session.baseUrl} />
+            <CourseFiles
+              courseId={courseId}
+              files={files.data}
+              baseUrl={session.baseUrl}
+              onMessage={studentView ? (file) => handleMessageAboutAssignment({ name: file.display_name }) : undefined}
+            />
           ))}
 
         {tab === 'mensagens' && (
           <>
-            {canBroadcastCourseMessage && <ComposeMessage courseId={courseId} integrations={session.integrations} />}
+            {(canBroadcastCourseMessage || studentView) && (
+              <ComposeMessage
+                key={composeDraft?.token ?? 0}
+                courseId={courseId}
+                integrations={session.integrations}
+                studentView={studentView}
+                initialOpen={Boolean(composeDraft)}
+                initialSubject={composeDraft?.subject ?? ''}
+                initialRecipients={composeDraft?.recipients ?? []}
+              />
+            )}
+            {canViewMessages && (
+              <MessageFavorites
+                conversations={conversations.data}
+                listProps={{
+                  currentUserId: session.currentUserId,
+                  baseUrl: session.baseUrl,
+                  integrations: session.integrations,
+                  onArchived: handleArchived,
+                  canUseMessageAI,
+                  canSuggestReply,
+                }}
+              />
+            )}
             {conversations.loading && conversations.data.length === 0 ? (
               <p className="lede">Carregando mensagens…</p>
             ) : conversations.error ? (
               <p className="alert alert-error" role="alert">
                 {conversations.error}
               </p>
-            ) : (
+            ) : conversations.data.length > 0 && conversations.data.every((c) => c.starred) ? null : (
               <MessageList
-                conversations={conversations.data}
+                conversations={conversations.data.filter((c) => !c.starred)}
                 currentUserId={session.currentUserId}
                 baseUrl={session.baseUrl}
                 integrations={session.integrations}
@@ -308,6 +372,19 @@ export default function CourseWorkspaceTabs({
                 focusLatest={focusLatestMessage}
                 canUseMessageAI={canUseMessageAI}
                 canSuggestReply={canSuggestReply}
+              />
+            )}
+            {canViewMessages && (
+              <MessageArchived
+                courseId={courseId}
+                listProps={{
+                  currentUserId: session.currentUserId,
+                  baseUrl: session.baseUrl,
+                  integrations: session.integrations,
+                  onArchived: handleArchived,
+                  canUseMessageAI,
+                  canSuggestReply,
+                }}
               />
             )}
           </>

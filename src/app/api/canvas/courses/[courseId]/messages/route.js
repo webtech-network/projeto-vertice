@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { requireRole } from '@/lib/roles/guard';
-import { listCourseStudents, createConversation, listConversations } from '@/lib/canvasClient';
+import {
+  listCourseStudents,
+  listCourseRecipients,
+  createConversation,
+  listConversations,
+} from '@/lib/canvasClient';
 
 const CONVERSATIONS_ERROR =
   'Não foi possível carregar as mensagens deste curso. Se o problema persistir, verifique se a Developer Key do Canvas usada por este app tem o escopo de Conversas (Conversations API) habilitado.';
@@ -51,14 +56,19 @@ function chunk(array, size) {
 // course.
 export async function POST(request, { params }) {
   const { courseId } = await params;
-  const { canvas, error } = await requireRole(request, {
-    action: 'sendMessages',
-    allow: ['teacher', 'ta'],
-    courseId,
-  });
-  if (error) return error;
   const requestBody = await request.json().catch(() => null);
-  const { subject, body } = requestBody || {};
+  const { subject, body, recipients: requestedRecipients } = requestBody || {};
+
+  // Dois caminhos: com `recipients` (envio escolhido — qualquer papel com
+  // sendMessages neste curso, ex. aluno; os ids são validados contra o Canvas
+  // abaixo) ou sem (envio em massa a todos os alunos — só professor/tutor).
+  const { canvas, error } = await requireRole(
+    request,
+    requestedRecipients !== undefined
+      ? { action: 'sendMessages', courseId }
+      : { action: 'sendMessages', allow: ['teacher', 'ta'], courseId },
+  );
+  if (error) return error;
 
   if (!body || typeof body !== 'string' || !body.trim()) {
     return NextResponse.json({ error: 'O corpo da mensagem é obrigatório.' }, { status: 400 });
@@ -66,22 +76,44 @@ export async function POST(request, { params }) {
 
   const client = canvas.client;
 
-  let students;
-  try {
-    students = await listCourseStudents(client, courseId, { states: ['active'] });
-  } catch (error) {
-    logCanvasError('listCourseStudents', error);
-    return NextResponse.json({ error: 'Falha ao carregar os alunos do curso.' }, { status: 502 });
+  let recipientIds;
+  if (requestedRecipients !== undefined) {
+    // Nunca confia no cliente: cada id precisa estar entre os destinatários que
+    // o Canvas permite a este usuário neste curso.
+    if (!Array.isArray(requestedRecipients) || requestedRecipients.length === 0) {
+      return NextResponse.json({ error: 'Escolha ao menos um destinatário.' }, { status: 400 });
+    }
+    let allowed;
+    try {
+      const [teachers, students] = await Promise.all([
+        listCourseRecipients(client, courseId, 'teachers'),
+        listCourseRecipients(client, courseId, 'students'),
+      ]);
+      allowed = new Set([...teachers, ...students].map((u) => u.id));
+    } catch (error) {
+      logCanvasError('listCourseRecipients', error);
+      return NextResponse.json({ error: 'Falha ao validar os destinatários do curso.' }, { status: 502 });
+    }
+    recipientIds = [...new Set(requestedRecipients.map(String))];
+    if (recipientIds.some((id) => !allowed.has(id))) {
+      return NextResponse.json({ error: 'Destinatário não permitido neste curso.' }, { status: 403 });
+    }
+  } else {
+    let students;
+    try {
+      students = await listCourseStudents(client, courseId, { states: ['active'] });
+    } catch (error) {
+      logCanvasError('listCourseStudents', error);
+      return NextResponse.json({ error: 'Falha ao carregar os alunos do curso.' }, { status: 502 });
+    }
+
+    if (students.length === 0) {
+      return NextResponse.json({ error: 'Nenhum aluno ativo encontrado neste curso.' }, { status: 400 });
+    }
+    recipientIds = students.map((s) => String(s.id));
   }
 
-  if (students.length === 0) {
-    return NextResponse.json({ error: 'Nenhum aluno ativo encontrado neste curso.' }, { status: 400 });
-  }
-
-  const batches = chunk(
-    students.map((s) => String(s.id)),
-    RECIPIENTS_PER_BATCH,
-  );
+  const batches = chunk(recipientIds, RECIPIENTS_PER_BATCH);
 
   let sentCount = 0;
   let failedBatches = 0;

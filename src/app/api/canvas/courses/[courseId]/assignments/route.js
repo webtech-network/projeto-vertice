@@ -18,7 +18,11 @@ export async function GET(request, { params }) {
   const client = canvas.client;
 
   try {
-    const rawAssignments = await listAssignments(client, courseId);
+    // Visão de aluno pede a própria entrega (nota) de cada atividade.
+    const withSubmission = new URL(request.url).searchParams.get('include') === 'submission';
+    const rawAssignments = await listAssignments(client, courseId, {
+      include: withSubmission ? ['submission'] : [],
+    });
 
     // Bounded concurrency, not one-by-one (ADR-0016).
     const assignments = await mapWithConcurrency(rawAssignments, 4, async (assignment) => {

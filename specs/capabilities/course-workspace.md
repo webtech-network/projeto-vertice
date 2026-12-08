@@ -66,6 +66,15 @@ updated: 2026-11-19
   (Atividades → rola e destaca a entrega mais próxima) e `focusLatestMessage` (Mensagens → abre a
   conversa mais recente). O `CourseBrowser` remonta as abas (`key` com um token) para reaplicar o
   foco mesmo com o curso já aberto; chegando por aba normal, nada é rolado.
+- **Visão de aluno** (`useRole(courseId).isStudentView`, papéis **por curso** — ver `course-roles.md`:
+  `student` e nenhum de `teacher`/`ta`/`designer` naquele curso; quem tem os dois vê a visão de
+  professor; vale só dentro do curso, não no dashboard): em **Atividades** entra a coluna
+  **Nota** (`submission.score / points_possible`, "Dispensado" ou "—"; vem de `include[]=submission`
+  via `?include=submission` na rota de atividades), somem pendências e as ações de professor
+  (correção, importar questões, pares) e ficam só **Comentar** (abre no Canvas
+  `/courses/:c/assignments/:a/submissions/:meuId`, nova aba) e **Mensagem** (vai à aba Mensagens com o
+  compose aberto, assunto = nome da atividade e professores pré-selecionados; nada é enviado sozinho).
+  A aba Alunos não muda.
 - `courses/[id]/atividades|mensagens|alunos/page.jsx` são **redirects finos** para
   `/courses/[id]?tab=...` (preservam bookmarks/histórico).
 

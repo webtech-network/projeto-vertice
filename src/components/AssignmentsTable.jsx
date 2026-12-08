@@ -10,12 +10,15 @@ import {
   CircleCheckBig,
   CircleDashed,
   ExternalLink,
+  MessageSquare,
+  MessageSquarePlus,
   Shuffle,
   Scale,
 } from 'lucide-react';
 import StatusIcon from './StatusIcon';
 import SortIcon from './SortIcon';
 import { useRole } from './ViewRoleProvider';
+import { submissionCommentsUrl } from '@/lib/canvasLinks';
 
 function formatDueDate(iso) {
   if (!iso) return '—';
@@ -48,6 +51,24 @@ function descriptionToPlainText(html) {
     .join('\n\n');
 }
 
+// Nota do aluno numa atividade (visão de aluno): vem de `include[]=submission`.
+function formatGrade(assignment) {
+  const sub = assignment.submission;
+  if (sub?.excused) return 'Dispensado';
+  if (sub?.score == null) return '—';
+  const total = assignment.points_possible != null ? ` / ${formatPoints(assignment.points_possible)}` : '';
+  return `${formatPoints(sub.score)}${total}`;
+}
+
+// Corta (sem arredondar) em 2 casas decimais e tira zeros à direita:
+// 65.16666666666666 → "65,16"; 30 → "30".
+function formatPoints(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return String(value);
+  const truncated = Math.trunc(n * 100 + (n < 0 ? -1e-9 : 1e-9)) / 100;
+  return truncated.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+}
+
 const STATUS_FILTERS = [
   { key: 'published', label: 'Publicadas' },
   { key: 'unpublished', label: 'Não publicadas' },
@@ -63,12 +84,21 @@ const SORTERS = {
   points: (a) => a.points_possible ?? -1,
   dueDate: (a) => (a.due_at ? new Date(a.due_at).getTime() : -1),
   pending: (a) => a.needs_grading_count ?? 0,
+  grade: (a) => a.submission?.score ?? -1,
 };
 
 // Defaults to "Publicadas" — same convention as CourseBrowser.jsx's own
 // status filter (unpublished items usually aren't what a professor is
 // looking for on first load; "Todas" is still one click away).
-export default function AssignmentsTable({ courseId, assignments, focusNearest = false }) {
+export default function AssignmentsTable({
+  courseId,
+  assignments,
+  focusNearest = false,
+  baseUrl = '',
+  currentUserId = null,
+  onMessage,
+  onOpenGrades,
+}) {
   const { isStudentView } = useRole(courseId);
   const [statusFilter, setStatusFilter] = useState('published');
   const focusedRef = useRef(false);
@@ -76,7 +106,7 @@ export default function AssignmentsTable({ courseId, assignments, focusNearest =
   const [sort, setSort] = useState({ key: null, direction: 'asc' });
 
   const effectiveStatusFilter = isStudentView ? 'published' : statusFilter;
-  const colSpanCount = isStudentView ? 5 : 7;
+  const colSpanCount = 7;
 
   function toggleExpanded(assignmentId) {
     setExpandedIds((prev) => {
@@ -222,35 +252,40 @@ export default function AssignmentsTable({ courseId, assignments, focusNearest =
                     <SortIcon direction={sort.key === 'name' ? sort.direction : null} />
                   </button>
                 </th>
-                <th aria-sort={sortAria('points')}>
+                <th className="th-center" aria-sort={sortAria('points')}>
                   <button type="button" className="th-sort-btn" onClick={() => toggleSort('points')}>
                     Valor
                     <SortIcon direction={sort.key === 'points' ? sort.direction : null} />
                   </button>
                 </th>
-                <th aria-sort={sortAria('dueDate')}>
+                <th className="th-center" aria-sort={sortAria('dueDate')}>
                   <button type="button" className="th-sort-btn" onClick={() => toggleSort('dueDate')}>
                     Data de entrega
                     <SortIcon direction={sort.key === 'dueDate' ? sort.direction : null} />
                   </button>
                 </th>
-                {!isStudentView && (
-                  <>
-                    <th aria-sort={sortAria('pending')}>
-                      <button
-                        type="button"
-                        className="th-sort-btn"
-                        onClick={() => toggleSort('pending')}
-                        title="Pendências (a corrigir)"
-                      >
-                        <ClipboardCheck size={16} strokeWidth={1.8} className="col-icon" aria-hidden="true" />
-                        <span className="sr-only">Pendências (a corrigir)</span>
-                        <SortIcon direction={sort.key === 'pending' ? sort.direction : null} />
-                      </button>
-                    </th>
-                    <th>Ações</th>
-                  </>
+                {isStudentView ? (
+                  <th className="th-center" aria-sort={sortAria('grade')}>
+                    <button type="button" className="th-sort-btn" onClick={() => toggleSort('grade')}>
+                      Nota
+                      <SortIcon direction={sort.key === 'grade' ? sort.direction : null} />
+                    </button>
+                  </th>
+                ) : (
+                  <th className="th-center" aria-sort={sortAria('pending')}>
+                    <button
+                      type="button"
+                      className="th-sort-btn"
+                      onClick={() => toggleSort('pending')}
+                      title="Pendências (a corrigir)"
+                    >
+                      <ClipboardCheck size={16} strokeWidth={1.8} className="col-icon" aria-hidden="true" />
+                      <span className="sr-only">Pendências (a corrigir)</span>
+                      <SortIcon direction={sort.key === 'pending' ? sort.direction : null} />
+                    </button>
+                  </th>
                 )}
+                <th className={`th-actions${isStudentView ? ' is-centered' : ''}`}>Ações</th>
               </tr>
             </thead>
             <tbody>
@@ -313,12 +348,54 @@ export default function AssignmentsTable({ courseId, assignments, focusNearest =
                         </a>
                       </td>
                       <td className="pending-cell">
-                        {assignment.points_possible != null ? `${assignment.points_possible} pts` : '—'}
+                        {assignment.points_possible != null ? `${formatPoints(assignment.points_possible)} pts` : '—'}
                       </td>
                       <td className={`pending-cell${isPastDue(assignment.due_at) ? ' is-past-due' : ''}`}>
                         {formatDueDate(assignment.due_at)}
                       </td>
-                      {!isStudentView && (
+{isStudentView ? (
+                        <>
+                          <td className="pending-cell">
+                            {onOpenGrades ? (
+                              <button
+                                type="button"
+                                className="grade-link"
+                                title="Ver na aba Notas"
+                                onClick={onOpenGrades}
+                              >
+                                {formatGrade(assignment)}
+                              </button>
+                            ) : (
+                              formatGrade(assignment)
+                            )}
+                          </td>
+                          <td className="actions-cell is-centered">
+                            {/* Aluno não tem acesso à correção, importação nem pares: só comentar
+                                (página de envio no Canvas) e mandar mensagem ao professor. */}
+                            {baseUrl && currentUserId ? (
+                              <a
+                                href={submissionCommentsUrl(baseUrl, courseId, assignment.id, currentUserId)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn btn-primary btn-icon"
+                                title="Adicionar comentário no Canvas"
+                                aria-label="Adicionar comentário no Canvas"
+                              >
+                                <MessageSquare size={18} strokeWidth={1.8} />
+                              </a>
+                            ) : null}
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-icon"
+                              title="Mensagem ao professor"
+                              aria-label="Mensagem ao professor"
+                              onClick={() => onMessage?.(assignment)}
+                            >
+                              <MessageSquarePlus size={18} strokeWidth={1.8} />
+                            </button>
+                          </td>
+                        </>
+                      ) : (
                         <>
                           <td className="pending-cell">
                             {assignment.needs_grading_count ? (
@@ -405,7 +482,16 @@ export default function AssignmentsTable({ courseId, assignments, focusNearest =
             <li>
               <CircleCheckBig size={14} strokeWidth={1.8} aria-hidden="true" style={{ color: 'var(--ok)' }} /> Publicado
             </li>
-            {!isStudentView && (
+            {isStudentView ? (
+              <>
+                <li>
+                  <MessageSquare size={14} strokeWidth={1.8} aria-hidden="true" /> Adicionar comentário no Canvas
+                </li>
+                <li>
+                  <MessageSquarePlus size={14} strokeWidth={1.8} aria-hidden="true" /> Mensagem ao professor
+                </li>
+              </>
+            ) : (
               <>
                 <li>
                   <CircleDashed size={14} strokeWidth={1.8} aria-hidden="true" /> Não publicado

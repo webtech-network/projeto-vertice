@@ -2,7 +2,9 @@
 
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, ChevronsDown, ChevronsUp, ExternalLink, RefreshCw } from 'lucide-react';
+import { ChevronRight, ChevronsDown, ChevronsUp, ExternalLink, RefreshCw, SquarePen } from 'lucide-react';
+import NewMessagePanel from './NewMessagePanel';
+import { MessageFavorites, MessageArchived } from './MessageSections';
 import MessageList from './MessageList';
 import { groupConversationsByCourse } from '@/lib/messageGrouping';
 import { canvasKeys, cacheStatus, useMessagesInboxQuery } from '@/lib/query/canvasQueries';
@@ -32,6 +34,7 @@ export default function MessageBrowser({ currentUserId, baseUrl, integrations })
   // the context a professor most often opens this screen to check.
   const [courseFilter, setCourseFilter] = useState('other');
   const [collapsedKeys, setCollapsedKeys] = useState(() => new Set());
+  const [composing, setComposing] = useState(false);
 
   const queryClient = useQueryClient();
   const inboxQuery = useMessagesInboxQuery();
@@ -118,6 +121,10 @@ export default function MessageBrowser({ currentUserId, baseUrl, integrations })
           </select>
         </div>
         <div className="browser-controls-actions">
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setComposing(true)}>
+            <SquarePen size={14} strokeWidth={2} aria-hidden="true" />
+            Nova mensagem
+          </button>
           <div className="segmented" role="group" aria-label="Expandir ou recolher grupos de mensagens">
             <button type="button" className="segmented-btn" onClick={expandAll} title="Expandir tudo">
               <ChevronsDown size={16} strokeWidth={2} aria-hidden="true" />
@@ -140,6 +147,15 @@ export default function MessageBrowser({ currentUserId, baseUrl, integrations })
           </button>
         </div>
       </div>
+
+      {composing && (
+        <NewMessagePanel
+          courses={courses}
+          defaultCourseId={/^\d+$/.test(courseFilter) ? courseFilter : ''}
+          integrations={integrations}
+          onClose={() => setComposing(false)}
+        />
+      )}
 
       {loadError && (
         <p className="alert alert-error" role="alert">
@@ -193,19 +209,31 @@ export default function MessageBrowser({ currentUserId, baseUrl, integrations })
               </div>
               {!collapsed && (
                 <div className="message-group-body">
-                  <MessageList
+                  {/* Favoritas deste grupo (Mensagens diretas ou o curso), acima da tabela. */}
+                  <MessageFavorites
                     conversations={group.conversations}
-                    currentUserId={currentUserId}
-                    baseUrl={baseUrl}
-                    integrations={integrations}
-                    onArchived={handleArchived}
+                    listProps={{ currentUserId, baseUrl, integrations, onArchived: handleArchived }}
                   />
+                  {group.conversations.some((c) => !c.starred) && (
+                    <MessageList
+                      conversations={group.conversations.filter((c) => !c.starred)}
+                      currentUserId={currentUserId}
+                      baseUrl={baseUrl}
+                      integrations={integrations}
+                      onArchived={handleArchived}
+                    />
+                  )}
                 </div>
               )}
             </section>
           );
         })
       )}
+
+      <MessageArchived
+        courseId={/^\d+$/.test(courseFilter) ? courseFilter : null}
+        listProps={{ currentUserId, baseUrl, integrations }}
+      />
 
       <div className="cache-footer">
         <span className="cache-footer-info">
