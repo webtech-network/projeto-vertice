@@ -8,7 +8,12 @@ import Modal from './Modal';
 import { getCustomPrompt } from '@/lib/customPrompts';
 import { courseMessagesUrl } from '@/lib/canvasLinks';
 import { invalidateAfterMessaging } from '@/lib/query/invalidation';
-import { patchConversationInCaches, removeConversationFromArchivedCaches } from '@/lib/query/messageCache';
+import { forgetReadState, recallReadState, rememberReadState } from '@/lib/archivedReadState';
+import {
+  patchConversationInCaches,
+  removeConversationFromActiveCaches,
+  removeConversationFromArchivedCaches,
+} from '@/lib/query/messageCache';
 import { useRole } from './ViewRoleProvider';
 
 function formatDate(iso) {
@@ -103,7 +108,6 @@ export default function MessageList({
   currentUserId,
   baseUrl,
   integrations = [],
-  onArchived,
   archived = false, // lista de arquivadas: sem o botão Arquivar
   focusLatest = false,
   canUseMessageAI: canUseMessageAIProp,
@@ -335,10 +339,11 @@ export default function MessageList({
       const response = await fetch(`/api/canvas/conversations/${conversation.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ archived: false }),
+        body: JSON.stringify({ archived: false, workflowState: recallReadState(conversation.id) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Falha ao desarquivar a mensagem.');
+      forgetReadState(conversation.id);
       removeConversationFromArchivedCaches(conversation.id);
       invalidateAfterMessaging();
     } catch (err) {
@@ -355,8 +360,9 @@ export default function MessageList({
       const response = await fetch(`/api/canvas/conversations/${conversation.id}`, { method: 'PUT' });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Falha ao arquivar a mensagem.');
+      rememberReadState(conversation.id, conversation.workflow_state);
       setArchivedIds((prev) => new Set(prev).add(conversation.id));
-      onArchived?.(conversation.id);
+      removeConversationFromActiveCaches(conversation.id);
       invalidateAfterMessaging();
     } catch (err) {
       setArchiveError(err.message);

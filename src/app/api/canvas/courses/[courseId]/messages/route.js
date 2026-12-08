@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireRole } from '@/lib/roles/guard';
+import { resolveRecipients } from '@/lib/messagesRules';
 import {
   listCourseStudents,
   listCourseRecipients,
@@ -83,21 +84,20 @@ export async function POST(request, { params }) {
     if (!Array.isArray(requestedRecipients) || requestedRecipients.length === 0) {
       return NextResponse.json({ error: 'Escolha ao menos um destinatário.' }, { status: 400 });
     }
-    let allowed;
+    let allowedIds;
     try {
       const [teachers, students] = await Promise.all([
         listCourseRecipients(client, courseId, 'teachers'),
         listCourseRecipients(client, courseId, 'students'),
       ]);
-      allowed = new Set([...teachers, ...students].map((u) => u.id));
+      allowedIds = new Set([...teachers, ...students].map((u) => u.id));
     } catch (error) {
       logCanvasError('listCourseRecipients', error);
       return NextResponse.json({ error: 'Falha ao validar os destinatários do curso.' }, { status: 502 });
     }
-    recipientIds = [...new Set(requestedRecipients.map(String))];
-    if (recipientIds.some((id) => !allowed.has(id))) {
-      return NextResponse.json({ error: 'Destinatário não permitido neste curso.' }, { status: 403 });
-    }
+    const resolved = resolveRecipients(requestedRecipients, allowedIds);
+    if (!resolved.ok) return NextResponse.json({ error: resolved.error }, { status: resolved.status });
+    recipientIds = resolved.ids;
   } else {
     let students;
     try {

@@ -541,10 +541,11 @@ export async function setConversationStarred(client, conversationId, starred) {
   return response.data;
 }
 
-// Desarquiva: volta a conversa para a Caixa de Entrada (como lida).
-export async function unarchiveConversation(client, conversationId) {
+// Desarquiva: volta a conversa para a Caixa de Entrada como 'unread' ou 'read'
+// (o Canvas perde o estado original ao arquivar; quem chama informa).
+export async function unarchiveConversation(client, conversationId, workflowState = 'unread') {
   const response = await client.put(`/conversations/${conversationId}`, {
-    conversation: { workflow_state: 'read' },
+    conversation: { workflow_state: workflowState === 'read' ? 'read' : 'unread' },
   });
   return response.data;
 }

@@ -9,8 +9,11 @@ import { useRole } from './ViewRoleProvider';
 // curso (ADR-0028): professor/tutor enviam a todos os alunos; aluno escolhe
 // professores e colegas. Mesmo ComposeMessage da aba Mensagens do curso.
 function CourseCompose({ courseId, integrations, onCancel }) {
-  const { isStudentView, can, rolesFeatureEnabled } = useRole(courseId);
+  const { isStudentView, can, rolesFeatureEnabled, rolesLoaded } = useRole(courseId);
   const canBroadcast = rolesFeatureEnabled ? can('editQuizzes') : !isStudentView;
+
+  // Sem os papéis carregados a decisão sairia errada (aluno vendo o envio em massa).
+  if (!rolesLoaded) return <p className="message-empty-hint">Verificando permissões…</p>;
 
   if (!isStudentView && !canBroadcast) {
     return (

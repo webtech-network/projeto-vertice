@@ -191,14 +191,6 @@ export default function CourseWorkspaceTabs({
     error: messagesQuery.data?.loadError ?? (messagesQuery.data ? null : (messagesQuery.error?.message ?? null)),
   };
 
-  // Arquivada no Canvas: some da lista já (cache). MessageList invalida a
-  // caixa de entrada e os contadores.
-  function handleArchived(conversationId) {
-    queryClient.setQueryData(canvasKeys.courseMessages(courseId), (prev) =>
-      prev ? { ...prev, conversations: prev.conversations.filter((c) => c.id !== conversationId) } : prev,
-    );
-  }
-
   // Mensagens and Alunos both need the professor's configured AI
   // integrations (reply/message suggestions) plus the Canvas session's
   // baseUrl/currentUserId — separate cached queries, enabled once either of
@@ -350,7 +342,6 @@ export default function CourseWorkspaceTabs({
                   currentUserId: session.currentUserId,
                   baseUrl: session.baseUrl,
                   integrations: session.integrations,
-                  onArchived: handleArchived,
                   canUseMessageAI,
                   canSuggestReply,
                 }}
@@ -368,7 +359,6 @@ export default function CourseWorkspaceTabs({
                 currentUserId={session.currentUserId}
                 baseUrl={session.baseUrl}
                 integrations={session.integrations}
-                onArchived={handleArchived}
                 focusLatest={focusLatestMessage}
                 canUseMessageAI={canUseMessageAI}
                 canSuggestReply={canSuggestReply}
@@ -381,7 +371,6 @@ export default function CourseWorkspaceTabs({
                   currentUserId: session.currentUserId,
                   baseUrl: session.baseUrl,
                   integrations: session.integrations,
-                  onArchived: handleArchived,
                   canUseMessageAI,
                   canSuggestReply,
                 }}

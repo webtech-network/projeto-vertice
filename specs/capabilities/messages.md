@@ -53,7 +53,11 @@ updated: 2026-11-19
   buscadas ao abrir a seção). Com um curso escolhido no Contexto (ou na aba do curso), as duas
   seções mostram só as daquele curso. Arquivar só muda o estado no Canvas (pasta Arquivadas de lá). Na seção de arquivadas, a ação **Desarquivar**
   (`PUT …/conversations/[id]` com `{ archived: false }`, Canvas `workflow_state: read`) devolve a
-  conversa à Caixa de Entrada.
+  conversa à Caixa de Entrada **sem marcá-la como lida**: o Canvas perde o estado ao arquivar, então
+  o Vértice guarda no navegador (`archivedReadState.js`, `localStorage`, só id + lida/não lida) como a
+  conversa estava e a restaura (`workflowState` no corpo); sem registro (arquivada fora do Vértice),
+  volta como não lida. Desarquivar e arquivar exigem `sendMessages`; favoritar, só
+  `viewMessages`.
 
 ## Arquivos-chave
 

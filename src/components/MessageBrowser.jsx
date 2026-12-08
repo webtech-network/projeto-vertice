@@ -1,13 +1,12 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, ChevronsDown, ChevronsUp, ExternalLink, RefreshCw, SquarePen } from 'lucide-react';
 import NewMessagePanel from './NewMessagePanel';
 import { MessageFavorites, MessageArchived } from './MessageSections';
 import MessageList from './MessageList';
 import { groupConversationsByCourse } from '@/lib/messageGrouping';
-import { canvasKeys, cacheStatus, useMessagesInboxQuery } from '@/lib/query/canvasQueries';
+import { cacheStatus, useMessagesInboxQuery } from '@/lib/query/canvasQueries';
 import { courseMessagesUrl } from '@/lib/canvasLinks';
 
 function formatDateTime(timestamp) {
@@ -36,7 +35,6 @@ export default function MessageBrowser({ currentUserId, baseUrl, integrations })
   const [collapsedKeys, setCollapsedKeys] = useState(() => new Set());
   const [composing, setComposing] = useState(false);
 
-  const queryClient = useQueryClient();
   const inboxQuery = useMessagesInboxQuery();
   const courses = useMemo(() => inboxQuery.data?.courses ?? [], [inboxQuery.data]);
   const conversations = useMemo(() => inboxQuery.data?.conversations ?? [], [inboxQuery.data]);
@@ -55,14 +53,6 @@ export default function MessageBrowser({ currentUserId, baseUrl, integrations })
     [conversations, courses],
   );
   const visibleGroups = courseFilter ? groups.filter((g) => groupKey(g) === courseFilter) : groups;
-
-  // Drops the archived conversation from the shared state so the group's
-  // counter badge (derived from `groups`) updates along with the list.
-  function handleArchived(conversationId) {
-    queryClient.setQueryData(canvasKeys.messagesInbox, (prev) =>
-      prev ? { ...prev, conversations: prev.conversations.filter((c) => c.id !== conversationId) } : prev,
-    );
-  }
 
   function toggleGroup(key) {
     setCollapsedKeys((prev) => {
@@ -91,19 +81,9 @@ export default function MessageBrowser({ currentUserId, baseUrl, integrations })
     );
   }
 
-  if (!loading && courses.length === 0 && conversations.length === 0) {
-    return (
-      <div className="message-browser">
-        {loadError ? (
-          <p className="alert alert-error" role="alert">
-            {loadError}
-          </p>
-        ) : (
-          <p className="lede">Nenhuma mensagem por aqui ainda. Marque cursos como favoritos/em destaque no Canvas para agrupá-las por curso.</p>
-        )}
-      </div>
-    );
-  }
+  // Sem cursos favoritos nem conversas ainda: a barra de controles, Nova
+  // mensagem e Mensagens arquivadas continuam; só a lista central muda de texto.
+  const isEmpty = !loading && courses.length === 0 && conversations.length === 0;
 
   return (
     <div className="message-browser">
@@ -121,7 +101,13 @@ export default function MessageBrowser({ currentUserId, baseUrl, integrations })
           </select>
         </div>
         <div className="browser-controls-actions">
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => setComposing(true)}>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => setComposing(true)}
+            disabled={courses.length === 0}
+            title={courses.length === 0 ? 'Marque um curso como favorito no Canvas para enviar mensagens por aqui' : undefined}
+          >
             <SquarePen size={14} strokeWidth={2} aria-hidden="true" />
             Nova mensagem
           </button>
@@ -170,7 +156,11 @@ export default function MessageBrowser({ currentUserId, baseUrl, integrations })
         </p>
       )}
 
-      {visibleGroups.length === 0 ? (
+      {isEmpty ? (
+        <p className="lede">
+          Nenhuma mensagem por aqui ainda. Marque cursos como favoritos/em destaque no Canvas para agrupá-las por curso.
+        </p>
+      ) : visibleGroups.length === 0 ? (
         <p className="lede">Nenhuma mensagem encontrada.</p>
       ) : (
         visibleGroups.map((group) => {
@@ -212,7 +202,7 @@ export default function MessageBrowser({ currentUserId, baseUrl, integrations })
                   {/* Favoritas deste grupo (Mensagens diretas ou o curso), acima da tabela. */}
                   <MessageFavorites
                     conversations={group.conversations}
-                    listProps={{ currentUserId, baseUrl, integrations, onArchived: handleArchived }}
+                    listProps={{ currentUserId, baseUrl, integrations }}
                   />
                   {group.conversations.some((c) => !c.starred) && (
                     <MessageList
@@ -220,7 +210,6 @@ export default function MessageBrowser({ currentUserId, baseUrl, integrations })
                       currentUserId={currentUserId}
                       baseUrl={baseUrl}
                       integrations={integrations}
-                      onArchived={handleArchived}
                     />
                   )}
                 </div>

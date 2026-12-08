@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireRole } from '@/lib/roles/guard';
+import { conversationUpdatePlan } from '@/lib/messagesRules';
 import {
   getConversation,
   archiveConversation,
@@ -30,27 +31,24 @@ export async function GET(request, { params }) {
 // exigem poder enviar mensagens).
 export async function PUT(request, { params }) {
   const requestBody = await request.json().catch(() => null);
-  const starred = typeof requestBody?.starred === 'boolean' ? requestBody.starred : null;
-  const unarchive = requestBody?.archived === false;
-  const { canvas, error } = await requireRole(request, {
-    action: starred === null ? 'sendMessages' : 'viewMessages',
-  });
+  const plan = conversationUpdatePlan(requestBody);
+  const { canvas, error } = await requireRole(request, { action: plan.permission });
   if (error) return error;
 
   const { conversationId } = await params;
 
-  if (unarchive) {
+  if (plan.kind === 'unarchive') {
     try {
-      const conversation = await unarchiveConversation(canvas.client, conversationId);
+      const conversation = await unarchiveConversation(canvas.client, conversationId, plan.workflowState);
       return NextResponse.json({ conversation });
     } catch {
       return NextResponse.json({ error: 'Falha ao desarquivar a mensagem.' }, { status: 502 });
     }
   }
 
-  if (starred !== null) {
+  if (plan.kind === 'star') {
     try {
-      const conversation = await setConversationStarred(canvas.client, conversationId, starred);
+      const conversation = await setConversationStarred(canvas.client, conversationId, plan.starred);
       return NextResponse.json({ conversation });
     } catch {
       return NextResponse.json({ error: 'Falha ao favoritar a mensagem.' }, { status: 502 });

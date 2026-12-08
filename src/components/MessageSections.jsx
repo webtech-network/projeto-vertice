@@ -77,7 +77,7 @@ export function MessageArchived({ courseId = null, listProps }) {
                 Mostrando apenas as 300 arquivadas mais recentes; as mais antigas estão no Canvas.
               </p>
             )}
-            <MessageList {...listProps} conversations={archived} archived onArchived={undefined} focusLatest={false} />
+            <MessageList {...listProps} conversations={archived} archived focusLatest={false} />
           </>
         )}
       </Section>
