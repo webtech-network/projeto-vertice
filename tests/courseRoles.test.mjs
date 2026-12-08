@@ -63,3 +63,27 @@ test('resolveViewRole: só aluno é fixo; professor alterna e respeita preferên
   assert.equal(resolveViewRole({ status: { roles: [], primaryRole: null }, storedRole: null }).viewRole, 'teacher');
   assert.equal(resolveViewRole({ status: { roles: ['teacher', 'student'], primaryRole: 'student' }, storedRole: null }).viewRole, 'student');
 });
+
+test('buildRolesPatch traz só as chaves de papéis e mergeRolesMetadata preserva o resto', async () => {
+  const { buildRolesPatch, mergeRolesMetadata } = await import('../src/lib/courseRoles.js');
+  const fresh = {
+    roles: ['teacher'],
+    primaryRole: 'teacher',
+    granularRoles: ['teacher'],
+    rolesByCourse: { 10: ['teacher'] },
+  };
+  const now = new Date('2026-12-08T10:00:00Z');
+  const patch = buildRolesPatch(fresh, now);
+  assert.deepEqual(Object.keys(patch).sort(), [
+    'granular_roles',
+    'primary_role',
+    'roles',
+    'roles_by_course',
+    'roles_checked_at',
+  ]);
+  assert.equal(patch.roles_checked_at, now.toISOString());
+  assert.deepEqual(buildRolesPatch(null), {});
+  const merged = mergeRolesMetadata({ base_url: 'https://x', roles: ['student'] }, fresh, now);
+  assert.equal(merged.base_url, 'https://x');
+  assert.deepEqual(merged.roles, ['teacher']);
+});

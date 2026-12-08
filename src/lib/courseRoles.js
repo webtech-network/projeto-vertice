@@ -58,22 +58,28 @@ export function rolesAreStale(metadata, now = Date.now()) {
 
 // Combina os papéis recém-consultados (`fresh`, ou null se a consulta falhou)
 // com o metadata já gravado. Consulta falha nunca apaga papéis existentes.
-export function mergeRolesMetadata(existing, fresh, now = new Date()) {
-  const base = existing ?? {};
-  if (!fresh) return { ...base };
-  const merged = {
-    ...base,
+// Só as chaves de papéis (sem base_url etc.): é o que se envia ao banco via
+// `merge_integration_metadata`, que mescla de forma atômica.
+export function buildRolesPatch(fresh, now = new Date()) {
+  if (!fresh) return {};
+  const patch = {
     roles: fresh.roles,
     primary_role: fresh.primaryRole,
     roles_checked_at: now.toISOString(),
   };
   if (Array.isArray(fresh.granularRoles)) {
-    merged.granular_roles = fresh.granularRoles;
+    patch.granular_roles = fresh.granularRoles;
   }
   if (fresh.rolesByCourse && typeof fresh.rolesByCourse === 'object') {
-    merged.roles_by_course = fresh.rolesByCourse;
+    patch.roles_by_course = fresh.rolesByCourse;
   }
-  return merged;
+  return patch;
+}
+
+// Combina os papéis recém-consultados (`fresh`, ou null se a consulta falhou)
+// com o metadata já gravado. Consulta falha nunca apaga papéis existentes.
+export function mergeRolesMetadata(existing, fresh, now = new Date()) {
+  return { ...(existing ?? {}), ...buildRolesPatch(fresh, now) };
 }
 
 // Decide a visão ativa a partir dos dados disponíveis (função pura, testável).

@@ -23,6 +23,13 @@ updated: 2026-12-08
 - **Mais de um papel no curso**: em vez do selo, o Topbar mostra os papéis que a pessoa tem
   naquele curso como opções (ícone + nome); a escolhida define a visão **daquele curso** e fica
   guardada por curso. Não afeta outros cursos.
+- **Qual é "o curso aberto"**: o da URL (`/courses/[courseId]`) ou o expandido na lista de
+  `/courses`; `CourseWorkspaceTabs` registra o id em `src/lib/activeCourseStore.js` enquanto está
+  montado, e o Topbar lê dali (a lista não muda a URL).
+- **Sem papel confirmado, sem selo**: enquanto o status do Canvas não chegou (ou falhou), nada é
+  exibido; no modo legado o selo "Aluno" só aparece quando a conta é confirmadamente só de aluno.
+- **Modo legado (flag desligada)**: a visão Professor/Aluno escolhida também vale só para o curso
+  (`active_role_by_course`); sem escolha no curso, vale a visão padrão da conta.
 - **Fora de um curso** o `ViewRoleSwitcher` não renderiza nada.
 - **Dashboard fica de fora**: a página inicial será refeita como painel de widgets. Quando isso
   existir, a pessoa poderá escolher widgets conforme o papel que tem nos cursos; até lá, o

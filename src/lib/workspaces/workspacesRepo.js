@@ -64,8 +64,17 @@ export function hasWorkspaceWithName(workspaces, name, excludeId = null) {
 async function assertUniqueWorkspaceName(name, excludeId = null) {
   const existing = await listWorkspaces();
   if (hasWorkspaceWithName(existing, name, excludeId)) {
-    throw new Error('Já existe um workspace com esse nome.');
+    throw new Error(DUPLICATE_NAME_MESSAGE);
   }
+}
+
+const DUPLICATE_NAME_MESSAGE = 'Já existe um workspace com esse nome.';
+
+// A checagem acima é só no cliente (ler e depois gravar); o índice único do
+// banco é quem garante. Traduz a violação (23505) para a mesma mensagem.
+function friendlyWorkspaceError(error) {
+  if (error?.code === '23505') return new Error(DUPLICATE_NAME_MESSAGE);
+  return error;
 }
 
 export async function createWorkspace({ name, color = null }) {
@@ -76,7 +85,7 @@ export async function createWorkspace({ name, color = null }) {
   await assertUniqueWorkspaceName(trimmedName);
   const supabase = createSupabaseBrowserClient();
   const { data, error } = await supabase.from('workspaces').insert({ name: trimmedName, color }).select().single();
-  if (error) throw error;
+  if (error) throw friendlyWorkspaceError(error);
   return toApp(data);
 }
 
@@ -94,8 +103,14 @@ export async function updateWorkspace(id, patch) {
   if ('color' in patch) row.color = patch.color;
   if ('deletedAt' in patch) row.deleted_at = patch.deletedAt ? new Date(patch.deletedAt).toISOString() : null;
   const supabase = createSupabaseBrowserClient();
+  // Restaurar (deletedAt: null) sem trocar o nome também precisa de nome livre:
+  // outro ambiente ativo pode ter reaproveitado o nome enquanto este estava excluído.
+  if ('deletedAt' in patch && !patch.deletedAt && !('name' in patch)) {
+    const current = await getWorkspace(id);
+    if (current) await assertUniqueWorkspaceName(current.name, id);
+  }
   const { data, error } = await supabase.from('workspaces').update(row).eq('id', id).select().maybeSingle();
-  if (error) throw error;
+  if (error) throw friendlyWorkspaceError(error);
   return data ? toApp(data) : null;
 }
 

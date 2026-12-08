@@ -23,6 +23,7 @@ const ViewRoleContext = createContext({
   setViewRole: () => {},
   availableRoles: [],
   canSwitchRole: true,
+  isStudentOnly: false,
   isTeacherView: false,
   isStudentView: false,
   rolesLoaded: false,
@@ -51,8 +52,13 @@ export function useRole(courseId = null, workspaceCourseIds = null) {
 
   const resolved = useMemo(() => {
     if (!ctx.rolesFeatureEnabled) {
+      // Modo legado: a visão (teacher | student) também é por curso. A escolha
+      // feita num curso não vale para os outros; sem escolha, vale a global.
+      const coursePref = courseId != null ? ctx.storedRoleByCourse?.[String(courseId)] : null;
+      const canUsePref =
+        ctx.canSwitchRole && (coursePref === 'teacher' || coursePref === 'student');
       return {
-        role: ctx.viewRole,
+        role: canUsePref ? coursePref : ctx.viewRole,
         scopedRoles: ctx.availableRoles.length > 0 ? ctx.availableRoles : ['teacher'],
         canSwitch: ctx.canSwitchRole,
       };
@@ -86,6 +92,9 @@ export function useRole(courseId = null, workspaceCourseIds = null) {
 
   return {
     role: resolved.role,
+    // Visão binária do papel NESTE curso (substitui o `isStudentView` global
+    // dentro de telas de curso).
+    isStudentView: ctx.rolesLoaded && toLegacyViewRole(resolved.role) === 'student',
     scopedRoles: resolved.scopedRoles,
     canSwitch: resolved.canSwitch,
     setRole,
@@ -197,6 +206,11 @@ export function ViewRoleProvider({ children, initialStatus = null }) {
   const setGranularRole = useCallback(
     (nextRole, courseId = null) => {
       if (!isValidRole(nextRole)) return;
+      if (!rolesFeatureEnabled) {
+        // Modo legado só conhece teacher | student, e conta só de aluno não vira docente.
+        if (nextRole !== 'teacher' && nextRole !== 'student') return;
+        if (legacyResolved.isStudentOnly && nextRole !== 'student') return;
+      }
       if (courseId != null) {
         setStoredRoleByCourse((prev) => ({ ...prev, [String(courseId)]: nextRole }));
         setStoredRoleForCourse(courseId, nextRole);
@@ -205,7 +219,7 @@ export function ViewRoleProvider({ children, initialStatus = null }) {
       setStoredRole(nextRole);
       setStoredViewRole(nextRole);
     },
-    [],
+    [rolesFeatureEnabled, legacyResolved.isStudentOnly],
   );
 
   // Com `initialStatus` vindo do SSR já temos os papéis na primeira pintura;
@@ -219,6 +233,7 @@ export function ViewRoleProvider({ children, initialStatus = null }) {
       setViewRole,
       availableRoles,
       canSwitchRole,
+      isStudentOnly: legacyResolved.isStudentOnly,
       isTeacherView: rolesLoaded && viewRole === 'teacher',
       isStudentView: rolesLoaded && viewRole === 'student',
       rolesLoaded,
@@ -237,6 +252,7 @@ export function ViewRoleProvider({ children, initialStatus = null }) {
       setViewRole,
       availableRoles,
       canSwitchRole,
+      legacyResolved.isStudentOnly,
       rolesLoaded,
       granularRoles,
       rolesByCourse,

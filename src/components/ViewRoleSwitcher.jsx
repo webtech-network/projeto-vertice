@@ -3,6 +3,7 @@
 import { useParams } from 'next/navigation';
 import { Eye, GraduationCap, Palette, Presentation, UserCog } from 'lucide-react';
 import { useRole, useViewRole } from './ViewRoleProvider';
+import { useActiveCourseId } from '@/lib/activeCourseStore';
 import { APP_VIEW_ROLE_LABELS } from '@/lib/courseRoles';
 import { ROLE_LABELS } from '@/lib/roles/permissions';
 
@@ -22,23 +23,27 @@ const LEGACY_OPTIONS = [
 
 /**
  * Papel da pessoa NO CURSO aberto (Topbar). O papel só vale na visão do curso:
- * fora de `/courses/[courseId]` (Dashboard, Tarefas, Mensagens...) nada aparece.
+ * fora de um curso (Dashboard, Tarefas, Mensagens...) nada aparece.
+ * O curso é o da URL (`/courses/[courseId]`) ou o expandido na lista de
+ * `/courses` (registrado por CourseWorkspaceTabs em `activeCourseStore`).
  * Cada papel usa o próprio ícone (Aluno = capelo, Professor = quadro...).
  */
 export default function ViewRoleSwitcher() {
   const params = useParams();
-  const courseId = params?.courseId ? String(params.courseId) : null;
+  const activeCourseId = useActiveCourseId();
+  const courseId = params?.courseId ? String(params.courseId) : activeCourseId;
 
-  const { viewRole, setViewRole, canSwitchRole } = useViewRole();
+  const { isStudentOnly } = useViewRole();
   const { role, scopedRoles, canSwitch, setRole, rolesLoaded, canvasConnected, rolesFeatureEnabled } =
     useRole(courseId);
 
-  // Papel só importa dentro de um curso.
-  if (!courseId) return null;
+  // Papel só importa dentro de um curso — e só depois de conhecido: sem o
+  // status do Canvas o padrão é o menor privilégio, que não pode virar um selo.
+  if (!courseId || !rolesLoaded) return null;
 
   // Modo granular (ADR-0028, atrás de NEXT_PUBLIC_ROLES_ENABLED=true)
   if (rolesFeatureEnabled) {
-    if (!rolesLoaded || !canvasConnected || scopedRoles.length === 0) return null;
+    if (!canvasConnected || scopedRoles.length === 0) return null;
 
     if (!canSwitch) {
       const Icon = ROLE_ICONS[role] ?? GraduationCap;
@@ -76,8 +81,11 @@ export default function ViewRoleSwitcher() {
     );
   }
 
-  // Modo legado (ADR-0027, comportamento padrão quando ROLES_ENABLED !== 'true')
-  if (!canSwitchRole) {
+  // Modo legado (ADR-0027, comportamento padrão quando ROLES_ENABLED !== 'true'):
+  // a visão Professor/Aluno também vale só para este curso.
+  if (!canSwitch) {
+    // Só afirma "Aluno" quando o Canvas confirmou que a conta é só de aluno.
+    if (!isStudentOnly) return null;
     return (
       <span className="topbar-role-badge" title="Seu papel neste curso: Aluno">
         <GraduationCap size={14} strokeWidth={1.8} aria-hidden="true" />
@@ -93,11 +101,11 @@ export default function ViewRoleSwitcher() {
           key={value}
           type="button"
           role="radio"
-          aria-checked={viewRole === value}
+          aria-checked={role === value}
           aria-label={`Visão ${label}`}
           title={`Ver este curso como ${label}`}
-          className={`segmented-btn${viewRole === value ? ' active' : ''}`}
-          onClick={() => setViewRole(value)}
+          className={`segmented-btn${role === value ? ' active' : ''}`}
+          onClick={() => setRole(value)}
         >
           <Icon size={14} strokeWidth={1.8} aria-hidden="true" />
           <span className="topbar-role-label">{label}</span>

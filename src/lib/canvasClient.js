@@ -170,17 +170,17 @@ function extractCourseRoles(enrollments) {
 export async function listUserCoursesDetailed(client) {
   const allCourses = await listCourses(client, { enrollmentType: null, enrollmentState: 'active' });
 
-  const allHaveEnrollments = allCourses.every((c) => Array.isArray(c.enrollments) && c.enrollments.length > 0);
-  if (allCourses.length === 0 || allHaveEnrollments) {
-    const courses = allCourses.map((c) => {
-      const user_roles = extractCourseRoles(c.enrollments);
-      return {
-        ...c,
-        user_roles,
-        user_role: user_roles[0] ?? null,
-      };
-    });
-    return { courses, roleErrors: [] };
+  // Cada curso precisa ter ao menos um papel reconhecido a partir de `enrollments`;
+  // curso sem `enrollments` ou só com tipos não mapeados cairia sem papel e sumiria
+  // dos filtros, então qualquer um assim aciona o fallback por papel abaixo.
+  const withRoles = allCourses.map((c) => {
+    const user_roles = extractCourseRoles(c.enrollments);
+    return { ...c, user_roles, user_role: user_roles[0] ?? null };
+  });
+  if (withRoles.every((c) => c.user_roles.length > 0)) {
+    // `roleErrors` fica vazio de propósito: é uma única chamada, e se ela falhar
+    // o erro propaga para o chamador (não há falha parcial por papel).
+    return { courses: withRoles, roleErrors: [] };
   }
 
   // Fallback defensivo caso alguma instância/escopo do Canvas omita `enrollments`.

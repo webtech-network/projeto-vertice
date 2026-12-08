@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import { requireCanvasIntegration } from '@/lib/canvasIntegration';
 import { getSupabaseUser } from '@/lib/supabaseServerClient';
-import { createSupabaseAdminClient } from '@/lib/supabaseAdminClient';
 import { cachedCanvasRead } from '@/lib/canvasServerCache';
 import { mergeRolesMetadata, rolesAreStale } from '@/lib/courseRoles';
 import { canAny, isRolesFeatureEnabled } from './permissions.js';
 import { resolveUserRoles } from './resolveRoles.js';
 import { getScopedRoles } from './activeRole.js';
+import { persistRolesMetadata } from './persistRoles.js';
 
 // Cache (positivo e negativo) da revalidação de papéis. A falha também é
 // cacheada: com o Canvas fora do ar não repaginamos as matrículas a cada request.
@@ -43,26 +43,6 @@ function courseHasRoles(metadata, courseId) {
 // `teacher` a quem não é docente — só quem o Canvas reconhece como tal.
 function legacyRole(metadata) {
   return Array.isArray(metadata.roles) && metadata.roles.includes('teacher') ? 'teacher' : 'student';
-}
-
-async function persistFreshRolesBestEffort(userId, fresh) {
-  try {
-    const admin = createSupabaseAdminClient();
-    const { data, error: readError } = await admin
-      .from('integrations')
-      .select('metadata')
-      .eq('user_id', userId)
-      .eq('provider', 'canvas')
-      .maybeSingle();
-    if (readError || !data) return;
-    await admin
-      .from('integrations')
-      .update({ metadata: mergeRolesMetadata(data.metadata, fresh) })
-      .eq('user_id', userId)
-      .eq('provider', 'canvas');
-  } catch (err) {
-    console.error('Falha ao persistir papéis revalidados no guard:', err?.message);
-  }
 }
 
 /**
@@ -129,11 +109,14 @@ export async function requireRole(
   const applyFresh = (fresh) => {
     if (!fresh) return;
     metadata = mergeRolesMetadata(metadata, fresh);
-    persistFreshRolesBestEffort(user.id, fresh).catch(() => {});
+    persistRolesMetadata(user.id, fresh).catch(() => {});
   };
 
+  let refreshFailed = false;
   if (needsRefresh) {
-    applyFresh(await refreshRolesCached(user.id, canvas, 'rolesRefreshGuard', ROLES_GUARD_RETRY_TTL_MS));
+    const fresh = await refreshRolesCached(user.id, canvas, 'rolesRefreshGuard', ROLES_GUARD_RETRY_TTL_MS);
+    refreshFailed = !fresh;
+    applyFresh(fresh);
   }
 
   if (!rolesEnabled) {
@@ -147,7 +130,8 @@ export async function requireRole(
   if (courseId != null && hasCourseRolesMap(metadata) && !courseHasRoles(metadata, courseId)) {
     const checkedAt = metadata.roles_checked_at ? Date.parse(metadata.roles_checked_at) : NaN;
     const justChecked = Number.isFinite(checkedAt) && Date.now() - checkedAt < ROLES_MISSING_COURSE_TTL_MS;
-    if (!justChecked) {
+    // Se a revalidação deste request já falhou (Canvas fora), não tenta de novo.
+    if (!justChecked && !refreshFailed) {
       applyFresh(
         await refreshRolesCached(user.id, canvas, 'rolesRefreshMissingCourse', ROLES_MISSING_COURSE_TTL_MS),
       );

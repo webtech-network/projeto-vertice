@@ -44,7 +44,18 @@ export async function GET(request) {
 
   const canViewMessages = canAny(roles, 'viewMessages');
   const roleParam = new URL(request.url).searchParams.get('role');
-  const viewRole = roleParam === 'student' ? 'student' : roleParam === 'teacher' ? 'teacher' : null;
+  // `?role=` é só uma preferência de visão vinda do cliente: `teacher` só vale
+  // para quem tem papel docente validado no servidor; senão cai para `student`
+  // (que só restringe, nunca amplia, o que a pessoa já enxerga).
+  const hasTeacherRole = roles.some((r) => r === 'teacher' || r === 'ta' || r === 'designer');
+  const viewRole =
+    roleParam === 'student'
+      ? 'student'
+      : roleParam === 'teacher'
+        ? hasTeacherRole
+          ? 'teacher'
+          : 'student'
+        : null;
   const isStudentMode = viewRole === 'student';
   const isTeacherMode = viewRole === 'teacher';
 

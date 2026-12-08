@@ -12,6 +12,7 @@ import MessageList from './MessageList';
 import StudentReport from './StudentReport';
 import StudentCourseGradesPanel from './StudentCourseGradesPanel';
 import { useRole, useViewRole } from './ViewRoleProvider';
+import { clearActiveCourseId, setActiveCourseId } from '@/lib/activeCourseStore';
 import { buildStudentRows } from '@/lib/studentReport';
 import {
   DEFAULT_COURSE_TABS_ORDER,
@@ -64,8 +65,16 @@ export default function CourseWorkspaceTabs({
   focusNearest = false,
   focusLatestMessage = false,
 }) {
-  const { isStudentView, rolesLoaded } = useViewRole();
-  const { role, can, rolesFeatureEnabled } = useRole(courseId);
+  const { rolesLoaded } = useViewRole();
+  // Visão (aluno/professor) NESTE curso, não a global.
+  const { role, can, rolesFeatureEnabled, isStudentView } = useRole(courseId);
+
+  // Registra o curso aberto para o selo de papel do Topbar (em /courses o curso
+  // é expandido na lista e não está na URL).
+  useEffect(() => {
+    setActiveCourseId(courseId);
+    return () => clearActiveCourseId(courseId);
+  }, [courseId]);
 
   const canSeeStudentGrades = rolesFeatureEnabled
     ? rolesLoaded && (role === 'student' || role === 'observer') && can('viewGrades')

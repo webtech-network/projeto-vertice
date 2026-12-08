@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import StatusIcon from './StatusIcon';
 import SortIcon from './SortIcon';
-import { useViewRole } from './ViewRoleProvider';
+import { useRole } from './ViewRoleProvider';
 
 function formatDueDate(iso) {
   if (!iso) return '—';
@@ -69,7 +69,7 @@ const SORTERS = {
 // status filter (unpublished items usually aren't what a professor is
 // looking for on first load; "Todas" is still one click away).
 export default function AssignmentsTable({ courseId, assignments, focusNearest = false }) {
-  const { isStudentView } = useViewRole();
+  const { isStudentView } = useRole(courseId);
   const [statusFilter, setStatusFilter] = useState('published');
   const focusedRef = useRef(false);
   const [expandedIds, setExpandedIds] = useState(() => new Set());

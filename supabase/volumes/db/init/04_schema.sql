@@ -176,12 +176,31 @@ begin
     refresh_token_vault_id = coalesce(excluded.refresh_token_vault_id, public.integrations.refresh_token_vault_id),
     access_token_expires_at = excluded.access_token_expires_at,
     scopes = excluded.scopes,
-    metadata = excluded.metadata,
+    -- Mescla (jsonb ||) em vez de substituir: refresh de token e revalidação de
+    -- papéis gravam chaves diferentes do mesmo metadata e não podem se apagar.
+    metadata = coalesce(public.integrations.metadata, '{}'::jsonb) || coalesce(excluded.metadata, '{}'::jsonb),
     updated_at = now()
   returning id into v_id;
 
   return v_id;
 end;
+$$;
+
+-- Atualiza só algumas chaves do metadata, de forma atômica (um único UPDATE):
+-- evita o ler-modificar-gravar do metadata inteiro entre requisições concorrentes.
+create or replace function public.merge_integration_metadata(
+  p_user_id uuid,
+  p_provider text,
+  p_patch jsonb
+) returns void
+language sql
+security definer
+set search_path = public
+as $$
+  update public.integrations
+     set metadata = coalesce(metadata, '{}'::jsonb) || coalesce(p_patch, '{}'::jsonb),
+         updated_at = now()
+   where user_id = p_user_id and provider = p_provider;
 $$;
 
 create or replace function public.get_integration_tokens(
@@ -256,6 +275,8 @@ revoke all on function public.delete_integration_tokens from public, anon, authe
 grant execute on function public.upsert_integration_tokens to service_role;
 grant execute on function public.get_integration_tokens to service_role;
 grant execute on function public.delete_integration_tokens to service_role;
+revoke all on function public.merge_integration_metadata from public, anon, authenticated;
+grant execute on function public.merge_integration_metadata to service_role;
 
 -- =====================================================================
 -- ai_integrations — integrações de IA cadastradas pelo usuário: múltiplas

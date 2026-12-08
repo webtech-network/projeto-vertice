@@ -50,3 +50,11 @@ O [ADR-0027](0027-sistema-de-roles-e-visao-ativa.md) introduziu a detecção de 
 > - `GET /students` para não-docentes devolve só o mínimo (id, nomes, avatar, matrículas de aluno sem ids/papéis).
 > - O cache do servidor guarda o JSON serializado e tem teto de memória (64 MB no total, 8 MB por entrada).
 > - Migrations 12 e 15 são independentes de ordem (ambas garantem a coluna `active_view_mode` e o CHECK com 5 papéis); a 13 renomeia nomes duplicados antes de criar o índice único; o refresh do token relê o `metadata` antes de gravar para não apagar papéis.
+> **Atualização 2026-12-08 (2) — segunda rodada da revisão.**
+> - `metadata` da integração sem corrida: `upsert_integration_tokens` mescla (`||`) em vez de substituir e `merge_integration_metadata` atualiza só as chaves de papéis num único UPDATE (migration `18_integrations_merge_metadata.sql`; **aplicar antes do deploy**). Sem ela o guard só registra o erro e revalida de novo depois.
+> - `POST /students/[userId]/message` exige `teacher`/`ta` (igual ao envio em massa).
+> - `GET /api/dashboard/summary?role=teacher` só vale com papel docente validado no servidor; senão vira `student`.
+> - `listUserCoursesDetailed` usa o fallback por papel também quando um curso fica sem papel reconhecido.
+> - Restaurar workspace valida o nome; violação do índice único (23505) vira mensagem amigável.
+> - Guard: se a revalidação do request já falhou, não tenta a de "curso ausente".
+

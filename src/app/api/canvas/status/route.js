@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import { requireCanvasIntegrationMeta, getCanvasClientForUser } from '@/lib/canvasIntegration';
 import { getSelf } from '@/lib/canvasClient';
-import { mergeRolesMetadata, rolesAreStale } from '@/lib/courseRoles';
+import { rolesAreStale } from '@/lib/courseRoles';
 import { resolveUserRoles } from '@/lib/roles/resolveRoles';
 import { cachedCanvasRead } from '@/lib/canvasServerCache';
-import { createSupabaseAdminClient } from '@/lib/supabaseAdminClient';
+import { persistRolesMetadata } from '@/lib/roles/persistRoles';
 
 // Usado por CanvasConnection.jsx (aba "Plataformas associadas" de /perfil) e
 // por ViewRoleProvider pra saber se o Canvas está conectado e quais papéis o
@@ -32,28 +32,14 @@ async function checkToken(userId) {
   }
 }
 
-// Atualiza só as chaves de papéis, relendo o metadata logo antes de gravar
-// para não sobrescrever campos gravados em paralelo (ex.: refresh de token).
+// Atualiza só as chaves de papéis, de forma atômica no banco (não relê nem
+// reescreve o metadata inteiro, então não apaga o que outra requisição gravou).
 async function refreshRoles(userId) {
   try {
     const integration = await getCanvasClientForUser(userId);
     if (!integration) return false;
     const fresh = await resolveUserRoles(integration.client);
-    const admin = createSupabaseAdminClient();
-    const { data, error: readError } = await admin
-      .from('integrations')
-      .select('metadata')
-      .eq('user_id', userId)
-      .eq('provider', 'canvas')
-      .maybeSingle();
-    if (readError || !data) return false;
-    const { error } = await admin
-      .from('integrations')
-      .update({ metadata: mergeRolesMetadata(data.metadata, fresh) })
-      .eq('user_id', userId)
-      .eq('provider', 'canvas');
-    if (error) console.error('Falha ao atualizar papéis do Canvas:', error.message);
-    return !error;
+    return await persistRolesMetadata(userId, fresh);
   } catch (err) {
     console.error('Falha ao reconsultar matrículas do Canvas:', err.message);
     return false;

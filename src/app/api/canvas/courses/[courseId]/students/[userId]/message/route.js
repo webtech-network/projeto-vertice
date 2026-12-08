@@ -8,7 +8,13 @@ import { createConversation } from '@/lib/canvasClient';
 // needed: `recipients` is always exactly one id.
 export async function POST(request, { params }) {
   const { courseId, userId } = await params;
-  const { canvas, error } = await requireRole(request, { action: 'sendMessages', courseId });
+  const { canvas, error } = await requireRole(request, {
+    action: 'sendMessages',
+    // Mensagem individual a um aluno (userId vem do path) é ação docente, igual
+    // ao envio em massa; aluno/designer/observador não usam esta rota.
+    allow: ['teacher', 'ta'],
+    courseId,
+  });
   if (error) return error;
   const requestBody = await request.json().catch(() => null);
   const { subject, body } = requestBody || {};
