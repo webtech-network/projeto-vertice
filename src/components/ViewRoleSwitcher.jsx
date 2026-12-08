@@ -1,92 +1,85 @@
 'use client';
 
-import { useMemo } from 'react';
 import { useParams } from 'next/navigation';
-import { GraduationCap, Presentation, Shield } from 'lucide-react';
+import { Eye, GraduationCap, Palette, Presentation, UserCog } from 'lucide-react';
 import { useRole, useViewRole } from './ViewRoleProvider';
-import { useWorkspaceScope } from './WorkspaceScopeProvider';
-import { BASE_WORKSPACE_ID } from '@/lib/workspaces/workspacesRepo';
 import { APP_VIEW_ROLE_LABELS } from '@/lib/courseRoles';
 import { ROLE_LABELS } from '@/lib/roles/permissions';
+
+// Mesmos ícones por papel do filtro "Papel" de /courses (RoleFilterDropdown).
+const ROLE_ICONS = {
+  teacher: Presentation,
+  ta: UserCog,
+  designer: Palette,
+  student: GraduationCap,
+  observer: Eye,
+};
 
 const LEGACY_OPTIONS = [
   { value: 'teacher', label: APP_VIEW_ROLE_LABELS.teacher, Icon: Presentation },
   { value: 'student', label: APP_VIEW_ROLE_LABELS.student, Icon: GraduationCap },
 ];
 
+/**
+ * Papel da pessoa NO CURSO aberto (Topbar). O papel só vale na visão do curso:
+ * fora de `/courses/[courseId]` (Dashboard, Tarefas, Mensagens...) nada aparece.
+ * Cada papel usa o próprio ícone (Aluno = capelo, Professor = quadro...).
+ */
 export default function ViewRoleSwitcher() {
   const params = useParams();
   const courseId = params?.courseId ? String(params.courseId) : null;
-  const { activeWorkspaceId, getVisibleResourceIds } = useWorkspaceScope();
-  const workspaceCourseIds = useMemo(() => {
-    if (courseId || activeWorkspaceId === BASE_WORKSPACE_ID) return null;
-    const ids = getVisibleResourceIds('course');
-    return ids ? Array.from(ids) : null;
-  }, [courseId, activeWorkspaceId, getVisibleResourceIds]);
 
   const { viewRole, setViewRole, canSwitchRole } = useViewRole();
-  const {
-    role,
-    scopedRoles,
-    canSwitch,
-    setRole,
-    rolesLoaded,
-    canvasConnected,
-    rolesFeatureEnabled,
-  } = useRole(courseId, workspaceCourseIds);
+  const { role, scopedRoles, canSwitch, setRole, rolesLoaded, canvasConnected, rolesFeatureEnabled } =
+    useRole(courseId);
+
+  // Papel só importa dentro de um curso.
+  if (!courseId) return null;
 
   // Modo granular (ADR-0028, atrás de NEXT_PUBLIC_ROLES_ENABLED=true)
   if (rolesFeatureEnabled) {
-    if (!rolesLoaded || !canvasConnected || scopedRoles.length === 0) {
-      return null;
-    }
+    if (!rolesLoaded || !canvasConnected || scopedRoles.length === 0) return null;
 
     if (!canSwitch) {
+      const Icon = ROLE_ICONS[role] ?? GraduationCap;
+      const label = ROLE_LABELS[role] ?? role;
       return (
-        <span
-          className="topbar-role-badge"
-          title={`Papel ativo no Canvas: ${ROLE_LABELS[role] ?? role}`}
-        >
-          <Shield size={14} strokeWidth={1.8} aria-hidden="true" />
-          <span>{ROLE_LABELS[role] ?? role}</span>
+        <span className="topbar-role-badge" title={`Seu papel neste curso: ${label}`}>
+          <Icon size={14} strokeWidth={1.8} aria-hidden="true" />
+          <span>{label}</span>
         </span>
       );
     }
 
+    // Mais de um papel neste curso: escolhe qual visão do curso abrir.
     return (
-      <label className="topbar-role-badge" title={courseId ? 'Alternar papel neste curso' : 'Alternar papel ativo'}>
-        <Shield size={14} strokeWidth={1.8} aria-hidden="true" />
-        <select
-          aria-label={courseId ? 'Papel neste curso' : 'Papel ativo'}
-          value={role}
-          onChange={(e) => setRole(e.target.value)}
-          style={{
-            background: 'transparent',
-            border: 'none',
-            color: 'inherit',
-            font: 'inherit',
-            cursor: 'pointer',
-            padding: 0,
-            outline: 'none',
-          }}
-        >
-          {scopedRoles.map((r) => (
-            <option key={r} value={r} style={{ color: 'var(--fg)', background: 'var(--bg)' }}>
-              {ROLE_LABELS[r] ?? r}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="segmented topbar-role-switch" role="radiogroup" aria-label="Papel neste curso">
+        {scopedRoles.map((r) => {
+          const Icon = ROLE_ICONS[r] ?? GraduationCap;
+          const label = ROLE_LABELS[r] ?? r;
+          return (
+            <button
+              key={r}
+              type="button"
+              role="radio"
+              aria-checked={role === r}
+              title={`Ver este curso como ${label}`}
+              className={`segmented-btn${role === r ? ' active' : ''}`}
+              onClick={() => setRole(r)}
+            >
+              <Icon size={14} strokeWidth={1.8} aria-hidden="true" />
+              <span className="topbar-role-label">{label}</span>
+            </button>
+          );
+        })}
+      </div>
     );
   }
 
   // Modo legado (ADR-0027, comportamento padrão quando ROLES_ENABLED !== 'true')
   if (!canSwitchRole) {
     return (
-      <span
-        className="topbar-role-badge"
-        title="Sua conta no Canvas possui apenas matrícula de aluno"
-      >
+      <span className="topbar-role-badge" title="Seu papel neste curso: Aluno">
         <GraduationCap size={14} strokeWidth={1.8} aria-hidden="true" />
         <span>Aluno</span>
       </span>
@@ -94,7 +87,7 @@ export default function ViewRoleSwitcher() {
   }
 
   return (
-    <div className="segmented topbar-role-switch" role="radiogroup" aria-label="Visão da interface">
+    <div className="segmented topbar-role-switch" role="radiogroup" aria-label="Visão do curso">
       {LEGACY_OPTIONS.map(({ value, label, Icon }) => (
         <button
           key={value}
@@ -102,7 +95,7 @@ export default function ViewRoleSwitcher() {
           role="radio"
           aria-checked={viewRole === value}
           aria-label={`Visão ${label}`}
-          title={`Alternar para visão ${label}`}
+          title={`Ver este curso como ${label}`}
           className={`segmented-btn${viewRole === value ? ' active' : ''}`}
           onClick={() => setViewRole(value)}
         >

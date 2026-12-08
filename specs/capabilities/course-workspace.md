@@ -20,6 +20,11 @@ updated: 2026-11-19
   primeira vez que abre** (nunca todas de uma vez). Default: primeira aba visível (**Notas**
   quando o usuário está como aluno no curso, ou **Anotações** nos demais papéis, respeitando a
   ordem customizada); `?tab=` preseleciona (ex.: link de tarefa atrelada a uma atividade do Canvas).
+- **Papel só na visão do curso** ([course-roles.md](course-roles.md)): o que muda entre aluno e
+  professor (aba Notas, aba Alunos, ações de professor em Atividades) vale **apenas ao clicar em um
+  curso**, pelo papel da pessoa **naquele curso**. O selo do papel no Topbar aparece só aqui. O
+  Dashboard não segue esse papel por enquanto; quando for refeito, a pessoa poderá escolher widgets
+  conforme o papel que tem nos cursos.
 - Todas as leituras das abas passam pelo cache de consultas ([ADR-0015](../decisions/0015-cache-local-tanstack-query.md),
   `src/lib/query/canvasQueries.js`): pintam na hora a partir do cache e revalidam em segundo
   plano. **Atividades**/**Alunos** na faixa `volatile` (contadores e notas); **Mensagens** do

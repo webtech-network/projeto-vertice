@@ -35,7 +35,7 @@ O [ADR-0027](0027-sistema-de-roles-e-visao-ativa.md) introduziu a detecção de 
    - `GET /api/canvas/courses/[courseId]/students` permite leitura para todos os papéis (`viewStudents`), fazendo fallback sem `include[]=enrollments,email` se o Canvas recusar com 403 e ocultando notas/métricas para não-docentes.
 5. **Popup proativo e seletor condicional**:
    - Com `ROLES_ENABLED=true`, usuários sem Canvas conectado ou com `tokenInvalid` veem `CanvasConnectionPopup` (dispensável por sessão via `sessionStorage`, bloqueando recursos Canvas enquanto desconectado).
-   - `ViewRoleSwitcher` exibe seletor somente quando o escopo atual (global ou curso) possui `> 1` papel real; com 1 papel, exibe apenas o badge fixo.
+   - `ViewRoleSwitcher` só existe **na visão do curso** (`/courses/[courseId]`): com `> 1` papel naquele curso exibe os papéis como opções (ícone + nome); com 1 papel, exibe o selo com o ícone do papel (Aluno = capelo, Professor = quadro etc.). Fora de um curso não aparece (atualização 2026-12-08; ver [course-roles.md](../capabilities/course-roles.md)).
 
 ## Consequências
 

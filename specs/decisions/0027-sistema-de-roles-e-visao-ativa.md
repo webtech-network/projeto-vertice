@@ -20,6 +20,13 @@ O Vértice nasceu focado em professores, mas passou a atender também alunos ([A
    - `activeViewMode` (`'teacher' | 'student'`) define **qual visão está ativa** na UI, persistida em `localStorage` (`vertice:active-view-role`) e sincronizada em `ui_preferences.active_view_mode`.
 3. **Alternância individual**: quem possui papel `teacher` pode alternar livremente entre **Professor** e **Aluno** pelo `ViewRoleSwitcher` no Topbar (útil para quem tem ambos os papéis ou quer pré-visualizar como aluno). Quem possui exclusivamente `student` no Canvas permanece na visão `student`.
 
+> **Atualização 2026-12-08 — o papel vale só na visão do curso.** O `ViewRoleSwitcher` passa a
+> aparecer **apenas** em `/courses/[courseId]` (nada no Dashboard, Tarefas, Mensagens ou Perfil),
+> conforme o Product Brief 1.0 (RF-019): o papel decide a visão **ao clicar em um curso**. O
+> Dashboard será refeito como painel de widgets, e então a pessoa poderá escolher widgets conforme
+> o papel que tem nos cursos; essa parte ainda não existe e o dashboard atual fica fora desta
+> decisão. Ver [course-roles.md](../capabilities/course-roles.md).
+
 ## Alternativas consideradas
 
 - **Duas rotas/portais separados (`/aluno/*` e `/professor/*`)**: duplicaria páginas, layouts e cache; a troca por contexto (`ViewRoleProvider`) reaproveita as mesmas rotas e isola o cache do Dashboard por chave (`dashboardSummary(viewRole)`).
