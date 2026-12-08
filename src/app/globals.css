@@ -6380,3 +6380,10 @@ tr.is-expanded .quiz-review-title {
 .message-group-body > .message-group {
   margin: 0.75rem 0;
 }
+
+/* "Mostrar mais" no fim de listas longas (MessageList, CourseFiles). */
+.load-more {
+  display: flex;
+  justify-content: center;
+  padding: 0.75rem 0 0.25rem;
+}

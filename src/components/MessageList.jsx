@@ -86,6 +86,9 @@ function conversationUrl(baseUrl, conversation) {
   return `${baseUrl}/conversations#filter=type=inbox`;
 }
 
+// Linhas desenhadas por vez (e a cada "Mostrar mais").
+const PAGE_SIZE = 30;
+
 const SORTERS = {
   unread: (c) => (c.workflow_state === 'unread' ? 0 : 1),
   subject: (c) => c.subject?.toLowerCase() ?? '',
@@ -129,6 +132,9 @@ export default function MessageList({
   // 'ready' (editable suggestion, ready to send or regenerate).
   const [assist, setAssist] = useState(null);
   const [archivedIds, setArchivedIds] = useState(() => new Set());
+  // Renderiza em lotes: centenas de linhas de uma vez (cada uma com botões e estado)
+  // pesam no primeiro desenho; "Mostrar mais" revela o próximo lote.
+  const [shown, setShown] = useState(PAGE_SIZE);
   const [archiving, setArchiving] = useState(null); // conversation id currently archiving, or null
   const [archiveError, setArchiveError] = useState(null);
 
@@ -165,6 +171,8 @@ export default function MessageList({
     }
     if (!latest) return;
     focusedRef.current = true;
+    const latestIndex = sorted.findIndex((c) => c.id === latest.id);
+    if (latestIndex >= 0) setShown((n) => Math.max(n, latestIndex + 1));
     setExpandedIds((prev) => new Set(prev).add(latest.id));
     loadThread(latest.id);
     requestAnimationFrame(() => {
@@ -418,7 +426,7 @@ export default function MessageList({
           </tr>
         </thead>
         <tbody>
-          {sorted.map((conversation) => {
+          {sorted.slice(0, shown).map((conversation) => {
             const expanded = expandedIds.has(conversation.id);
             const thread = threads[conversation.id];
             return (
@@ -571,6 +579,13 @@ export default function MessageList({
         </tbody>
       </table>
       </div>
+      {sorted.length > shown && (
+        <div className="load-more">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShown((n) => n + PAGE_SIZE)}>
+            Mostrar mais ({sorted.length - shown} restantes)
+          </button>
+        </div>
+      )}
 
       {archiveError && (
         <p className="alert alert-error" role="alert">

@@ -188,6 +188,7 @@ export function useCourseMessagesQuery(courseId, { enabled = true } = {}) {
     queryKey: canvasKeys.courseMessages(courseId),
     queryFn: () => fetchCourseMessages(courseId),
     staleTime: STALE.live,
+    meta: { persist: false }, // corpo de mensagens não vai para o IndexedDB
     enabled: Boolean(courseId) && enabled,
   });
 }
@@ -267,12 +268,18 @@ export function useArchivedMessagesQuery(courseId = null, { enabled = true } = {
     queryKey: canvasKeys.messagesArchived(courseId),
     queryFn: () => fetchArchivedMessages(courseId),
     staleTime: STALE.live,
+    meta: { persist: false },
     enabled,
   });
 }
 
 export function useMessagesInboxQuery() {
-  return useQuery({ queryKey: canvasKeys.messagesInbox, queryFn: fetchMessagesInbox, staleTime: STALE.live });
+  return useQuery({
+    queryKey: canvasKeys.messagesInbox,
+    queryFn: fetchMessagesInbox,
+    staleTime: STALE.live,
+    meta: { persist: false }, // corpo de mensagens não vai para o IndexedDB
+  });
 }
 
 export function useCourseAssignmentsQuery(courseId, { enabled = true, withSubmission = false } = {}) {

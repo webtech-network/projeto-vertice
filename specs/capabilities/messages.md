@@ -59,6 +59,11 @@ updated: 2026-11-19
   volta como não lida. Desarquivar e arquivar exigem `sendMessages`; favoritar, só
   `viewMessages`.
 
+- **Listas longas**: `MessageList` desenha 30 linhas por vez e mostra "Mostrar mais (N restantes)"
+  (a conversa mais recente que `focusLatest` abre é sempre incluída); `CourseFiles` faz o mesmo
+  com 50. Os painéis `ComposeMessage`, `NewMessagePanel`, `StudentReport` e `CourseFiles` são
+  carregados sob demanda (`next/dynamic`).
+
 ## Arquivos-chave
 
 - `src/app/api/canvas/messages/route.js` · `src/components/MessageBrowser.jsx`.

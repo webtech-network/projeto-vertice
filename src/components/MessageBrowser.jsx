@@ -2,12 +2,15 @@
 
 import { useMemo, useState } from 'react';
 import { ChevronRight, ChevronsDown, ChevronsUp, ExternalLink, RefreshCw, SquarePen } from 'lucide-react';
-import NewMessagePanel from './NewMessagePanel';
+import dynamic from 'next/dynamic';
 import { MessageFavorites, MessageArchived } from './MessageSections';
 import MessageList from './MessageList';
 import { groupConversationsByCourse } from '@/lib/messageGrouping';
 import { cacheStatus, useMessagesInboxQuery } from '@/lib/query/canvasQueries';
 import { courseMessagesUrl } from '@/lib/canvasLinks';
+
+// Só baixa o painel de Nova mensagem quando o botão é clicado.
+const NewMessagePanel = dynamic(() => import('./NewMessagePanel'));
 
 function formatDateTime(timestamp) {
   if (!timestamp) return null;

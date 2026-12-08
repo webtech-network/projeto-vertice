@@ -75,7 +75,7 @@ export default function CanvasConnection() {
         <div className="github-connection-status">
           {status.avatarUrl && (
             // eslint-disable-next-line @next/next/no-img-element -- avatar hospedado pelo Canvas da instituição, não um asset local
-            <img src={status.avatarUrl} alt="" className="github-avatar" width={40} height={40} />
+            <img src={status.avatarUrl} alt="" className="github-avatar" width={40} height={40} loading="lazy" decoding="async" />
           )}
           <div>
             <span className="card-title">{status.displayName || 'Conta do Canvas'}</span>

@@ -27,6 +27,8 @@ function formatSize(bytes) {
 // visual de AssignmentsTable (controles em .browser-controls, cabeçalhos
 // ordenáveis com SortIcon, coluna de ícone, nome com link externo ao lado e
 // coluna "Ações"). Racional: specs/decisions/0023-ordem-cronologica-no-curso.md.
+const PAGE_SIZE = 50;
+
 const SORTERS = {
   name: (f) => f.display_name?.toLowerCase() ?? '',
   date: (f) => (f.created_at ? new Date(f.created_at).getTime() : 0),
@@ -37,6 +39,7 @@ const SORTERS = {
 export default function CourseFiles({ courseId, files, baseUrl, onMessage }) {
   const [sort, setSort] = useState({ key: 'date', direction: 'desc' });
   const [query, setQuery] = useState('');
+  const [shown, setShown] = useState(PAGE_SIZE); // renderiza em lotes, como MessageList
 
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -128,7 +131,7 @@ export default function CourseFiles({ courseId, files, baseUrl, onMessage }) {
               </tr>
             </thead>
             <tbody>
-              {visible.map((file) => {
+              {visible.slice(0, shown).map((file) => {
                 const fileUrl = baseUrl ? `${baseUrl}/courses/${courseId}/files/${file.id}` : null;
                 return (
                   <tr key={file.id}>
@@ -182,6 +185,13 @@ export default function CourseFiles({ courseId, files, baseUrl, onMessage }) {
               })}
             </tbody>
           </table>
+        </div>
+      )}
+      {visible.length > shown && (
+        <div className="load-more">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShown((n) => n + PAGE_SIZE)}>
+            Mostrar mais ({visible.length - shown} restantes)
+          </button>
         </div>
       )}
     </>

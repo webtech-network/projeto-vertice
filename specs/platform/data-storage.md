@@ -48,7 +48,11 @@ pro Postgres): `tasks`, `projects`, `workspaces`, `workspaceLinks`, `shortcuts`,
   memória, IndexedDB e o Cache Storage do service worker antes do POST; achar registro de
   outro dono no IndexedDB também apaga o Cache Storage.
 - **Retenção**: `PERSIST_MAX_AGE` = 20 dias (= `gcTime`, que tem de ficar < ~24,8 dias, limite do `setTimeout`); `CACHE_SCHEMA_VERSION` é o `buster`, que deve ser
-  incrementado quando o formato de um payload cacheado mudar.
+  incrementado quando o formato de um payload cacheado mudar (hoje `5`).
+- **Fora do disco**: consultas com `meta: { persist: false }` ficam só em memória. É o caso de
+  todas as de **mensagens** (caixa de entrada, mensagens do curso e arquivadas): corpo e assunto
+  de conversas não são gravados no IndexedDB. A troca de `CACHE_SCHEMA_VERSION` para `5` descartou o
+  que versões anteriores já tinham gravado.
 - **Faixas de validade** (`STALE`): `live` 60 s (painel, inbox), `volatile` 3 min (lista de
   cursos com contadores, atividades e alunos nas abas do curso), `stable` 12 h (nomes para
   seletores e resolução de referências das tarefas). Mesma chave, faixa escolhida pelo

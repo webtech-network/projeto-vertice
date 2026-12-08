@@ -4,13 +4,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { NotebookText, ListChecks, Mail, Users, Maximize2, Files, Award, GripVertical } from 'lucide-react';
-import CourseFiles from './CourseFiles';
 import CourseNoteEditor from './CourseNoteEditor';
 import AssignmentsTable from './AssignmentsTable';
-import ComposeMessage from './ComposeMessage';
+import dynamic from 'next/dynamic';
 import MessageList from './MessageList';
 import { MessageFavorites, MessageArchived } from './MessageSections';
-import StudentReport from './StudentReport';
 import StudentCourseGradesPanel from './StudentCourseGradesPanel';
 import { useRole, useViewRole } from './ViewRoleProvider';
 import { clearActiveCourseId, setActiveCourseId } from '@/lib/activeCourseStore';
@@ -32,6 +30,12 @@ import {
   useCourseMessagesQuery,
   useCourseStudentsQuery,
 } from '@/lib/query/canvasQueries';
+
+// Painéis que só abrem numa aba específica ou por clique: saem do pacote
+// inicial e são baixados quando aparecem (a aba padrão, Notas, continua direta).
+const ComposeMessage = dynamic(() => import('./ComposeMessage'));
+const StudentReport = dynamic(() => import('./StudentReport'));
+const CourseFiles = dynamic(() => import('./CourseFiles'));
 
 const TABS = [
   { key: 'notas-aluno', label: 'Notas', Icon: Award },
