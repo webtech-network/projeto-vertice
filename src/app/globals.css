@@ -35,6 +35,14 @@
   --sidebar-border: #0f2743;
   --sidebar-width: 84px;
   --sidebar-width-narrow: 60px;
+
+  /* Consolidação de notas (CourseGrades): paleta dos grupos, rampa do mapa de calor. */
+  --chart-1: #257de0; --chart-2: #f47230; --chart-3: #00b894; --chart-4: #f2a600;
+  --chart-5: #ee7fac; --chart-6: #7a5af8; --chart-7: #0e9fbf; --chart-8: #8a919b;
+  --heat-1: #eef5fe; --heat-2: #cce3fd; --heat-3: #9dc8f7; --heat-4: #6aabf1;
+  --heat-5: #338ced; --heat-6: #2370cd; --heat-7: #1757ac; --heat-8: #0e3d7e;
+  --heat-fg-dark: #fff; --heat-fg-light: #1c2333;
+  --turma: #9aa1ab; --hatch: rgba(0, 0, 0, 0.1);
 }
 
 /* Theme: three states. No `data-theme` attribute (the default) follows the
@@ -63,6 +71,12 @@
     --sidebar-bg: #1e212b;
     --sidebar-border: #333748;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 28px -14px rgba(0, 0, 0, 0.6);
+    --chart-1: #338ced; --chart-2: #e76624; --chart-3: #00a888; --chart-4: #d28e05;
+    --chart-5: #e24d8b; --chart-6: #9b87f5; --chart-7: #2bb3d1; --chart-8: #7c828a;
+    --heat-1: #1b2430; --heat-2: #183256; --heat-3: #1757ac; --heat-4: #1b64be;
+    --heat-5: #2370cd; --heat-6: #338ced; --heat-7: #6aabf1; --heat-8: #b6d5f8;
+    --heat-fg-dark: #0e1a2b; --heat-fg-light: #ece6d9;
+    --turma: #6b7078; --hatch: rgba(255, 255, 255, 0.12);
   }
 }
 :root[data-theme='dark'] {
@@ -84,6 +98,12 @@
   --sidebar-bg: #1e212b;
   --sidebar-border: #333748;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 28px -14px rgba(0, 0, 0, 0.6);
+  --chart-1: #338ced; --chart-2: #e76624; --chart-3: #00a888; --chart-4: #d28e05;
+  --chart-5: #e24d8b; --chart-6: #9b87f5; --chart-7: #2bb3d1; --chart-8: #7c828a;
+  --heat-1: #1b2430; --heat-2: #183256; --heat-3: #1757ac; --heat-4: #1b64be;
+  --heat-5: #2370cd; --heat-6: #338ced; --heat-7: #6aabf1; --heat-8: #b6d5f8;
+  --heat-fg-dark: #0e1a2b; --heat-fg-light: #ece6d9;
+  --turma: #6b7078; --hatch: rgba(255, 255, 255, 0.12);
 }
 
 * {
@@ -5323,3 +5343,69 @@ tr.is-expanded .quiz-review-title {
     margin-left: 0;
   }
 }
+
+/* ---------- Aba Notas (CourseGrades) — specs/capabilities/course-grades.md ---------- */
+.gr { display: flex; flex-direction: column; gap: 1rem; }
+.gr-top { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: flex-start; justify-content: space-between; }
+.gr-top p { margin: 0; color: var(--ink-soft); font-size: 0.9rem; }
+.gr-card { background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.1rem; }
+.gr-card h3 { margin: 0 0 0.2rem; font-size: 1rem; }
+.gr-sub { color: var(--ink-soft); font-size: 0.85rem; margin: 0 0 0.8rem; }
+.gr-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.75rem; }
+.gr-kpi { background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem 0.9rem; }
+.gr-kpi-l { color: var(--ink-soft); font-size: 0.78rem; }
+.gr-kpi-v { font-size: 1.7rem; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.gr-kpi-h { color: var(--ink-soft); font-size: 0.78rem; opacity: 0.85; }
+.gr-dist { display: flex; height: 32px; border-radius: 6px; overflow: hidden; gap: 2px; }
+.gr-dist > div { display: flex; align-items: center; justify-content: center; color: #fff; font-size: 0.78rem; font-weight: 600; overflow: hidden; white-space: nowrap; }
+.gr-legend { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin-top: 0.6rem; font-size: 0.8rem; color: var(--ink-soft); }
+.gr-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.gr-sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+.gr-pend { background-image: repeating-linear-gradient(45deg, var(--hatch) 0 3px, transparent 3px 7px) !important; }
+.gr-toolbar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; color: var(--ink-soft); font-size: 0.85rem; }
+.gr-toolbar label { display: inline-flex; gap: 0.4rem; align-items: center; cursor: pointer; }
+.gr-subtabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.gr-subtabs button { appearance: none; border: 0; background: none; font: inherit; font-weight: 600; color: var(--ink-soft); padding: 0.55rem 0.9rem; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
+.gr-subtabs button[aria-selected='true'] { color: var(--ink); border-bottom-color: var(--brand-fg); }
+.gr-num { text-align: right; font-variant-numeric: tabular-nums; }
+.gr-row { cursor: pointer; }
+.gr-row:hover td { background: var(--paper); }
+.gr-inativo td { color: var(--ink-soft); opacity: 0.8; }
+.gr-stack { position: relative; height: 16px; min-width: 170px; background: var(--paper); border-radius: 4px; display: flex; gap: 2px; }
+.gr-stack > .gr-seg { height: 100%; }
+.gr-stack > .gr-seg:first-child { border-radius: 4px 0 0 4px; }
+.gr-thr { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
+.gr-badge { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.78rem; font-weight: 600; padding: 0.1rem 0.55rem; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+.gr-badge.good { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
+.gr-badge.warn { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
+.gr-badge.crit { color: var(--err); background: var(--err-bg); border-color: var(--err); }
+.gr-badge.muted { color: var(--ink-soft); border-color: var(--line); font-weight: 500; }
+.gr-heat { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.gr-heat th, .gr-heat td { padding: 0; border: 0; }
+.gr-heat th { font-size: 0.7rem; color: var(--ink-soft); font-weight: 600; text-align: center; vertical-align: bottom; background: none; }
+.gr-heat th.rot { height: 100px; white-space: nowrap; padding: 0 0 6px; }
+.gr-heat th.rot span { display: inline-block; transform: rotate(-55deg); transform-origin: left bottom; width: 14px; margin-left: 14px; text-align: left; }
+.gr-heat td.name { padding: 0 0.6rem 0 0; font-size: 0.78rem; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid var(--line); }
+.gr-grouphead { border-bottom: 3px solid; font-size: 0.7rem !important; }
+.gr-cell { width: 44px; min-width: 44px; height: 26px; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; margin: 1px; border-radius: 3px; cursor: default; }
+.gr-cell.null { background: var(--paper); background-image: repeating-linear-gradient(45deg, var(--hatch) 0 3px, transparent 3px 7px); color: var(--ink-soft); }
+.gr-heat tfoot td { font-size: 0.7rem; color: var(--ink-soft); text-align: center; padding-top: 6px; }
+.gr-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 1rem; }
+.gr-bars .r { display: grid; grid-template-columns: minmax(90px, 170px) 76px 52px 1fr 48px; gap: 0.6rem; align-items: center; padding: 0.25rem 0; font-size: 0.84rem; }
+.gr-bars .r.hd { font-size: 0.7rem; font-weight: 600; color: var(--ink-soft); border-bottom: 1px solid var(--line); padding: 0 0 0.2rem; margin-bottom: 0.15rem; }
+.gr-bars .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.gr-bars .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink-soft); }
+.gr-bars .n b { color: var(--ink); }
+.gr-bars .val { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+.gr-bars .val b { color: var(--ink); }
+.gr-track { position: relative; height: 14px; background: var(--paper); border-radius: 0 4px 4px 0; }
+.gr-track.t2 { height: 8px; margin-top: 3px; }
+.gr-fill { height: 100%; border-radius: 0 4px 4px 0; }
+.gr-mk { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
+.gr-sub2 { grid-column: 4 / 6; font-size: 0.7rem; color: var(--ink-soft); margin-top: -0.2rem; }
+.gr-hero { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-end; }
+.gr-big { font-size: 2.6rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+.gr-big small { font-size: 1.1rem; color: var(--ink-soft); font-weight: 500; }
+.gr-note { font-size: 0.78rem; color: var(--ink-soft); }
+@media (max-width: 640px) { .gr-kpi-v { font-size: 1.4rem; } .gr-big { font-size: 2.1rem; } .gr-bars .r { grid-template-columns: 90px 64px 44px 1fr 44px; gap: 0.4rem; } }
+@media (forced-colors: active) { .gr-seg, .gr-fill, .gr-cell { forced-color-adjust: none; } }

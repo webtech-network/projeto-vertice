@@ -1,0 +1,88 @@
+// Monta o payload da aba Notas a partir das respostas cruas do Canvas
+// (specs/capabilities/course-grades.md, ADR-0027). Puro e sem I/O: a rota
+// busca, esta função decide escopo, pendências e o que cada papel pode ver.
+
+// Atividade que conta para a consolidação: publicada, com pontos, na nota final.
+export function isGradable(a) {
+  return a && a.published !== false && Number(a.points_possible) > 0 && !a.omit_from_final_grade;
+}
+
+// Se alguma estiver marcada para o SIS, só as marcadas; senão, todas.
+export function pickScope(assignments) {
+  const gradable = assignments.filter(isGradable);
+  const sis = gradable.filter((a) => a.post_to_sis);
+  return sis.length ? { scope: 'sis', list: sis } : { scope: 'all', list: gradable };
+}
+
+function shortName(name) {
+  const n = String(name || '').trim();
+  return n.length > 16 ? `${n.slice(0, 15).trimEnd()}…` : n;
+}
+
+const scoreOf = (sub) => (sub && !sub.excused && sub.score != null ? Number(sub.score) : null);
+
+/**
+ * @param {{role:'teacher'|'student', assignments:any[], groups:any[], submissions:any[],
+ *   students?:any[], self?:{id:number,name:string}, now?:number}} input
+ */
+export function buildGradesPayload({ role, assignments, groups, submissions, students = [], self, now = Date.now() }) {
+  const { scope, list } = pickScope(assignments);
+  const bySub = new Map(); // `${user}:${assignment}` -> score
+  const gradedAnywhere = new Set();
+  for (const s of submissions) {
+    const v = scoreOf(s);
+    bySub.set(`${s.user_id}:${s.assignment_id}`, v);
+    if (v != null) gradedAnywhere.add(s.assignment_id);
+  }
+
+  const usedGroupIds = new Set(list.map((a) => a.assignment_group_id));
+  const outGroups = [...groups]
+    .filter((g) => usedGroupIds.has(g.id))
+    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+    .map((g, i) => ({ id: g.id, name: g.name, colorIndex: i % 8 }));
+
+  const people =
+    role === 'teacher'
+      ? students.map((u) => ({
+          id: u.id,
+          name: u.name,
+          state: u.enrollments?.[0]?.enrollment_state || 'active',
+        }))
+      : [{ id: self.id, name: self.name, state: 'active' }];
+
+  const items = list
+    .map((a) => {
+      const due = a.due_at ? Date.parse(a.due_at) : null;
+      const pending =
+        role === 'teacher'
+          ? !gradedAnywhere.has(a.id)
+          : !people.some((p) => bySub.get(`${p.id}:${a.id}`) != null) && !(due != null && due < now);
+      return {
+        id: a.id,
+        name: a.name,
+        short: shortName(a.name),
+        group: a.assignment_group_id,
+        max: Number(a.points_possible),
+        due: a.due_at || null,
+        pending,
+        position: a.position ?? 0,
+        _order: [a.assignment_group_id, a.position ?? 0],
+      };
+    })
+    .sort((x, y) => {
+      const gi = (id) => outGroups.findIndex((g) => g.id === id);
+      return gi(x.group) - gi(y.group) || x.position - y.position;
+    })
+    .map(({ _order, position, ...rest }) => rest);
+
+  const outStudents = people
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      state: p.state,
+      scores: Object.fromEntries(items.map((i) => [String(i.id), bySub.get(`${p.id}:${i.id}`) ?? null])),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+
+  return { role, scope, groups: outGroups, items, students: outStudents, generated: new Date(now).toISOString() };
+}

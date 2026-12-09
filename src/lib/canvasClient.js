@@ -190,6 +190,38 @@ export async function listAssignments(client, courseId) {
 }
 
 /**
+ * Papel do usuário logado num curso, para a aba Notas: 'teacher' (Teacher/Ta —
+ * precedência), 'student' ou 'other' (observer/designer/sem matrícula). Decidido
+ * aqui, no servidor, a partir das matrículas do próprio usuário.
+ */
+export async function getMyCourseRole(client, courseId) {
+  const enrollments = await fetchAllPages(client, `/courses/${courseId}/enrollments`, {
+    per_page: 100,
+    user_id: 'self',
+    'state[]': ['active', 'completed', 'inactive'],
+  });
+  const types = new Set(enrollments.map((e) => e.type));
+  if (types.has('TeacherEnrollment') || types.has('TaEnrollment')) return 'teacher';
+  if (types.has('StudentEnrollment')) return 'student';
+  return 'other';
+}
+
+export async function listAssignmentGroups(client, courseId) {
+  return fetchAllPages(client, `/courses/${courseId}/assignment_groups`, { per_page: 100 });
+}
+
+/**
+ * Submissões do curso em lista plana (`score`, `excused`, `workflow_state`).
+ * `studentIds`: ['all'] (professor) ou ['self'] (aluno).
+ */
+export async function listCourseSubmissions(client, courseId, { studentIds = ['self'] } = {}) {
+  return fetchAllPages(client, `/courses/${courseId}/students/submissions`, {
+    per_page: 100,
+    'student_ids[]': studentIds,
+  });
+}
+
+/**
  * Lists the files in a course's Files area. Canvas's own Files screen has no
  * "ordem de envio" view (reclamação recorrente), so we ask for them by upload
  * time (`created_at`, newest first) and the UI lets the user flip it.

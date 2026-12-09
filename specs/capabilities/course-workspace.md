@@ -6,13 +6,13 @@ updated: 2026-11-19
 ---
 # Workspace do curso
 
-> A visão integrada de um curso — abas **Anotações / Atividades / Mensagens / Alunos / Arquivos** — que
+> A visão integrada de um curso — abas **Anotações / Atividades / Notas / Mensagens / Alunos / Arquivos** — que
 > substituiu as antigas páginas separadas `atividades`/`mensagens`/`alunos`. Renderizada em
 > dois lugares: inline (linha expandida do `CourseBrowser`) e em tela cheia (`/courses/[id]`).
 
 ## Comportamento
 
-- `CourseWorkspaceTabs.jsx` (`'use client'`) tem 5 abas. Cada aba busca seus dados **lazily,
+- `CourseWorkspaceTabs.jsx` (`'use client'`) tem 6 abas (a **Notas** é a consolidação de notas por papel — [course-grades.md](course-grades.md); chave `consolidacao`, pois `notas` já é a de Anotações). Cada aba busca seus dados **lazily,
   só na primeira vez que abre** (nunca todas de uma vez). Default: **Anotações**; `?tab=`
   preseleciona (ex.: link de tarefa atrelada a uma atividade do Canvas).
 - Todas as leituras das abas passam pelo cache de consultas ([ADR-0015](../decisions/0015-cache-local-tanstack-query.md),
@@ -73,5 +73,5 @@ updated: 2026-11-19
 
 ## Dependências
 
-- [atividades.md](atividades.md) · [messages.md](messages.md) · [course-notes.md](course-notes.md) ·
+- [course-grades.md](course-grades.md) · [atividades.md](atividades.md) · [messages.md](messages.md) · [course-notes.md](course-notes.md) ·
   [student-engagement.md](student-engagement.md) · [workspaces.md](workspaces.md)

@@ -3,8 +3,9 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { NotebookText, ListChecks, Mail, Users, Maximize2, Files } from 'lucide-react';
+import { NotebookText, ListChecks, Mail, Users, Maximize2, Files, GraduationCap } from 'lucide-react';
 import CourseFiles from './CourseFiles';
+import CourseGrades from './CourseGrades';
 import CourseNoteEditor from './CourseNoteEditor';
 import AssignmentsTable from './AssignmentsTable';
 import ComposeMessage from './ComposeMessage';
@@ -18,6 +19,7 @@ import {
   useConfiguredAiIntegrationsQuery,
   useCourseAssignmentsQuery,
   useCourseFilesQuery,
+  useCourseGradesQuery,
   useCourseMessagesQuery,
   useCourseStudentsQuery,
 } from '@/lib/query/canvasQueries';
@@ -25,6 +27,7 @@ import {
 const TABS = [
   { key: 'notas', label: 'Anotações', Icon: NotebookText },
   { key: 'atividades', label: 'Atividades', Icon: ListChecks },
+  { key: 'consolidacao', label: 'Notas', Icon: GraduationCap },
   { key: 'mensagens', label: 'Mensagens', Icon: Mail },
   { key: 'alunos', label: 'Alunos', Icon: Users },
   { key: 'arquivos', label: 'Arquivos', Icon: Files },
@@ -76,6 +79,13 @@ export default function CourseWorkspaceTabs({
   const assignments = {
     data: assignmentsQuery.data ?? [],
     loading: cacheStatus(assignmentsQuery).initialLoading,
+  };
+
+  const gradesQuery = useCourseGradesQuery(courseId, { enabled: tab === 'consolidacao' });
+  const grades = {
+    data: gradesQuery.data ?? null,
+    loading: cacheStatus(gradesQuery).initialLoading,
+    error: gradesQuery.data ? null : (gradesQuery.error?.message ?? null),
   };
 
   const studentsQuery = useCourseStudentsQuery(courseId, { enabled: tab === 'alunos' });
@@ -155,6 +165,17 @@ export default function CourseWorkspaceTabs({
             <p className="lede">Carregando atividades…</p>
           ) : (
             <AssignmentsTable courseId={courseId} assignments={assignments.data} focusNearest={focusNearest} />
+          ))}
+
+        {tab === 'consolidacao' &&
+          (grades.loading && !grades.data ? (
+            <p className="lede">Carregando notas…</p>
+          ) : grades.error ? (
+            <p className="alert alert-error" role="alert">
+              {grades.error}
+            </p>
+          ) : (
+            <CourseGrades data={grades.data} courseName={courseCode} />
           ))}
 
         {tab === 'arquivos' &&

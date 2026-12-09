@@ -9,6 +9,7 @@
         "capabilities/course-browser.md",
         "capabilities/pendencias.md",
         "capabilities/course-workspace.md",
+        "capabilities/course-grades.md",
         "capabilities/atividades.md"
       ],
       "note": "Navegação de cursos, pendências e lista de atividades"
@@ -28,11 +29,12 @@
     },
     {
       "id": "canvas-grading",
-      "keywords": ["rubrica", "corrigir", "correção", "grade", "nota", "rubric", "submission", "grupo", "group_grading", "aluno"],
+      "keywords": ["rubrica", "corrigir", "correção", "grade", "nota", "notas", "consolidação de notas", "boletim", "rubric", "submission", "grupo", "group_grading", "aluno"],
       "files": [
         "platform/canvas-integration.md",
         "contracts/canvas-api.md",
         "capabilities/rubric-grading.md",
+        "capabilities/course-grades.md",
         "capabilities/student-engagement.md"
       ],
       "note": "Correção com rubrica, notas e situação dos alunos"
