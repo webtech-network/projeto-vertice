@@ -239,7 +239,7 @@ export default function GradesTeacherView({
         </div>
         <div className="tab-folder-panel" role="tabpanel" id="gr-tabpanel" aria-labelledby={`gr-tab-${sub}`}>
           {sub === 'alunos' && <StudentsPage c={c} courseId={courseId} onOpen={openStudent} />}
-          {sub === 'atividades' && <ActivitiesPage c={c} pool={pool} />}
+          {sub === 'atividades' && <ActivitiesPage c={c} pool={pool} onOpen={openStudent} />}
           {sub === 'aluno' && (
             <StudentAnalysisPage c={c} pool={pool} selectedId={selected} onSelect={setSelected} />
           )}
@@ -678,7 +678,7 @@ function StudentsTable({ c, students, people, collapsed, setCollapsed, onOpen })
 /* Sub-página Atividades (sem filtros)                                  */
 /* ------------------------------------------------------------------ */
 
-function ActivitiesPage({ c, pool }) {
+function ActivitiesPage({ c, pool, onOpen }) {
   const grp = c.groups.filter((g) => c.released.some((i) => i.group === g.id));
   const order = grp.flatMap((g) => c.released.filter((i) => i.group === g.id));
   const sorted = [...c.students].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'pt-BR'));
@@ -730,7 +730,7 @@ function ActivitiesPage({ c, pool }) {
                       title={`${i.name} (${fmt(i.max)} pts)`}
                       style={{ borderBottomColor: col, background: `color-mix(in srgb, ${col} 10%, transparent)` }}
                     >
-                      <span className="gr-act-title">{i.short}</span>
+                      <span className="gr-act-title">{i.name}</span>
                       <span className="gr-act-max">{fmt(i.max)} pts</span>
                     </th>
                   );
@@ -741,7 +741,19 @@ function ActivitiesPage({ c, pool }) {
               {sorted.map((s) => (
                 <tr key={s.id} className={s.active ? '' : 'gr-inativo'}>
                   <td className="name" title={s.name}>
-                    {s.name}
+                    {onOpen ? (
+                      <button
+                        type="button"
+                        className="gr-heat-name"
+                        onClick={() => onOpen(s.id)}
+                        title={`Abrir análise individual de ${s.name}`}
+                      >
+                        {s.name}
+                      </button>
+                    ) : (
+                      <span className="gr-heat-name-text">{s.name}</span>
+                    )}
+                    {!s.active && <span className="gr-badge muted">inativo</span>}
                   </td>
                   {order.map((i) => {
                     const v = s.sc(i.id);
