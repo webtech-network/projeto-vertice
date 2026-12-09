@@ -49,14 +49,13 @@ updated: 2026-12-09
 A aba **começa pelo cartão "Distribuição de Pontos"** (barra por grupo de tarefas, pendentes
 hachurados, legenda "Grupos de tarefas:"). No **canto superior direito do cartão** ficam, nesta
 ordem, três botões **com a mesma identidade visual** (`btn btn-secondary` com ícone):
-**Estatísticas gerais** (abre um **popover**; fecha ao clicar fora ou com `Esc`; `aria-expanded`),
-**Atualizar dados** e **Gerar PDF**. *Atualizar dados* refaz a leitura no Canvas ignorando o cache
+**Estatísticas gerais** (abre um **lightbox** — janela modal sobre a página, em portal —, `aria-haspopup="dialog"`), **Atualizar dados** e **Gerar PDF**. *Atualizar dados* refaz a leitura no Canvas ignorando o cache
 do servidor (`GET .../grades?refresh=1` → `invalidateUserCanvasCache` do prefixo
 `courseGrades:<curso>`) e atualiza a consulta no cliente (`refreshCourseGrades`).
 
-O popover **Estatísticas gerais** (fechado por padrão; opção "Só alunos ativos" no cabeçalho —
-**inativo** = matrícula `inactive` no Canvas **ou** nota > 0 em menos da metade das tarefas
-lançadas; o recorte também vale para as médias da sub-aba Atividades) traz: média atual,
+O lightbox **Estatísticas gerais** (`GradesStatsDialog`; fechado por padrão) tem, no cabeçalho, a
+opção "Só alunos ativos" (**inativo** = matrícula `inactive` no Canvas **ou** nota > 0 em menos da
+metade das tarefas lançadas; o recorte também vale para as médias da sub-aba Atividades), o botão **Maximizar/Restaurar** (zoom: ocupa a tela toda, com gráfico e indicadores maiores) e o botão **Fechar**; também fecha ao clicar no fundo ou com `Esc`, prende o `Tab` no diálogo, trava a rolagem da página e devolve o foco ao botão que o abriu. Clicar no nome de um aluno na lista fecha o lightbox e abre a análise individual. Traz: média atual,
 mediana, quantos já atingiram / dependem dos pendentes / não atingiram 60 %, **curva normal** das
 notas (histograma + normal ajustada por média e desvio-padrão populacional, com marca do corte de
 60 %; sem curva com menos de 2 alunos ou sem dispersão), **3 maiores e 3 menores notas** (nomes abrem
