@@ -53,24 +53,24 @@
    same tokens — kept in sync by hand, there being no CSS preprocessor here. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --ink: #ece6d9;
-    --ink-soft: #b7ae9a;
-    --paper: #16181f;
-    --paper-raised: #1e212b;
-    --line: #333748;
+    --ink: #edf2f8;
+    --ink-soft: #9fb0c7;
+    --paper: #0f1623;
+    --paper-raised: #172133;
+    --line: #27354d;
     --accent: #ff8a5c;
     --accent-strong: #ffab84;
     --ok: #7fcea8;
-    --ok-bg: #16261f;
+    --ok-bg: #132920;
     --err: #e8988f;
-    --err-bg: #2c1a1a;
+    --err-bg: #2c191d;
     --warn: #e3c073;
-    --warn-bg: #2b2413;
+    --warn-bg: #2a2314;
     --brand-fg: #8fb7e6;
-    --brand-bg-strong: rgba(90, 140, 200, 0.25);
-    --sidebar-bg: #1e212b;
-    --sidebar-border: #333748;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 28px -14px rgba(0, 0, 0, 0.6);
+    --brand-bg-strong: rgba(90, 140, 200, 0.28);
+    --sidebar-bg: #172133;
+    --sidebar-border: #27354d;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 28px -14px rgba(0, 0, 0, 0.65);
     --chart-1: #338ced; --chart-2: #e76624; --chart-3: #00a888; --chart-4: #d28e05;
     --chart-5: #e24d8b; --chart-6: #9b87f5; --chart-7: #2bb3d1; --chart-8: #7c828a;
     --heat-1: #1b2430; --heat-2: #183256; --heat-3: #1757ac; --heat-4: #1b64be;
@@ -80,24 +80,24 @@
   }
 }
 :root[data-theme='dark'] {
-  --ink: #ece6d9;
-  --ink-soft: #b7ae9a;
-  --paper: #16181f;
-  --paper-raised: #1e212b;
-  --line: #333748;
+  --ink: #edf2f8;
+  --ink-soft: #9fb0c7;
+  --paper: #0f1623;
+  --paper-raised: #172133;
+  --line: #27354d;
   --accent: #ff8a5c;
   --accent-strong: #ffab84;
   --ok: #7fcea8;
-  --ok-bg: #16261f;
+  --ok-bg: #132920;
   --err: #e8988f;
-  --err-bg: #2c1a1a;
+  --err-bg: #2c191d;
   --warn: #e3c073;
-  --warn-bg: #2b2413;
+  --warn-bg: #2a2314;
   --brand-fg: #8fb7e6;
-  --brand-bg-strong: rgba(90, 140, 200, 0.25);
-  --sidebar-bg: #1e212b;
-  --sidebar-border: #333748;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 28px -14px rgba(0, 0, 0, 0.6);
+  --brand-bg-strong: rgba(90, 140, 200, 0.28);
+  --sidebar-bg: #172133;
+  --sidebar-border: #27354d;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 28px -14px rgba(0, 0, 0, 0.65);
   --chart-1: #338ced; --chart-2: #e76624; --chart-3: #00a888; --chart-4: #d28e05;
   --chart-5: #e24d8b; --chart-6: #9b87f5; --chart-7: #2bb3d1; --chart-8: #7c828a;
   --heat-1: #1b2430; --heat-2: #183256; --heat-3: #1757ac; --heat-4: #1b64be;
