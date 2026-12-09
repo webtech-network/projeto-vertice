@@ -96,8 +96,20 @@ export const fetchCourseFiles = (courseId) =>
   fetchJson(`/api/canvas/courses/${courseId}/files`, 'Falha ao carregar os arquivos deste curso.');
 
 // { role, scope?, groups?, items?, students?, generated? } — o papel vem do servidor.
-export const fetchCourseGrades = (courseId) =>
-  fetchJson(`/api/canvas/courses/${courseId}/grades`, 'Falha ao carregar as notas do curso.');
+export const fetchCourseGrades = (courseId, { refresh = false } = {}) =>
+  fetchJson(
+    `/api/canvas/courses/${courseId}/grades${refresh ? '?refresh=1' : ''}`,
+    'Falha ao carregar as notas do curso.',
+  );
+
+// "Atualizar dados" da aba Notas: ignora o cache do servidor e do cliente e atualiza a
+// consulta (quem a observa re-renderiza sozinho).
+export const refreshCourseGrades = (courseId) =>
+  getQueryClient().fetchQuery({
+    queryKey: canvasKeys.courseGrades(courseId),
+    queryFn: () => fetchCourseGrades(courseId, { refresh: true }),
+    staleTime: 0,
+  });
 
 export const fetchGroupCategories = (courseId) =>
   fetchJson(`/api/canvas/courses/${courseId}/group-categories`, 'Falha ao carregar os conjuntos de grupos.').then(

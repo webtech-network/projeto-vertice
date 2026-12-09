@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireRole } from '@/lib/roles/guard';
 import { isRolesFeatureEnabled } from '@/lib/roles/permissions';
-import { cachedCanvasRead } from '@/lib/canvasServerCache';
+import { cachedCanvasRead, invalidateUserCanvasCache } from '@/lib/canvasServerCache';
 import {
   getMyCourseRole,
   getSelf,
@@ -34,6 +34,10 @@ export async function GET(request, { params }) {
   if (error) return error;
 
   const client = canvas.client;
+  // "Atualizar dados" (?refresh=1): descarta o cache do servidor só desta leitura.
+  if (new URL(request.url).searchParams.get('refresh') === '1') {
+    invalidateUserCanvasCache(user.id, `courseGrades:${courseId}`);
+  }
 
   try {
     const role = isRolesFeatureEnabled()

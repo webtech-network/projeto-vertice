@@ -9,6 +9,10 @@ import {
   studentRank,
   scopeToGroup,
   filterStudents,
+  fmt,
+  stdev,
+  normalCurveData,
+  pendingActivities,
   APROV_PCT,
 } from '../src/lib/grades/consolidate.js';
 
@@ -225,4 +229,46 @@ test('filterStudents aplica busca, situação e "sem nota"; aluno específico ig
   const crit = filterStudents(all, { sit: 'crit' });
   assert.ok(crit.every((s) => s.sit === 'crit'));
   assert.deepEqual(filterStudents(all, { studentId: '2', search: 'zzz', sit: 'crit' }).map((s) => s.id), [2]);
+});
+
+
+test('fmt usa sempre uma casa decimal (vírgula pt-BR) e traço para vazio', () => {
+  assert.equal(fmt(45), '45,0');
+  assert.equal(fmt(7.5), '7,5');
+  assert.equal(fmt(7.46), '7,5');
+  assert.equal(fmt(0), '0,0');
+  assert.equal(fmt(null), '—');
+  assert.equal(fmt(undefined), '—');
+  assert.equal(fmt(Number.NaN), '—');
+});
+
+test('normalCurveData: histograma, curva normal e casos sem dispersão', () => {
+  const d = normalCurveData([20, 40, 50, 60, 80], 100, 5);
+  assert.equal(d.ok, true);
+  assert.equal(d.n, 5);
+  assert.equal(d.mean, 50);
+  assert.equal(d.bins.length, 5);
+  assert.equal(d.bins.reduce((a, b) => a + b.count, 0), 5);
+  assert.equal(d.curve.length, 41);
+  assert.ok(Math.abs(stdev([20, 40, 50, 60, 80]) - 20) < 1e-9);
+  // pico da curva na média
+  const peak = d.curve.reduce((a, p) => (p.y > a.y ? p : a));
+  assert.ok(Math.abs(peak.x - 50) <= 2.5);
+
+  assert.equal(normalCurveData([50, 50, 50], 100).ok, false);
+  assert.equal(normalCurveData([50], 100).ok, false);
+  assert.equal(normalCurveData([], 100).ok, false);
+  // nota no limite superior cai na última faixa
+  assert.equal(normalCurveData([0, 100], 100, 4).bins[3].count, 1);
+});
+
+test('pendingActivities separa "nenhuma nota" de "parcial" e ordena pendências primeiro', () => {
+  const c = consolidate(sampleData());
+  const list = pendingActivities(c, c.students);
+  assert.equal(list[0].item.id, 3);
+  assert.equal(list[0].kind, 'none');
+  const partial = list.filter((x) => x.kind === 'partial');
+  assert.ok(partial.every((x) => x.missing > 0 && x.missing <= x.total));
+  // pool vazio não quebra
+  assert.deepEqual(pendingActivities(c, []).map((x) => x.kind), ['none']);
 });

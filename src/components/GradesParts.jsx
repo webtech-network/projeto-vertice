@@ -1,6 +1,6 @@
 'use client';
 
-import { SIT, fmt, pct, heatStep } from '@/lib/grades/consolidate';
+import { SIT, fmt, pct, heatStep, normalCurveData } from '@/lib/grades/consolidate';
 
 // Peças visuais compartilhadas das visões de professor e aluno da aba Notas.
 // Cor nunca sozinha: situação sempre com ícone + texto.
@@ -15,7 +15,8 @@ export function GroupMark({ group }) {
 export function GroupLegend({ groups }) {
   if (!groups?.length) return null;
   return (
-    <div className="gr-legend gr-legend-groups" aria-label="Grupos de atividades">
+    <div className="gr-legend gr-legend-groups" aria-label="Grupos de tarefas">
+      <span className="gr-legend-title">Grupos de tarefas:</span>
       {groups.map((g) => (
         <span key={g.id}>
           <GroupMark group={g} />
@@ -40,7 +41,7 @@ export function DistBar({ groups, groupMax, pendingByGroup }) {
   const sum = groups.reduce((a, g) => a + groupMax[g.id], 0) || 1;
   return (
     <>
-      <div className="gr-dist" role="img" aria-label="Distribuição dos pontos por grupo de atividades">
+      <div className="gr-dist" role="img" aria-label="Distribuição dos pontos por grupo de tarefas">
         {groups.map((g) => (
           <div
             key={g.id}
@@ -52,6 +53,7 @@ export function DistBar({ groups, groupMax, pendingByGroup }) {
         ))}
       </div>
       <div className="gr-legend">
+        <span className="gr-legend-title">Grupos de tarefas:</span>
         {groups.map((g) => (
           <span key={g.id}>
             <i className="gr-sw" style={{ background: groupColor(g) }} />
@@ -130,6 +132,70 @@ export function CmpRow({ label, sp, tp, color, tip, sub, c1, c2, mark = false })
         )}
       </div>
       {sub ? <div className="gr-sub2">{sub}</div> : null}
+    </div>
+  );
+}
+
+// Histograma das notas da turma com a curva normal ajustada (média e desvio-padrão).
+// Acessível: o resumo numérico acompanha o gráfico.
+export function NormalCurve({ totals, max, aprov }) {
+  const d = normalCurveData(totals, max, 8);
+  if (!d.ok) {
+    return (
+      <p className="gr-inline-note">
+        Dados insuficientes para a curva normal: são necessários pelo menos 2 alunos com notas diferentes.
+      </p>
+    );
+  }
+  const W = 520;
+  const H = 190;
+  const m = { l: 34, r: 12, t: 12, b: 28 };
+  const iw = W - m.l - m.r;
+  const ih = H - m.t - m.b;
+  const X = (v) => m.l + (v / d.max) * iw;
+  const yTop = Math.max(1, ...d.bins.map((b) => b.count), ...d.curve.map((p) => p.y));
+  const Y = (v) => m.t + ih - (v / yTop) * ih;
+  const path = d.curve.map((p, i) => `${i ? 'L' : 'M'}${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(' ');
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * d.max);
+  return (
+    <div className="gr-curve">
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        role="img"
+        aria-label={`Histograma das notas com curva normal: média ${fmt(d.mean)}, desvio-padrão ${fmt(d.sd)}, ${d.n} alunos.`}
+      >
+        <line x1={m.l} y1={m.t + ih} x2={W - m.r} y2={m.t + ih} stroke="var(--line)" />
+        {d.bins.map((b) => (
+          <rect
+            key={b.from}
+            x={X(b.from) + 1}
+            y={Y(b.count)}
+            width={Math.max(0, X(b.to) - X(b.from) - 2)}
+            height={m.t + ih - Y(b.count)}
+            fill="var(--chart-1)"
+            opacity="0.55"
+          >
+            <title>{`${fmt(b.from)} a ${fmt(b.to)} pts: ${b.count} ${b.count === 1 ? 'aluno' : 'alunos'}`}</title>
+          </rect>
+        ))}
+        <path d={path} fill="none" stroke="var(--ink)" strokeWidth="2" />
+        <line x1={X(d.mean)} y1={m.t} x2={X(d.mean)} y2={m.t + ih} stroke="var(--ink)" strokeDasharray="4 3" />
+        {aprov > 0 && aprov <= d.max && (
+          <line x1={X(aprov)} y1={m.t} x2={X(aprov)} y2={m.t + ih} stroke="var(--err)" strokeWidth="1.5" />
+        )}
+        {ticks.map((t) => (
+          <text key={t} x={X(t)} y={H - 8} fontSize="10" textAnchor="middle" fill="var(--ink-soft)">
+            {fmt(t)}
+          </text>
+        ))}
+        <text x="4" y={m.t + 8} fontSize="10" fill="var(--ink-soft)">
+          {Math.round(yTop)}
+        </text>
+      </svg>
+      <p className="gr-inline-note">
+        Média {fmt(d.mean)} · desvio-padrão {fmt(d.sd)} · {d.n} alunos. Barras: alunos por faixa de pontos; curva:
+        distribuição normal ajustada; tracejado: média{aprov <= d.max ? '; vermelho: corte de 60 %' : ''}.
+      </p>
     </div>
   );
 }

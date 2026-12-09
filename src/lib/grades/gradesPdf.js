@@ -5,13 +5,16 @@ import { jsPDF } from 'jspdf';
 import {
   APROV_PCT,
   SIT,
+  computeClassHighlights,
   countBySituation,
   fmt,
   heatStep,
   itemMeanPct,
   mean,
   median,
+  normalCurveData,
   pct,
+  pendingActivities,
   studentRank,
 } from './consolidate';
 
@@ -117,15 +120,11 @@ export async function generateGradesPdf(c, { courseName = '', onlyActive = true 
   const heatInk = (p) => (heatStep(p) >= 4 ? '#ffffff' : INK);
   const scopeNote =
     c.scope === 'sis'
-      ? 'Somente atividades marcadas para sincronização com o SIS.'
-      : 'Todas as atividades publicadas (nenhuma marcada para o SIS).';
-  const aprovNote = `Aprovação: ${fmt(c.aprov)} de ${fmt(c.totalMax)} pontos (${APROV_PCT}%). Atividades pendentes não entram no total.`;
+      ? 'Somente tarefas marcadas para sincronização com o SIS.'
+      : 'Todas as tarefas publicadas (nenhuma marcada para o SIS).';
+  const aprovNote = `Aprovação: ${fmt(c.aprov)} de ${fmt(c.totalMax)} pontos (${APROV_PCT}%). Tarefas pendentes não entram no total.`;
   const sorted = [...c.students].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'pt-BR'));
   const pool = onlyActive ? c.students.filter((s) => s.active) : c.students;
-  // Base de comparação "turma" das páginas por aluno: a turma toda (no recorte de grupo),
-  // mesmo quando a lista exportada está filtrada.
-  const classAll = c.classStudents ?? c.students;
-  const classPool = onlyActive ? classAll.filter((s) => s.active) : classAll;
   const reg = c.groups.filter((g) => c.released.some((i) => i.group === g.id));
   const orderAct = reg.flatMap((g) => c.released.filter((i) => i.group === g.id));
 
@@ -158,10 +157,30 @@ export async function generateGradesPdf(c, { courseName = '', onlyActive = true 
         c: FAINT,
       },
     );
-    if (c.filterNote) {
-      y += 13;
-      T(`Filtros aplicados: ${c.filterNote}`, M, y + 4, { s: 9, c: FAINT, w: CW });
-    }
+    y += 28;
+    T(`Distribuição dos ${fmt(c.totalMax)} pontos por grupo de tarefas`, M, y, { s: 11, b: 1 });
+    y += 10;
+    let dx = M;
+    c.groups.forEach((g) => {
+      const w = (CW * c.groupMax[g.id]) / totalMaxSafe;
+      R(dx, y, w - 2, 28, gcol[g.id]);
+      if (w > 28) T(fmt(c.groupMax[g.id]), dx + (w - 2) / 2, y + 18, { s: 10, b: 1, c: '#ffffff', a: 'center' });
+      dx += w;
+    });
+    y += 44;
+    let lx = M;
+    T('Grupos de tarefas:', lx, y, { s: 8.5, b: 1 });
+    lx += doc.getTextWidth('Grupos de tarefas:') + 14;
+    c.groups.forEach((g) => {
+      const lab = `${g.name} · ${fmt(c.groupMax[g.id])} pts`;
+      R(lx, y - 7, 8, 8, gcol[g.id]);
+      T(lab, lx + 12, y, { s: 8.5, c: MUT });
+      lx += 18 + doc.getTextWidth(clean(lab)) + 16;
+      if (lx > W - M - 120) {
+        lx = M;
+        y += 14;
+      }
+    });
     y += 28;
     const kw = (CW - (kpis.length - 1) * 10) / kpis.length;
     kpis.forEach((k, i) => {
@@ -174,28 +193,6 @@ export async function generateGradesPdf(c, { courseName = '', onlyActive = true 
       T(k[2], x + 10, y + 56, { s: 7.5, c: FAINT, w: kw - 20 });
     });
     y += 92;
-    T(`Distribuição dos ${fmt(c.totalMax)} pontos`, M, y, { s: 11, b: 1 });
-    y += 10;
-    let dx = M;
-    c.groups.forEach((g) => {
-      const w = (CW * c.groupMax[g.id]) / totalMaxSafe;
-      R(dx, y, w - 2, 28, gcol[g.id]);
-      if (w > 28) T(fmt(c.groupMax[g.id]), dx + (w - 2) / 2, y + 18, { s: 10, b: 1, c: '#ffffff', a: 'center' });
-      dx += w;
-    });
-    y += 44;
-    let lx = M;
-    c.groups.forEach((g) => {
-      const lab = `${g.name} · ${fmt(c.groupMax[g.id])} pts`;
-      R(lx, y - 7, 8, 8, gcol[g.id]);
-      T(lab, lx + 12, y, { s: 8.5, c: MUT });
-      lx += 18 + doc.getTextWidth(clean(lab)) + 16;
-      if (lx > W - M - 120) {
-        lx = M;
-        y += 14;
-      }
-    });
-    y += 26;
     T('Como navegar', M, y, { s: 11, b: 1 });
     y += 14;
     y += para('Este PDF tem marcadores (painel de marcadores do leitor) e um índice clicável na página 2.', M, y, CW, {
@@ -203,6 +200,120 @@ export async function generateGradesPdf(c, { courseName = '', onlyActive = true 
     });
     y += 8;
     para(`${scopeNote} ${aprovNote}`, M, y, CW, { s: 8, c: FAINT });
+  }
+
+
+  // Página "Estatísticas gerais": curva normal, maiores/menores notas e tarefas com lançamento pendente.
+  function statsPage(tot) {
+    const pg = newPage();
+    mark('Estatísticas gerais', 0, null, pg);
+    h1(
+      'Estatísticas gerais',
+      `Curva normal das notas, maiores e menores notas e tarefas com lançamento de notas pendente. ${onlyActive ? 'Somente alunos ativos.' : 'Todos os alunos do curso.'}`,
+    );
+    y += 4;
+    const top = y;
+    // --- curva normal (histograma + normal ajustada)
+    T('Curva normal das notas', M, top + 8, { s: 10, b: 1 });
+    const cx = M + 26;
+    const cy = top + 22;
+    const cwid = 410;
+    const ch = 120;
+    const d = normalCurveData(tot, c.releasedMax, 8);
+    if (!d.ok) {
+      para('Dados insuficientes para a curva normal: são necessários pelo menos 2 alunos com notas diferentes.', M, cy, 430, { s: 8.5 });
+    } else {
+      const yTop = Math.max(1, ...d.bins.map((b) => b.count), ...d.curve.map((p) => p.y));
+      const X = (v) => cx + (v / d.max) * cwid;
+      const Y = (v) => cy + ch - (v / yTop) * ch;
+      d.bins.forEach((b) => R(X(b.from) + 1, Y(b.count), Math.max(0, X(b.to) - X(b.from) - 2), cy + ch - Y(b.count), '#9dc8f7'));
+      HL(cx, cx + cwid, cy + ch, '#c9ced6', 0.8);
+      doc.setDrawColor(INK);
+      doc.setLineWidth(1.4);
+      for (let i = 1; i < d.curve.length; i++) {
+        doc.line(X(d.curve[i - 1].x), Y(d.curve[i - 1].y), X(d.curve[i].x), Y(d.curve[i].y));
+      }
+      VL(X(d.mean), cy, cy + ch, INK, 0.8);
+      if (c.aprov > 0 && c.aprov <= d.max) VL(X(c.aprov), cy, cy + ch, SITC.crit, 1.2);
+      [0, 0.25, 0.5, 0.75, 1].forEach((f) => T(fmt(f * d.max), X(f * d.max), cy + ch + 11, { s: 7, c: MUT, a: 'center' }));
+      T(String(Math.round(yTop)), cx - 4, cy + 6, { s: 7, c: MUT, a: 'right' });
+      para(
+        `Média ${fmt(d.mean)} · desvio-padrão ${fmt(d.sd)} · ${d.n} alunos. Barras: alunos por faixa de pontos; curva: normal ajustada; linha preta: média${c.aprov <= d.max ? '; vermelho: corte de 60%' : ''}.`,
+        M,
+        cy + ch + 14,
+        430,
+        { s: 7.5, c: FAINT },
+      );
+    }
+    // --- maiores e menores notas
+    const hl = computeClassHighlights(c, pool, 3);
+    const rx = M + 470;
+    T('Maiores e menores notas', rx, top + 8, { s: 10, b: 1 });
+    let ry = top + 26;
+    [
+      ['Maiores notas', hl.topStudents],
+      ['Menores notas', hl.bottomStudents],
+    ].forEach(([ttl, list]) => {
+      T(ttl, rx, ry, { s: 8, b: 1, c: MUT });
+      ry += 12;
+      if (list.length === 0) {
+        T('Sem alunos para exibir.', rx, ry, { s: 8.5, c: FAINT });
+        ry += 13;
+      }
+      list.forEach((st) => {
+        T(st.name, rx, ry, { s: 8.5, w: 220 });
+        T(`${fmt(st.total)} / ${fmt(c.releasedMax)}`, M + CW, ry, { s: 8.5, b: 1, a: 'right' });
+        ry += 13;
+      });
+      ry += 10;
+    });
+    y = top + 22 + ch + 56;
+
+    // --- tarefas com lançamento de notas pendente
+    const pend = pendingActivities(c, pool);
+    const hd = () => {
+      T('Tarefas com lançamento de notas pendente', M, y + 8, { s: 10, b: 1 });
+      y += 16;
+      T('Tarefa', M, y + 8, { s: 7.5, b: 1, c: MUT });
+      T('Valor (pts)', M + 470, y + 8, { s: 7.5, b: 1, c: MUT, a: 'right' });
+      T('Situação do lançamento', M + 490, y + 8, { s: 7.5, b: 1, c: MUT });
+      y += 13;
+      HL(M, M + CW, y - 2, '#c9ced6', 0.8);
+    };
+    ensure(60, null);
+    hd();
+    if (pend.length === 0) {
+      T('Todas as tarefas têm nota lançada para todos os alunos considerados.', M, y + 10, { s: 8.5, c: MUT });
+      y += 18;
+    }
+    pend.forEach(({ item, kind, missing, total }) => {
+      ensure(20, hd);
+      R(M, y + 5, 8, 8, gcol[item.group]);
+      T(item.name, M + 14, y + 12, { s: 8.5, w: 430 });
+      T(fmt(item.max), M + 470, y + 12, { s: 8.5, a: 'right' });
+      T(
+        kind === 'none' ? 'Nenhuma nota lançada' : `${missing} de ${total} ${missing === 1 ? 'aluno' : 'alunos'} sem nota`,
+        M + 490,
+        y + 12,
+        { s: 8.5, b: 1, c: kind === 'none' ? SITC.crit : SITC.warn },
+      );
+      HL(M, M + CW, y + 18);
+      y += 19;
+    });
+  }
+
+
+  // Legenda "Grupos de tarefas" (cor de cada grupo) usada nas tabelas e gráficos.
+  function groupLegend(list = reg) {
+    let lx = M;
+    T('Grupos de tarefas:', lx, y + 8, { s: 8, b: 1 });
+    lx += doc.getTextWidth('Grupos de tarefas:') + 12;
+    list.forEach((g) => {
+      R(lx, y + 1, 8, 8, gcol[g.id]);
+      T(g.name, lx + 12, y + 8, { s: 8, c: MUT });
+      lx += 12 + doc.getTextWidth(clean(g.name)) + 16;
+    });
+    y += 16;
   }
 
   // índice reservado na página 2
@@ -243,32 +354,32 @@ export async function generateGradesPdf(c, { courseName = '', onlyActive = true 
   function studentPage(s, num, crumb, nAl) {
     const pg = newPage();
     mark(`${num} ${s.name}`, nAl ? 1 : 0, nAl ?? null, pg);
-    const rank = studentRank(classAll, s);
+    const rank = studentRank(c.students, s);
     const falta = Math.max(0, c.aprov - s.total);
-    const turmaMean = mean(classPool.map((x) => x.total));
+    const turmaMean = mean(pool.map((x) => x.total));
     T(crumb, M, y + 8, { s: 8, c: FAINT });
     y += 12;
     T(`${num} ${s.name}`, M, y + 18, { s: 18, b: 1, w: CW - 250 });
-    T(`${fmt(s.total, 1)} / ${fmt(c.releasedMax)}`, M + CW, y + 20, { s: 22, b: 1, a: 'right' });
+    T(`${fmt(s.total)} / ${fmt(c.releasedMax)}`, M + CW, y + 20, { s: 22, b: 1, a: 'right' });
     y += 30;
     T(SIT[s.sit].label, M, y + 8, { s: 9, b: 1, c: SITC[s.sit] });
     T(
-      `${falta ? `Faltam ${fmt(falta)} pts para ${fmt(c.aprov)}${c.pendingMax > 0 ? ` · restam ${fmt(c.pendingMax)} pts a lançar` : ''}` : `Já superou ${fmt(c.aprov)} pontos`} · Máximo possível: ${fmt(s.max)}${teacher ? ` · Média da turma: ${fmt(turmaMean, 1)} · ${rank}º de ${classAll.length}` : ''}`,
+      `${falta ? `Faltam ${fmt(falta)} pts para ${fmt(c.aprov)}${c.pendingMax > 0 ? ` · restam ${fmt(c.pendingMax)} pts a lançar` : ''}` : `Já superou ${fmt(c.aprov)} pontos`} · Máximo possível: ${fmt(s.max)}${teacher ? ` · Média da turma: ${fmt(turmaMean, 1)} · ${rank}º de ${c.students.length}` : ''}`,
       M + 150,
       y + 8,
       { s: 8.5, c: MUT },
     );
     y += 13;
-    T(`Sem nota: ${s.missing.length ? s.missing.join(', ') : 'nenhuma atividade'}`, M, y + 8, { s: 8.5, c: MUT, w: CW });
+    T(`Sem nota: ${s.missing.length ? s.missing.join(', ') : 'nenhuma tarefa'}`, M, y + 8, { s: 8.5, c: MUT, w: CW });
     y += 18;
     const hw = (CW - 24) / 2;
     const xa = M;
     const xb = M + hw + 24;
     const second = teacher ? 'Turma' : 'Valor';
-    let ya = pHead(xa, y, hw, 'Por grupo de atividades', 'Grupo', second);
+    let ya = pHead(xa, y, hw, 'Por grupo de tarefas', 'Grupo', second);
     reg.forEach((g) => {
       const mx = c.releasedGroupMax[g.id];
-      const av = teacher ? mean(classPool.map((x) => x.byGroup[g.id] ?? 0)) : mx;
+      const av = teacher ? mean(pool.map((x) => x.byGroup[g.id] ?? 0)) : mx;
       cmpBar(
         xa,
         ya,
@@ -282,15 +393,15 @@ export async function generateGradesPdf(c, { courseName = '', onlyActive = true 
       );
       ya += 16;
     });
-    let yb = pHead(xb, y, hw, 'Por atividade', 'Atividade', second);
-    // atividades podem exceder a página: continua numa nova, mantendo a coluna
+    let yb = pHead(xb, y, hw, 'Por tarefa', 'Tarefa', second);
+    // tarefas podem exceder a página: continua numa nova, mantendo a coluna
     c.released.forEach((i) => {
       if (yb + 16 > BOT) {
         newPage();
-        yb = pHead(xb, y, hw, 'Por atividade (cont.)', 'Atividade', second);
+        yb = pHead(xb, y, hw, 'Por tarefa (cont.)', 'Tarefa', second);
       }
       const v = s.sc(i.id);
-      const tp = teacher ? itemMeanPct(i, classPool) : undefined;
+      const tp = teacher ? itemMeanPct(i, pool) : undefined;
       const avgPts = tp == null ? null : (tp * i.max) / 100;
       cmpBar(
         xb,
@@ -322,18 +433,20 @@ export async function generateGradesPdf(c, { courseName = '', onlyActive = true 
       ...(c.pendingMax > 0
         ? [['Dependem dos pendentes', String(cnt.warn), `entre ${fmt(Math.max(0, c.aprov - c.pendingMax))} e ${fmt(c.aprov)} pts`]]
         : []),
-      ['Não alcançam 60%', String(cnt.crit), c.pendingMax > 0 ? 'nem com os pendentes' : 'notas finais'],
+      ['Não atingiram 60%', String(cnt.crit), c.pendingMax > 0 ? 'nem com os pendentes' : 'notas finais'],
     ]);
     reserveIndex();
+    statsPage(tot);
 
     // 1. Notas por aluno
     let pg = newPage();
     mark('1. Notas por aluno', 0, null, pg);
     h1('1. Notas por aluno', 'Ordenado pelo total. A barra mostra a composição dos pontos por grupo; a linha vertical marca o corte de aprovação.');
+    groupLegend();
     const nb = { x: M + 180, w: 130 };
     const ncols = [...reg.map((g) => [g.name, g.id]), ['Total', 'total']];
     const nx0 = M + 318;
-    const nw = Math.min(44, (M + 580 - nx0) / ncols.length);
+    const nw = Math.min(58, (M + 592 - nx0) / ncols.length);
     const head1 = () => {
       T('Aluno', M, y + 8, { s: 7.5, b: 1, c: MUT });
       T('Composição', nb.x, y + 8, { s: 7.5, b: 1, c: MUT });
@@ -373,6 +486,7 @@ export async function generateGradesPdf(c, { courseName = '', onlyActive = true 
     if (orderAct.length === 0) {
       para('Nenhuma atividade com nota lançada para a turma até o momento.', M, y + 4, CW, { s: 9, c: MUT });
     } else {
+      groupLegend();
       const nameW = 150;
       const cw = Math.min(30, (CW - nameW) / Math.max(1, orderAct.length));
       const rh = 18;
@@ -406,18 +520,18 @@ export async function generateGradesPdf(c, { courseName = '', onlyActive = true 
             const x = M + nameW + k * cw;
             if (v == null) {
               R(x + 1, y + 1, cw - 2, rh - 2, SOFT);
-              T('—', x + cw / 2, y + 12, { s: 7, c: FAINT, a: 'center' });
+              T('—', x + cw - 3, y + 12, { s: 7, c: FAINT, a: 'right' });
             } else {
               const p = (v / i.max) * 100;
               R(x + 1, y + 1, cw - 2, rh - 2, heatFill(p));
-              T(fmt(v, 1), x + cw / 2, y + 12, { s: 6.5, c: heatInk(p), a: 'center' });
+              T(fmt(v), x + cw - 3, y + 12, { s: 6.5, c: heatInk(p), a: 'right' });
             }
           });
           y += rh;
         });
         HL(M, M + CW, y + 2, '#c9ced6', 0.8);
         T('Média %', M, y + 14, { s: 8, b: 1 });
-        cols.forEach((i, k) => T(pct(itemMeanPct(i, pool)), M + nameW + k * cw + cw / 2, y + 14, { s: 6.5, c: MUT, a: 'center' }));
+        cols.forEach((i, k) => T(pct(itemMeanPct(i, pool)), M + nameW + (k + 1) * cw - 3, y + 14, { s: 6.5, c: MUT, a: 'right' }));
         y += 22;
       }
     }
@@ -427,6 +541,7 @@ export async function generateGradesPdf(c, { courseName = '', onlyActive = true 
     if (orderAct.length === 0) {
       para('Nenhuma atividade com nota lançada para a turma até o momento.', M, y + 4, CW, { s: 9, c: MUT });
     } else {
+      groupLegend();
       const bx = M + 385;
       const bw = 250;
       const px = M + 690;

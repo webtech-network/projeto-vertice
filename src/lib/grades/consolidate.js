@@ -107,6 +107,55 @@ export function filterStudents(students, { search = '', sit = 'all', onlyMissing
   });
 }
 
+/** Desvio-padrão populacional (null com menos de 2 valores). */
+export function stdev(a) {
+  if (!Array.isArray(a) || a.length < 2) return null;
+  const m = mean(a);
+  return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / a.length);
+}
+
+/**
+ * Histograma dos totais (0..max, `bins` faixas) + curva normal ajustada (média e desvio da
+ * turma), na escala de contagem de alunos. `ok` é falso sem dispersão (menos de 2 alunos ou
+ * todos com a mesma nota): nesse caso não há curva a desenhar.
+ */
+export function normalCurveData(totals, max, bins = 8) {
+  const vals = (totals || []).filter((v) => Number.isFinite(v));
+  const n = vals.length;
+  const m = mean(vals);
+  const sd = stdev(vals);
+  const top = max > 0 ? max : Math.max(1, ...vals);
+  const w = top / bins;
+  const hist = Array.from({ length: bins }, (_, i) => ({ from: i * w, to: (i + 1) * w, count: 0 }));
+  vals.forEach((v) => hist[Math.max(0, Math.min(bins - 1, Math.floor(v / w)))].count++);
+  const ok = n >= 2 && sd != null && sd > 0;
+  const curve = ok
+    ? Array.from({ length: 41 }, (_, k) => {
+        const x = (top * k) / 40;
+        return { x, y: ((n * w) / (sd * Math.sqrt(2 * Math.PI))) * Math.exp(-((x - m) ** 2) / (2 * sd * sd)) };
+      })
+    : [];
+  return { ok, n, mean: m, sd, max: top, bins: hist, curve };
+}
+
+/**
+ * Atividades com lançamento de notas pendente: `none` = nenhuma nota lançada para a turma;
+ * `partial` = há notas, mas alguns alunos (do `pool`) ainda estão sem nota.
+ */
+export function pendingActivities(c, pool) {
+  const base = Array.isArray(pool) ? pool : [];
+  const out = [];
+  for (const item of c.items) {
+    if (item.pending) {
+      out.push({ item, kind: 'none', missing: base.length, total: base.length });
+      continue;
+    }
+    const missing = base.filter((s) => s.sc(item.id) == null).length;
+    if (missing > 0) out.push({ item, kind: 'partial', missing, total: base.length });
+  }
+  return out.sort((a, b) => (a.kind === b.kind ? b.missing - a.missing : a.kind === 'none' ? -1 : 1));
+}
+
 /** Média da turma, em %, de uma atividade (sem nota = zero). */
 export function itemMeanPct(item, pool) {
   if (!item || !item.max || item.max <= 0 || !Array.isArray(pool) || pool.length === 0) return null;
@@ -164,9 +213,12 @@ export function computeClassHighlights(c, pool, limit = 3) {
   };
 }
 
-// pt-BR, até 2 casas.
-export const fmt = (v, d = 2) =>
-  v == null ? '—' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: d });
+// pt-BR. Notas e pontos: no máximo UMA casa decimal, sempre exibida (45,0 · 7,5), para
+// que colunas numéricas alinhadas à direita fiquem uniformes.
+export const fmt = (v, d = 1) =>
+  v == null || !Number.isFinite(Number(v))
+    ? '—'
+    : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
 export const pct = (v) => (v == null ? '—' : `${Math.round(v)}%`);
 
 // Degraus da rampa sequencial (8) para o mapa de calor.

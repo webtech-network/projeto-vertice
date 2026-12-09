@@ -24,5 +24,5 @@ export default function StudentGradesConsolidation({ courseId, courseName = '' }
       </div>
     );
   }
-  return <CourseGrades key={courseId} data={query.data} courseName={courseName} />;
+  return <CourseGrades key={courseId} data={query.data} courseId={courseId} courseName={courseName} />;
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { FileDown } from 'lucide-react';
+import { FileDown, RotateCw } from 'lucide-react';
 import { SitBadge, DistBar, BarsHead, CmpRow, groupColor } from './GradesParts';
 import { APROV_PCT, fmt, pct } from '@/lib/grades/consolidate';
 
@@ -15,7 +15,7 @@ function fmtDate(iso) {
 
 // Visão do aluno da aba Notas: consolidação das PRÓPRIAS notas. Nunca mostra
 // dados da turma (a rota nem os envia). Especificação: course-grades.md.
-export default function GradesStudentView({ c, pdfBusy, onPdf }) {
+export default function GradesStudentView({ c, pdfBusy, onPdf, onRefresh, refreshing = false }) {
   const s = c.students[0];
   if (!s) return <p className="lede">Sem notas para exibir neste curso.</p>;
 
@@ -28,10 +28,16 @@ export default function GradesStudentView({ c, pdfBusy, onPdf }) {
           Suas notas consolidadas · {fmt(c.releasedMax)} de {fmt(c.totalMax)} pontos já lançados · aprovação com{' '}
           {fmt(c.aprov)} pts ({APROV_PCT}%)
         </p>
-        <button type="button" className="btn btn-primary" onClick={() => onPdf()} disabled={pdfBusy}>
-          <FileDown size={16} strokeWidth={1.8} aria-hidden="true" />
-          {pdfBusy ? 'Gerando PDF…' : 'Gerar PDF'}
-        </button>
+        <div className="gr-actions">
+          <button type="button" className="btn btn-secondary" onClick={onRefresh} disabled={!onRefresh || refreshing}>
+            <RotateCw size={16} strokeWidth={1.8} className={refreshing ? 'spin' : ''} aria-hidden="true" />
+            {refreshing ? 'Atualizando…' : 'Atualizar dados'}
+          </button>
+          <button type="button" className="btn btn-primary" onClick={() => onPdf()} disabled={pdfBusy}>
+            <FileDown size={16} strokeWidth={1.8} aria-hidden="true" />
+            {pdfBusy ? 'Gerando PDF…' : 'Gerar PDF'}
+          </button>
+        </div>
       </div>
 
       <div className="gr-card">
@@ -52,19 +58,19 @@ export default function GradesStudentView({ c, pdfBusy, onPdf }) {
               Máximo possível: <b>{fmt(s.max)}</b>
             </div>
           </div>
-          <div className="gr-note">Sem nota: {s.missing.length ? s.missing.join(', ') : 'nenhuma atividade'}</div>
+          <div className="gr-note">Sem nota: {s.missing.length ? s.missing.join(', ') : 'nenhuma tarefa'}</div>
         </div>
       </div>
 
       <div className="gr-card">
         <h3>Distribuição dos {fmt(c.totalMax)} pontos</h3>
-        <p className="gr-sub">Valor de cada grupo de atividades do curso.</p>
+        <p className="gr-sub">Valor de cada grupo de tarefas do curso.</p>
         <DistBar groups={c.groups} groupMax={c.groupMax} pendingByGroup={c.pendingByGroup} />
       </div>
 
       <div className="gr-grid2">
         <div className="gr-card">
-          <h3>Por grupo de atividades</h3>
+          <h3>Por grupo de tarefas</h3>
           <p className="gr-sub">Pontos obtidos / valor do grupo. A marca vertical indica 60%.</p>
           <div className="gr-bars">
             <BarsHead first="Grupo" a="Nota" b="Valor" chart="Aproveitamento" last="%" />
@@ -88,13 +94,13 @@ export default function GradesStudentView({ c, pdfBusy, onPdf }) {
         </div>
 
         <div className="gr-card">
-          <h3>Por atividade</h3>
-          <p className="gr-sub">Pontos obtidos / valor da atividade. Atividades pendentes ainda não têm nota lançada.</p>
+          <h3>Por tarefa</h3>
+          <p className="gr-sub">Pontos obtidos / valor da tarefa. Tarefas pendentes ainda não têm nota lançada.</p>
           <div className="data-table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Atividade</th>
+                  <th>Tarefa</th>
                   <th className="gr-num">Nota</th>
                   <th className="gr-num">%</th>
                   <th>Prazo</th>
