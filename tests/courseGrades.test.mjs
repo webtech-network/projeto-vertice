@@ -7,6 +7,8 @@ import {
   countBySituation,
   computeClassHighlights,
   studentRank,
+  scopeToGroup,
+  filterStudents,
   APROV_PCT,
 } from '../src/lib/grades/consolidate.js';
 
@@ -170,4 +172,57 @@ test('buildGradesPayload não quebra quando role=student sem self', () => {
     self: undefined,
   });
   assert.deepEqual(res.students, []);
+});
+
+
+function sampleData() {
+  const groups = [
+    { id: 10, name: 'Provas', colorIndex: 0 },
+    { id: 20, name: 'Trabalhos', colorIndex: 1 },
+  ];
+  const items = [
+    { id: 1, name: 'Prova 1', short: 'P1', group: 10, max: 50, pending: false },
+    { id: 2, name: 'Trabalho 1', short: 'T1', group: 20, max: 30, pending: false },
+    { id: 3, name: 'Trabalho 2', short: 'T2', group: 20, max: 20, pending: true },
+  ];
+  const students = [
+    { id: 1, name: 'Ana', state: 'active', scores: { 1: 45, 2: 10 } },
+    { id: 2, name: 'Bruno', state: 'active', scores: { 1: 10, 2: 25 } },
+    { id: 3, name: 'Caio', state: 'inactive', scores: {} },
+  ];
+  return { role: 'teacher', scope: 'all', groups, items, students, generated: '2026-12-09T00:00:00Z' };
+}
+
+test('scopeToGroup recorta totais, máximos e situação ao grupo e preserva "ativo" do curso', () => {
+  const c = consolidate(sampleData());
+  assert.equal(scopeToGroup(c, ''), c);
+
+  const v = scopeToGroup(c, '20');
+  assert.deepEqual(v.groups.map((g) => g.id), [20]);
+  assert.equal(v.totalMax, 50);
+  assert.equal(v.releasedMax, 30);
+  assert.equal(v.pendingMax, 20);
+  assert.equal(v.aprov, 30);
+  const ana = v.students.find((s) => s.id === 1);
+  const bruno = v.students.find((s) => s.id === 2);
+  assert.equal(ana.total, 10);
+  assert.equal(bruno.total, 25);
+  assert.equal(ana.sit, 'warn'); // 10 + 20 pendentes = 30 >= 30
+  // inatividade vem do curso, não do grupo
+  assert.equal(v.students.find((s) => s.id === 3).active, c.students.find((s) => s.id === 3).active);
+  // o original não é alterado
+  assert.equal(c.students.find((s) => s.id === 1).total, 55);
+  // grupo inexistente → consolidação inteira
+  assert.equal(scopeToGroup(c, '999'), c);
+});
+
+test('filterStudents aplica busca, situação e "sem nota"; aluno específico ignora os demais', () => {
+  const c = consolidate(sampleData());
+  const all = c.students;
+  assert.equal(filterStudents(all, {}).length, 3);
+  assert.deepEqual(filterStudents(all, { search: '  an ' }).map((s) => s.name), ['Ana']);
+  assert.ok(filterStudents(all, { onlyMissing: true }).every((s) => s.missing.length > 0));
+  const crit = filterStudents(all, { sit: 'crit' });
+  assert.ok(crit.every((s) => s.sit === 'crit'));
+  assert.deepEqual(filterStudents(all, { studentId: '2', search: 'zzz', sit: 'crit' }).map((s) => s.id), [2]);
 });

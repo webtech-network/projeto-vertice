@@ -7,6 +7,25 @@ import { SIT, fmt, pct, heatStep } from '@/lib/grades/consolidate';
 
 export const groupColor = (g) => `var(--chart-${(g?.colorIndex ?? 0) + 1})`;
 
+// Marca de cor do grupo de atividades (a cor nunca vem sozinha: o nome do grupo acompanha).
+export function GroupMark({ group }) {
+  return <i className="gr-sw" style={{ background: groupColor(group) }} aria-hidden="true" />;
+}
+
+export function GroupLegend({ groups }) {
+  if (!groups?.length) return null;
+  return (
+    <div className="gr-legend gr-legend-groups" aria-label="Grupos de atividades">
+      {groups.map((g) => (
+        <span key={g.id}>
+          <GroupMark group={g} />
+          {g.name}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export function SitBadge({ sit }) {
   const s = SIT[sit];
   return (
@@ -78,11 +97,12 @@ export function BarsHead({ first, a, b, chart, last }) {
 }
 
 // Linha "aluno × turma" (turma opcional: o aluno não vê dados da turma).
-export function CmpRow({ label, sp, tp, color, tip, sub, c1, c2 }) {
+export function CmpRow({ label, sp, tp, color, tip, sub, c1, c2, mark = false }) {
   const showTurma = tp !== undefined;
   return (
     <div className="r">
       <div className="t" title={label}>
+        {mark && <i className="gr-sw" style={{ background: color, marginRight: '0.35rem' }} aria-hidden="true" />}
         {label}
       </div>
       <div className="n">

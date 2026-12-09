@@ -122,6 +122,10 @@ export async function generateGradesPdf(c, { courseName = '', onlyActive = true 
   const aprovNote = `Aprovação: ${fmt(c.aprov)} de ${fmt(c.totalMax)} pontos (${APROV_PCT}%). Atividades pendentes não entram no total.`;
   const sorted = [...c.students].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'pt-BR'));
   const pool = onlyActive ? c.students.filter((s) => s.active) : c.students;
+  // Base de comparação "turma" das páginas por aluno: a turma toda (no recorte de grupo),
+  // mesmo quando a lista exportada está filtrada.
+  const classAll = c.classStudents ?? c.students;
+  const classPool = onlyActive ? classAll.filter((s) => s.active) : classAll;
   const reg = c.groups.filter((g) => c.released.some((i) => i.group === g.id));
   const orderAct = reg.flatMap((g) => c.released.filter((i) => i.group === g.id));
 
@@ -154,6 +158,10 @@ export async function generateGradesPdf(c, { courseName = '', onlyActive = true 
         c: FAINT,
       },
     );
+    if (c.filterNote) {
+      y += 13;
+      T(`Filtros aplicados: ${c.filterNote}`, M, y + 4, { s: 9, c: FAINT, w: CW });
+    }
     y += 28;
     const kw = (CW - (kpis.length - 1) * 10) / kpis.length;
     kpis.forEach((k, i) => {
@@ -235,9 +243,9 @@ export async function generateGradesPdf(c, { courseName = '', onlyActive = true 
   function studentPage(s, num, crumb, nAl) {
     const pg = newPage();
     mark(`${num} ${s.name}`, nAl ? 1 : 0, nAl ?? null, pg);
-    const rank = studentRank(c.students, s);
+    const rank = studentRank(classAll, s);
     const falta = Math.max(0, c.aprov - s.total);
-    const turmaMean = mean(pool.map((x) => x.total));
+    const turmaMean = mean(classPool.map((x) => x.total));
     T(crumb, M, y + 8, { s: 8, c: FAINT });
     y += 12;
     T(`${num} ${s.name}`, M, y + 18, { s: 18, b: 1, w: CW - 250 });
@@ -245,7 +253,7 @@ export async function generateGradesPdf(c, { courseName = '', onlyActive = true 
     y += 30;
     T(SIT[s.sit].label, M, y + 8, { s: 9, b: 1, c: SITC[s.sit] });
     T(
-      `${falta ? `Faltam ${fmt(falta)} pts para ${fmt(c.aprov)}${c.pendingMax > 0 ? ` · restam ${fmt(c.pendingMax)} pts a lançar` : ''}` : `Já superou ${fmt(c.aprov)} pontos`} · Máximo possível: ${fmt(s.max)}${teacher ? ` · Média da turma: ${fmt(turmaMean, 1)} · ${rank}º de ${c.students.length}` : ''}`,
+      `${falta ? `Faltam ${fmt(falta)} pts para ${fmt(c.aprov)}${c.pendingMax > 0 ? ` · restam ${fmt(c.pendingMax)} pts a lançar` : ''}` : `Já superou ${fmt(c.aprov)} pontos`} · Máximo possível: ${fmt(s.max)}${teacher ? ` · Média da turma: ${fmt(turmaMean, 1)} · ${rank}º de ${classAll.length}` : ''}`,
       M + 150,
       y + 8,
       { s: 8.5, c: MUT },
@@ -260,7 +268,7 @@ export async function generateGradesPdf(c, { courseName = '', onlyActive = true 
     let ya = pHead(xa, y, hw, 'Por grupo de atividades', 'Grupo', second);
     reg.forEach((g) => {
       const mx = c.releasedGroupMax[g.id];
-      const av = teacher ? mean(pool.map((x) => x.byGroup[g.id] ?? 0)) : mx;
+      const av = teacher ? mean(classPool.map((x) => x.byGroup[g.id] ?? 0)) : mx;
       cmpBar(
         xa,
         ya,
@@ -282,7 +290,7 @@ export async function generateGradesPdf(c, { courseName = '', onlyActive = true 
         yb = pHead(xb, y, hw, 'Por atividade (cont.)', 'Atividade', second);
       }
       const v = s.sc(i.id);
-      const tp = teacher ? itemMeanPct(i, pool) : undefined;
+      const tp = teacher ? itemMeanPct(i, classPool) : undefined;
       const avgPts = tp == null ? null : (tp * i.max) / 100;
       cmpBar(
         xb,

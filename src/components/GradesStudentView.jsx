@@ -28,7 +28,7 @@ export default function GradesStudentView({ c, pdfBusy, onPdf }) {
           Suas notas consolidadas · {fmt(c.releasedMax)} de {fmt(c.totalMax)} pontos já lançados · aprovação com{' '}
           {fmt(c.aprov)} pts ({APROV_PCT}%)
         </p>
-        <button type="button" className="btn btn-primary" onClick={onPdf} disabled={pdfBusy}>
+        <button type="button" className="btn btn-primary" onClick={() => onPdf()} disabled={pdfBusy}>
           <FileDown size={16} strokeWidth={1.8} aria-hidden="true" />
           {pdfBusy ? 'Gerando PDF…' : 'Gerar PDF'}
         </button>

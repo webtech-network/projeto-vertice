@@ -76,6 +76,37 @@ export function consolidate(data) {
   };
 }
 
+/**
+ * Recorta a consolidação a um grupo de atividades: totais, máximos, situação (60 % do
+ * grupo) e médias passam a valer só para ele. "Ativo" continua sendo uma propriedade
+ * do aluno no curso (não muda com o recorte). Sem grupo → devolve `c` como está.
+ */
+export function scopeToGroup(c, groupId) {
+  if (groupId == null || groupId === '') return c;
+  const gid = String(groupId);
+  const groups = c.groups.filter((g) => String(g.id) === gid);
+  if (groups.length === 0) return c;
+  const items = c.items.filter((i) => String(i.group) === gid);
+  const base = consolidate({ ...c, items, groups, students: c.students });
+  const activeById = new Map(c.students.map((s) => [s.id, s.active]));
+  return { ...base, students: base.students.map((s) => ({ ...s, active: activeById.get(s.id) ?? s.active })) };
+}
+
+/**
+ * Filtros da lista de alunos (busca, situação, só com atividades sem nota). Com
+ * `studentId`, vale só o aluno escolhido — os demais filtros ficam ocultos na UI.
+ */
+export function filterStudents(students, { search = '', sit = 'all', onlyMissing = false, studentId = '' } = {}) {
+  if (studentId) return students.filter((s) => String(s.id) === String(studentId));
+  const term = search.trim().toLowerCase();
+  return students.filter((s) => {
+    if (sit !== 'all' && s.sit !== sit) return false;
+    if (onlyMissing && s.missing.length === 0) return false;
+    if (term && !s.name.toLowerCase().includes(term)) return false;
+    return true;
+  });
+}
+
 /** Média da turma, em %, de uma atividade (sem nota = zero). */
 export function itemMeanPct(item, pool) {
   if (!item || !item.max || item.max <= 0 || !Array.isArray(pool) || pool.length === 0) return null;

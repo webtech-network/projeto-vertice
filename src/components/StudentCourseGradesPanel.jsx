@@ -30,6 +30,7 @@ import {
   setStoredCourseGradeSelection,
 } from '@/lib/studentGradePreferences';
 import { ensureUiPreferencesSynced } from './UiPreferencesSync';
+import StudentGradesConsolidation from './StudentGradesConsolidation';
 
 function formatPoints(value) {
   const num = Number(value);
@@ -56,6 +57,8 @@ export default function StudentCourseGradesPanel({
   courseHtmlUrl = '',
 }) {
   const isRestoring = useIsRestoring();
+  // 'simulacao' = meta de 100 pontos e simulação; 'consolidacao' = situação (60 %) e PDF.
+  const [view, setView] = useState('simulacao');
   const gradesQuery = useCourseStudentGradesQuery(courseId, {
     enabled: Boolean(courseId) && !isRestoring,
   });
@@ -226,7 +229,20 @@ export default function StudentCourseGradesPanel({
         </div>
       </header>
 
-      {(isRestoring || (gradesQuery.isPending && !gradesQuery.data)) ? (
+      <div className="gr-subtabs" role="tablist" aria-label="Visões das suas notas" style={{ marginBottom: '1rem' }}>
+        {[
+          ['simulacao', 'Meta de 100 pts e simulação'],
+          ['consolidacao', 'Consolidação e PDF'],
+        ].map(([key, label]) => (
+          <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => setView(key)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {view === 'consolidacao' ? (
+        <StudentGradesConsolidation courseId={courseId} courseName={courseName || courseCode} />
+      ) : (isRestoring || (gradesQuery.isPending && !gradesQuery.data)) ? (
         <div className="notas-loading">Carregando atividades e notas...</div>
       ) : gradesQuery.error ? (
         <div className="notas-error">

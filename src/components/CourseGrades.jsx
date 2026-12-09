@@ -21,12 +21,12 @@ export default function CourseGrades({ data, courseName, focusStudent = null }) 
     return <p className="lede">Este curso ainda não tem atividades com pontuação para consolidar.</p>;
   }
 
-  async function onPdf({ onlyActive = true } = {}) {
+  async function onPdf({ onlyActive = true, scope = null } = {}) {
     setPdfBusy(true);
     setPdfError(null);
     try {
       const { generateGradesPdf } = await import('@/lib/grades/gradesPdf');
-      await generateGradesPdf(c, { courseName, onlyActive });
+      await generateGradesPdf(scope ?? c, { courseName, onlyActive });
     } catch (err) {
       console.error('[grades] pdf falhou:', err?.message);
       setPdfError('Não foi possível gerar o PDF. Tente novamente.');

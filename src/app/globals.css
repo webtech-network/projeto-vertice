@@ -6524,3 +6524,13 @@ tr.is-expanded .quiz-review-title {
 .gr-hl-tag { font-size: 0.72rem; font-weight: 600; }
 .gr-hl-tag.crit { color: var(--err); }
 .gr-hl-tag.good { color: var(--ok); }
+/* Cor por grupo de atividades: cabeçalhos do mapa e da tabela + nota de escopo dos filtros */
+.gr-legend-groups { margin: 0 0 0.6rem; }
+.gr-heat th.gr-grouphead { border-radius: 6px 6px 0 0; }
+.gr-heat th.gr-act-head { border-bottom: 3px solid transparent; }
+.gr-heat th.gr-act-head .gr-sw { margin-right: 0.3rem; vertical-align: baseline; }
+.data-table th.gr-colhead { box-shadow: inset 0 3px 0 var(--gr-col, transparent); }
+.data-table th.gr-colhead .gr-sw { margin-right: 0.3rem; }
+.gr-scope { margin: 0; color: var(--ink-soft); font-size: 0.85rem; }
+.gr-scope strong { color: var(--ink); }
+.gr-inline-note { color: var(--ink-soft); font-size: 0.82rem; margin: 0; }

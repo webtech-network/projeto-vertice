@@ -3,16 +3,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FileDown, X } from 'lucide-react';
 import SortIcon from './SortIcon';
-import { SitBadge, DistBar, HeatCell, BarsHead, CmpRow, groupColor } from './GradesParts';
+import { SitBadge, DistBar, HeatCell, BarsHead, CmpRow, GroupLegend, GroupMark, groupColor } from './GradesParts';
 import {
   APROV_PCT,
+  SIT,
   computeClassHighlights,
   countBySituation,
+  filterStudents,
   fmt,
   itemMeanPct,
   mean,
   median,
   pct,
+  scopeToGroup,
   studentRank,
 } from '@/lib/grades/consolidate';
 
@@ -23,6 +26,9 @@ const SUBTABS = [
 ];
 
 // Visão do professor/tutor da aba Notas: consolidação da turma.
+// A barra de filtros vale para a aba inteira (painel, KPIs, destaques, tabelas,
+// mapa, análise e PDF): o grupo de atividades recorta a consolidação (60 % do grupo);
+// aluno, busca, situação e "sem nota" recortam a lista de alunos.
 // Especificação: specs/capabilities/course-grades.md.
 export default function GradesTeacherView({ c, pdfBusy, onPdf, focusStudent = null }) {
   const [sub, setSub] = useState(() => (focusStudent?.studentId != null ? 'aluno' : 'alunos'));
@@ -42,39 +48,42 @@ export default function GradesTeacherView({ c, pdfBusy, onPdf, focusStudent = nu
   }, [focusStudent?.studentId, focusStudent?.token]);
 
   const byName = useMemo(() => [...c.students].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')), [c.students]);
-  const pool = useMemo(() => c.students.filter((s) => !onlyActive || s.active), [c.students, onlyActive]);
+  // Consolidação no escopo do grupo escolhido (ou a completa, sem grupo).
+  const view = useMemo(() => scopeToGroup(c, groupFilter), [c, groupFilter]);
+  const groupObj = groupFilter ? c.groups.find((g) => String(g.id) === groupFilter) : null;
+  // Base de comparação "turma": toda a turma (respeitando só o recorte de ativos).
+  const classPool = useMemo(() => view.students.filter((s) => !onlyActive || s.active), [view.students, onlyActive]);
+  // Alunos exibidos: aplicam-se os filtros da barra.
+  const scoped = useMemo(
+    () => filterStudents(view.students, { search, sit: sitFilter, onlyMissing, studentId: studentFilter }),
+    [view.students, search, sitFilter, onlyMissing, studentFilter],
+  );
+  // Base das estatísticas: os alunos filtrados (ou a turma, quando há um aluno só).
+  const pool = useMemo(
+    () => (studentFilter ? classPool : scoped.filter((s) => !onlyActive || s.active)),
+    [studentFilter, classPool, scoped, onlyActive],
+  );
   const totals = useMemo(() => pool.map((s) => s.total), [pool]);
   const cnt = useMemo(() => countBySituation(pool), [pool]);
   const inactive = useMemo(() => c.students.filter((s) => !s.active), [c.students]);
-  const highlights = useMemo(() => computeClassHighlights(c, pool, 3), [c, pool]);
-
-  const filteredStudents = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return c.students.filter((s) => {
-      if (studentFilter) return String(s.id) === studentFilter;
-      if (sitFilter !== 'all' && s.sit !== sitFilter) return false;
-      if (onlyMissing && s.missing.length === 0) return false;
-      if (term && !s.name.toLowerCase().includes(term)) return false;
-      return true;
-    });
-  }, [c.students, studentFilter, sitFilter, onlyMissing, search]);
+  const highlights = useMemo(() => computeClassHighlights(view, pool, 3), [view, pool]);
 
   const hasActiveFilters = Boolean(studentFilter || search.trim() || sitFilter !== 'all' || groupFilter || onlyMissing);
   const filteredStudentObj = studentFilter ? c.students.find((s) => String(s.id) === studentFilter) : null;
-  const warnMin = Math.max(0, c.aprov - c.pendingMax);
+  const warnMin = Math.max(0, view.aprov - view.pendingMax);
 
   const kpis = [
-    ['Média atual', fmt(mean(totals), 1), `de ${fmt(c.releasedMax)} pts lançados`],
+    ['Média atual', fmt(mean(totals), 1), `de ${fmt(view.releasedMax)} pts lançados`],
     [
       'Mediana',
       fmt(median(totals), 1),
       totals.length ? `mín. ${fmt(Math.min(...totals), 1)} · máx. ${fmt(Math.max(...totals), 1)}` : '—',
     ],
     ['✓ Já atingiram 60 %', cnt.good, 'alunos'],
-    ...(c.pendingMax > 0
-      ? [['! Dependem dos pendentes', cnt.warn, `entre ${fmt(warnMin)} e ${fmt(c.aprov)} pts`]]
+    ...(view.pendingMax > 0
+      ? [['! Dependem dos pendentes', cnt.warn, `entre ${fmt(warnMin)} e ${fmt(view.aprov)} pts`]]
       : []),
-    ['✕ Não alcançam 60 %', cnt.crit, c.pendingMax > 0 ? 'nem com os pendentes' : 'notas finais'],
+    ['✕ Não alcançam 60 %', cnt.crit, view.pendingMax > 0 ? 'nem com os pendentes' : 'notas finais'],
   ];
 
   function openStudent(id) {
@@ -107,49 +116,35 @@ export default function GradesTeacherView({ c, pdfBusy, onPdf, focusStudent = nu
     if (sub === 'aluno') setSub('alunos');
   }
 
+  // O PDF segue exatamente o que está na tela: mesmo recorte de grupo e mesmos alunos.
+  function handlePdf() {
+    const notes = [
+      groupObj && `Grupo: ${groupObj.name}`,
+      filteredStudentObj && `Aluno: ${filteredStudentObj.name}`,
+      !studentFilter && search.trim() && `Busca: "${search.trim()}"`,
+      !studentFilter && sitFilter !== 'all' && `Situação: ${SIT[sitFilter].label}`,
+      !studentFilter && onlyMissing && 'Só com atividades sem nota',
+    ].filter(Boolean);
+    onPdf({
+      onlyActive,
+      scope: { ...view, students: scoped, classStudents: view.students, filterNote: notes.join(' · ') },
+    });
+  }
+
   return (
     <div className="gr">
       <div className="gr-top">
         <p>
-          {c.students.length} alunos · {fmt(c.releasedMax)} de {fmt(c.totalMax)} pontos já lançados · aprovação com{' '}
-          {fmt(c.aprov)} pts ({APROV_PCT}%) ·{' '}
+          {c.students.length} alunos · {fmt(view.releasedMax)} de {fmt(view.totalMax)} pontos já lançados · aprovação com{' '}
+          {fmt(view.aprov)} pts ({APROV_PCT}%) ·{' '}
           {c.scope === 'sis'
             ? 'somente atividades marcadas para sincronização com o SIS'
             : 'todas as atividades publicadas (nenhuma marcada para o SIS)'}
         </p>
-        <button type="button" className="btn btn-primary" onClick={() => onPdf({ onlyActive })} disabled={pdfBusy}>
+        <button type="button" className="btn btn-primary" onClick={handlePdf} disabled={pdfBusy}>
           <FileDown size={16} strokeWidth={1.8} aria-hidden="true" />
           {pdfBusy ? 'Gerando PDF…' : 'Gerar PDF'}
         </button>
-      </div>
-
-      <div className="gr-card">
-        <h3>Distribuição dos {fmt(c.totalMax)} pontos</h3>
-        <p className="gr-sub">Atividades ainda sem nota lançada para a turma são contadas como pendentes.</p>
-        <DistBar groups={c.groups} groupMax={c.groupMax} pendingByGroup={c.pendingByGroup} />
-      </div>
-
-      <div className="gr-kpis">
-        {kpis.map(([l, v, h]) => (
-          <div key={l} className="gr-kpi">
-            <div className="gr-kpi-l">{l}</div>
-            <div className="gr-kpi-v">{v}</div>
-            <div className="gr-kpi-h">{h}</div>
-          </div>
-        ))}
-      </div>
-
-      <div className="gr-toolbar">
-        <label>
-          <input type="checkbox" checked={onlyActive} onChange={(e) => setOnlyActive(e.target.checked)} />
-          Calcular estatísticas só com alunos ativos
-        </label>
-        {inactive.length > 0 && (
-          <span>
-            Inativos (matrícula inativa ou nota em menos da metade das atividades):{' '}
-            {inactive.map((s) => s.name).join(', ')}
-          </span>
-        )}
       </div>
 
       <div className="browser-controls gr-filters" aria-label="Filtros da ficha de notas">
@@ -166,6 +161,21 @@ export default function GradesTeacherView({ c, pdfBusy, onPdf, focusStudent = nu
             </option>
           ))}
         </select>
+        {c.groups.length > 1 && (
+          <select
+            className="group-select"
+            aria-label="Filtrar por grupo de atividades"
+            value={groupFilter}
+            onChange={(e) => setGroupFilter(e.target.value)}
+          >
+            <option value="">Todos os grupos</option>
+            {c.groups.map((g) => (
+              <option key={g.id} value={String(g.id)}>
+                {g.name}
+              </option>
+            ))}
+          </select>
+        )}
         {!studentFilter && (
           <>
             <input
@@ -184,30 +194,19 @@ export default function GradesTeacherView({ c, pdfBusy, onPdf, focusStudent = nu
             >
               <option value="all">Todas as situações</option>
               <option value="good">✓ Já atingiram 60 %</option>
-              {c.pendingMax > 0 && <option value="warn">! Dependem dos pendentes</option>}
+              {view.pendingMax > 0 && <option value="warn">! Dependem dos pendentes</option>}
               <option value="crit">✕ Não alcançam 60 %</option>
             </select>
-            {c.groups.length > 1 && (
-              <select
-                className="group-select"
-                aria-label="Filtrar por grupo de atividades"
-                value={groupFilter}
-                onChange={(e) => setGroupFilter(e.target.value)}
-              >
-                <option value="">Todos os grupos</option>
-                {c.groups.map((g) => (
-                  <option key={g.id} value={String(g.id)}>
-                    {g.name}
-                  </option>
-                ))}
-              </select>
-            )}
             <label className="gr-filter-check">
               <input type="checkbox" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} />
               Só com atividades sem nota
             </label>
           </>
         )}
+        <label className="gr-filter-check">
+          <input type="checkbox" checked={onlyActive} onChange={(e) => setOnlyActive(e.target.checked)} />
+          Estatísticas só com alunos ativos
+        </label>
         {hasActiveFilters && (
           <button type="button" className="btn btn-secondary btn-sm" onClick={clearFilters}>
             <X size={14} strokeWidth={2} aria-hidden="true" />
@@ -219,14 +218,59 @@ export default function GradesTeacherView({ c, pdfBusy, onPdf, focusStudent = nu
       {filteredStudentObj ? (
         <div className="gr-filter-banner" role="status">
           <span>
-            Filtro ativo: exibindo notas detalhadas de <strong>{filteredStudentObj.name}</strong>.
+            Filtro ativo: exibindo notas detalhadas de <strong>{filteredStudentObj.name}</strong>
+            {groupObj ? (
+              <>
+                {' '}
+                no grupo <strong>{groupObj.name}</strong>
+              </>
+            ) : null}
+            .
           </span>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleStudentFilterChange('')}>
             Voltar para visão da turma
           </button>
         </div>
       ) : (
-        <ClassHighlights c={c} highlights={highlights} onOpen={openStudent} />
+        <p className="gr-scope" role="status">
+          Exibindo <strong>{scoped.length}</strong> de {c.students.length} alunos
+          {groupObj && (
+            <>
+              {' '}
+              · pontuação só do grupo <strong>{groupObj.name}</strong> ({fmt(view.totalMax)} pts; aprovação com{' '}
+              {fmt(view.aprov)} pts)
+            </>
+          )}{' '}
+          · estatísticas {onlyActive ? 'só com alunos ativos' : 'com todos os alunos'}
+        </p>
+      )}
+      {inactive.length > 0 && (
+        <p className="gr-inline-note">
+          Inativos (matrícula inativa ou nota em menos da metade das atividades): {inactive.map((s) => s.name).join(', ')}
+        </p>
+      )}
+
+      <div className="gr-card">
+        <h3>
+          Distribuição dos {fmt(view.totalMax)} pontos{groupObj ? ` — ${groupObj.name}` : ''}
+        </h3>
+        <p className="gr-sub">Atividades ainda sem nota lançada para a turma são contadas como pendentes.</p>
+        <DistBar groups={view.groups} groupMax={view.groupMax} pendingByGroup={view.pendingByGroup} />
+      </div>
+
+      {!studentFilter && (
+        <>
+          <div className="gr-kpis">
+            {kpis.map(([l, v, h]) => (
+              <div key={l} className="gr-kpi">
+                <div className="gr-kpi-l">{l}</div>
+                <div className="gr-kpi-v">{v}</div>
+                <div className="gr-kpi-h">{h}</div>
+              </div>
+            ))}
+          </div>
+          <ClassHighlights c={view} highlights={highlights} onOpen={openStudent} />
+        </>
       )}
 
       <div className="gr-subtabs" role="tablist" aria-label="Visões das notas">
@@ -243,13 +287,9 @@ export default function GradesTeacherView({ c, pdfBusy, onPdf, focusStudent = nu
         ))}
       </div>
 
-      {sub === 'alunos' && (
-        <StudentsTable c={c} students={filteredStudents} groupFilter={groupFilter} onOpen={openStudent} />
-      )}
-      {sub === 'atividades' && (
-        <ActivitiesView c={c} pool={pool} students={filteredStudents} groupFilter={groupFilter} />
-      )}
-      {sub === 'aluno' && <StudentAnalysis c={c} pool={pool} selectedId={studentFilter} />}
+      {sub === 'alunos' && <StudentsTable c={view} students={scoped} onOpen={openStudent} />}
+      {sub === 'atividades' && <ActivitiesView c={view} pool={pool} students={scoped} />}
+      {sub === 'aluno' && <StudentAnalysis c={view} pool={classPool} selectedId={studentFilter} />}
     </div>
   );
 }
@@ -299,6 +339,7 @@ function ClassHighlights({ c, highlights, onOpen }) {
             <li className="gr-hl-stat">
               <span className="gr-hl-tag crit">Menor média</span>
               <span className="gr-hl-title" title={lowestActivity.item.name}>
+                <GroupMark group={c.groups.find((g) => g.id === lowestActivity.item.group)} />{' '}
                 {lowestActivity.item.name}
               </span>
               <strong>
@@ -309,6 +350,7 @@ function ClassHighlights({ c, highlights, onOpen }) {
               <li className="gr-hl-stat">
                 <span className="gr-hl-tag good">Maior média</span>
                 <span className="gr-hl-title" title={highestActivity.item.name}>
+                  <GroupMark group={c.groups.find((g) => g.id === highestActivity.item.group)} />{' '}
                   {highestActivity.item.name}
                 </span>
                 <strong>
@@ -341,13 +383,13 @@ function ClassHighlights({ c, highlights, onOpen }) {
   );
 }
 
-function StudentsTable({ c, students, groupFilter, onOpen }) {
+function StudentsTable({ c, students, onOpen }) {
   const [sort, setSort] = useState({ key: 'total', dir: -1 });
-  const visibleGroups = groupFilter ? c.groups.filter((g) => String(g.id) === groupFilter) : c.groups;
+  const visibleGroups = c.groups;
   const cols = [
     { key: 'name', label: 'Aluno' },
     { key: 'bar', label: `Composição (0–${fmt(c.totalMax)})` },
-    ...visibleGroups.map((g) => ({ key: `g${g.id}`, label: `${g.name} /${fmt(c.groupMax[g.id])}`, num: true })),
+    ...visibleGroups.map((g) => ({ key: `g${g.id}`, label: `${g.name} /${fmt(c.groupMax[g.id])}`, num: true, group: g })),
     { key: 'total', label: `Total /${fmt(c.releasedMax)}`, num: true },
     { key: 'max', label: 'Máx. possível', num: true },
     { key: 'sit', label: 'Situação' },
@@ -385,7 +427,7 @@ function StudentsTable({ c, students, groupFilter, onOpen }) {
       <div className="gr-legend" style={{ marginBottom: '0.6rem' }}>
         {c.groups.map((g) => (
           <span key={g.id}>
-            <i className="gr-sw" style={{ background: groupColor(g) }} />
+            <GroupMark group={g} />
             {g.name}
           </span>
         ))}
@@ -403,7 +445,8 @@ function StudentsTable({ c, students, groupFilter, onOpen }) {
               {cols.map((col) => (
                 <th
                   key={col.key}
-                  className={col.num ? 'gr-num' : ''}
+                  className={`${col.num ? 'gr-num' : ''}${col.group ? ' gr-colhead' : ''}`.trim()}
+                  style={col.group ? { '--gr-col': groupColor(col.group) } : undefined}
                   aria-sort={activeSort.key === col.key ? (activeSort.dir > 0 ? 'ascending' : 'descending') : 'none'}
                 >
                   {col.key === 'bar' ? (
@@ -419,6 +462,7 @@ function StudentsTable({ c, students, groupFilter, onOpen }) {
                         })
                       }
                     >
+                      {col.group && <GroupMark group={col.group} />}
                       {col.label}
                       <SortIcon direction={activeSort.key === col.key ? (activeSort.dir > 0 ? 'asc' : 'desc') : null} />
                     </button>
@@ -499,10 +543,8 @@ function StudentsTable({ c, students, groupFilter, onOpen }) {
   );
 }
 
-function ActivitiesView({ c, pool, students, groupFilter }) {
-  const grp = c.groups.filter(
-    (g) => (!groupFilter || String(g.id) === groupFilter) && c.released.some((i) => i.group === g.id),
-  );
+function ActivitiesView({ c, pool, students }) {
+  const grp = c.groups.filter((g) => c.released.some((i) => i.group === g.id));
   const order = grp.flatMap((g) => c.released.filter((i) => i.group === g.id));
   const sorted = [...students].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'pt-BR'));
 
@@ -510,13 +552,6 @@ function ActivitiesView({ c, pool, students, groupFilter }) {
     return (
       <div className="gr-card">
         <p className="lede">Nenhuma atividade com nota lançada para a turma até o momento.</p>
-      </div>
-    );
-  }
-  if (order.length === 0) {
-    return (
-      <div className="gr-card">
-        <p className="lede">O grupo selecionado ainda não tem atividades com nota lançada.</p>
       </div>
     );
   }
@@ -528,6 +563,7 @@ function ActivitiesView({ c, pool, students, groupFilter }) {
         <p className="gr-sub">
           Percentual da nota máxima de cada atividade. Quanto mais escuro, melhor. Células hachuradas estão sem nota.
         </p>
+        <GroupLegend groups={grp} />
         <div className="data-table-wrap">
           <table className="gr-heat">
             <thead>
@@ -538,7 +574,10 @@ function ActivitiesView({ c, pool, students, groupFilter }) {
                     key={g.id}
                     colSpan={c.released.filter((i) => i.group === g.id).length}
                     className="gr-grouphead"
-                    style={{ borderColor: groupColor(g) }}
+                    style={{
+                      borderColor: groupColor(g),
+                      background: `color-mix(in srgb, ${groupColor(g)} 18%, transparent)`,
+                    }}
                   >
                     {g.name}
                   </th>
@@ -546,12 +585,20 @@ function ActivitiesView({ c, pool, students, groupFilter }) {
               </tr>
               <tr>
                 <th className="gr-heat-corner">Aluno</th>
-                {order.map((i) => (
-                  <th key={i.id} className="gr-act-head" title={`${i.name} (${fmt(i.max)} pts)`}>
-                    <span className="gr-act-title">{i.short}</span>
-                    <span className="gr-act-max">{fmt(i.max)} pts</span>
-                  </th>
-                ))}
+                {order.map((i) => {
+                  const col = groupColor(c.groups.find((g) => g.id === i.group));
+                  return (
+                    <th
+                      key={i.id}
+                      className="gr-act-head"
+                      title={`${i.name} (${fmt(i.max)} pts)`}
+                      style={{ borderBottomColor: col, background: `color-mix(in srgb, ${col} 10%, transparent)` }}
+                    >
+                      <span className="gr-act-title">{i.short}</span>
+                      <span className="gr-act-max">{fmt(i.max)} pts</span>
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody>
@@ -604,6 +651,7 @@ function ActivitiesView({ c, pool, students, groupFilter }) {
           Média em % da nota máxima (sem nota conta como zero), valor da atividade e média obtida em pontos. A marca
           vertical indica 60%.
         </p>
+        <GroupLegend groups={grp} />
         <div className="gr-bars">
           <BarsHead first="Atividade" a="Valor" b="Média" chart="Média em % (marca = 60%)" last="%" />
           {order.map((i) => {
@@ -615,6 +663,7 @@ function ActivitiesView({ c, pool, students, groupFilter }) {
               <CmpRow
                 key={i.id}
                 label={i.short}
+                mark
                 sp={m}
                 color={groupColor(g)}
                 tip={`${i.name}\nValor: ${fmt(i.max)} pts\nMédia: ${fmt(avgPts)} pts (${pct(m)})\nSem nota: ${sem}`}
@@ -680,6 +729,7 @@ function StudentAnalysis({ c, pool, selectedId }) {
                   <CmpRow
                     key={g.id}
                     label={g.name}
+                    mark
                     sp={(sv / mx) * 100}
                     tp={av == null ? null : (av / mx) * 100}
                     color={groupColor(g)}
@@ -693,10 +743,10 @@ function StudentAnalysis({ c, pool, selectedId }) {
         </div>
         <div className="gr-card">
           <h3>Por atividade</h3>
-          <p className="gr-sub">Nota = pontos obtidos / valor da atividade; Turma = média da turma em pontos.</p>
+          <p className="gr-sub">Nota = pontos obtidos / valor da atividade; Turma = média da turma em pontos. A cor indica o grupo da atividade.</p>
           <div className="gr-bars">
             <BarsHead first="Atividade" a="Nota" b="Turma" chart="Aluno × turma" last="%" />
-            {c.released.map((i) => {
+            {c.groups.flatMap((g) => c.released.filter((i) => i.group === g.id)).map((i) => {
               const v = s.sc(i.id);
               const tp = itemMeanPct(i, pool);
               const av = tp == null ? null : (tp * i.max) / 100;
@@ -705,6 +755,7 @@ function StudentAnalysis({ c, pool, selectedId }) {
                 <CmpRow
                   key={i.id}
                   label={i.short}
+                  mark
                   sp={v == null ? null : (v / i.max) * 100}
                   tp={tp}
                   color={groupColor(g)}
