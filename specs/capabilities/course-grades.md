@@ -100,13 +100,13 @@ simulação ([student-grades.md](student-grades.md)).
 
 ### PDF
 
-`jsPDF` carregado **sob demanda** (`import()` no clique; não pesa no bundle da aba). A4 paisagem,
+`jsPDF` carregado **sob demanda** (`import()` no clique; não pesa no bundle da aba). A4 retrato,
 marcadores (outline) + índice clicável na página 2 (com paginação se exceder 2 colunas) + rodapé
 "Página x de y". O PDF é da **turma toda** (os filtros das sub-abas não o afetam) e respeita só
 "Só alunos ativos". Professor: resumo (distribuição por grupo de tarefas primeiro, depois os
 indicadores), **Estatísticas gerais** (curva normal, 3 maiores/menores notas, tarefas com lançamento
 pendente), 1 Notas por aluno, 2 Atividades (mapa e médias), 3 Análise individual de cada aluno.
-Aluno: resumo, grupos, tarefas. Mesmas regras de formato da tela (números à direita, uma casa
+Aluno: resumo, grupos, tarefas. No retrato, as listas "por grupo" e "por tarefa" da análise individual ficam uma abaixo da outra, em largura total; o cabeçalho do mapa de calor se repete a cada página. Mesmas regras de formato da tela (números à direita, uma casa
 decimal) e legenda "Grupos de tarefas:". Texto passa por `clean()` (fonte Helvetica padrão do PDF
 não tem todos os glifos).
 
