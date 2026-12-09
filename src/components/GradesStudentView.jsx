@@ -20,9 +20,6 @@ export default function GradesStudentView({ c, pdfBusy, onPdf }) {
   if (!s) return <p className="lede">Sem notas para exibir neste curso.</p>;
 
   const falta = Math.max(0, c.aprov - s.total);
-  const pendingByGroup = Object.fromEntries(
-    c.groups.map((g) => [g.id, c.items.filter((i) => i.pending && i.group === g.id).reduce((a, i) => a + i.max, 0)]),
-  );
 
   return (
     <div className="gr">
@@ -62,7 +59,7 @@ export default function GradesStudentView({ c, pdfBusy, onPdf }) {
       <div className="gr-card">
         <h3>Distribuição dos {fmt(c.totalMax)} pontos</h3>
         <p className="gr-sub">Valor de cada grupo de atividades do curso.</p>
-        <DistBar groups={c.groups} groupMax={c.groupMax} pendingByGroup={pendingByGroup} />
+        <DistBar groups={c.groups} groupMax={c.groupMax} pendingByGroup={c.pendingByGroup} />
       </div>
 
       <div className="gr-grid2">

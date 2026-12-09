@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isGradable, pickScope, buildGradesPayload } from '../src/lib/grades/payload.js';
-import { consolidate, itemMeanPct, countBySituation, computeClassHighlights, APROV_PCT } from '../src/lib/grades/consolidate.js';
+import {
+  consolidate,
+  itemMeanPct,
+  countBySituation,
+  computeClassHighlights,
+  studentRank,
+  APROV_PCT,
+} from '../src/lib/grades/consolidate.js';
 
 test('isGradable filtra não publicadas, sem pontos e omitidas da nota final', () => {
   assert.equal(isGradable({ published: true, points_possible: 10, omit_from_final_grade: false }), true);
@@ -117,4 +124,50 @@ test('consolidate calcula totais, situação (60%), ativos e médias', () => {
   assert.deepEqual(hl.bottomStudents.map((s) => s.name), ['Critico', 'Depende']);
   assert.equal(hl.lowestActivity?.item.id, 1);
   assert.equal(hl.highestActivity?.item.id, 1);
+});
+
+test('consolidate trata grupo órfão sem NaN, expõe pendingByGroup e lida com pool vazio e todas pendentes', () => {
+  const payload = {
+    role: 'teacher',
+    scope: 'all',
+    groups: [{ id: 10, name: 'Provas', colorIndex: 0 }],
+    items: [
+      { id: 1, name: 'Órfã', short: 'Órfã', group: 999, max: 30, due: null, pending: false },
+      { id: 2, name: 'Pendente', short: 'Pendente', group: 10, max: 70, due: null, pending: true },
+    ],
+    students: [{ id: 1, name: 'Aluno', state: 'active', scores: { '1': 20, '2': null } }],
+  };
+
+  const c = consolidate(payload);
+  assert.equal(c.students[0].byGroup[999], 20);
+  assert.equal(Number.isNaN(c.students[0].byGroup[999]), false);
+  assert.equal(c.pendingByGroup[10], 70);
+  assert.equal(itemMeanPct(c.items[0], []), null);
+
+  const hlEmpty = computeClassHighlights(c, [], 3);
+  assert.deepEqual(hlEmpty.topStudents, []);
+  assert.equal(hlEmpty.lowestActivity, null);
+  assert.equal(hlEmpty.highestActivity, null);
+});
+
+test('studentRank aplica empate padrão de competição', () => {
+  const students = [
+    { id: 1, name: 'Ana', total: 80 },
+    { id: 2, name: 'Bruno', total: 80 },
+    { id: 3, name: 'Carla', total: 60 },
+  ];
+  assert.equal(studentRank(students, students[0]), 1);
+  assert.equal(studentRank(students, students[1]), 1);
+  assert.equal(studentRank(students, students[2]), 3);
+});
+
+test('buildGradesPayload não quebra quando role=student sem self', () => {
+  const res = buildGradesPayload({
+    role: 'student',
+    assignments: [{ id: 1, name: 'P1', assignment_group_id: 10, points_possible: 50, published: true }],
+    groups: [{ id: 10, name: 'Provas', position: 1 }],
+    submissions: [],
+    self: undefined,
+  });
+  assert.deepEqual(res.students, []);
 });

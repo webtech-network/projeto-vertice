@@ -13,6 +13,7 @@ import {
   mean,
   median,
   pct,
+  studentRank,
 } from '@/lib/grades/consolidate';
 
 const SUBTABS = [
@@ -26,7 +27,6 @@ const SUBTABS = [
 export default function GradesTeacherView({ c, pdfBusy, onPdf, focusStudent = null }) {
   const [sub, setSub] = useState(() => (focusStudent?.studentId != null ? 'aluno' : 'alunos'));
   const [onlyActive, setOnlyActive] = useState(true);
-  const [selected, setSelected] = useState(() => focusStudent?.studentId ?? c.students[0]?.id ?? null);
   const [studentFilter, setStudentFilter] = useState(() =>
     focusStudent?.studentId != null ? String(focusStudent.studentId) : '',
   );
@@ -37,22 +37,21 @@ export default function GradesTeacherView({ c, pdfBusy, onPdf, focusStudent = nu
 
   useEffect(() => {
     if (focusStudent?.studentId == null) return;
-    setSelected(focusStudent.studentId);
     setStudentFilter(String(focusStudent.studentId));
     setSub('aluno');
   }, [focusStudent?.studentId, focusStudent?.token]);
 
   const byName = useMemo(() => [...c.students].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')), [c.students]);
   const pool = useMemo(() => c.students.filter((s) => !onlyActive || s.active), [c.students, onlyActive]);
-  const totals = pool.map((s) => s.total);
-  const cnt = countBySituation(pool);
-  const inactive = c.students.filter((s) => !s.active);
+  const totals = useMemo(() => pool.map((s) => s.total), [pool]);
+  const cnt = useMemo(() => countBySituation(pool), [pool]);
+  const inactive = useMemo(() => c.students.filter((s) => !s.active), [c.students]);
   const highlights = useMemo(() => computeClassHighlights(c, pool, 3), [c, pool]);
 
   const filteredStudents = useMemo(() => {
     const term = search.trim().toLowerCase();
     return c.students.filter((s) => {
-      if (studentFilter && String(s.id) !== studentFilter) return false;
+      if (studentFilter) return String(s.id) === studentFilter;
       if (sitFilter !== 'all' && s.sit !== sitFilter) return false;
       if (onlyMissing && s.missing.length === 0) return false;
       if (term && !s.name.toLowerCase().includes(term)) return false;
@@ -62,10 +61,7 @@ export default function GradesTeacherView({ c, pdfBusy, onPdf, focusStudent = nu
 
   const hasActiveFilters = Boolean(studentFilter || search.trim() || sitFilter !== 'all' || groupFilter || onlyMissing);
   const filteredStudentObj = studentFilter ? c.students.find((s) => String(s.id) === studentFilter) : null;
-
-  const pendingByGroup = Object.fromEntries(
-    c.groups.map((g) => [g.id, c.items.filter((i) => i.pending && i.group === g.id).reduce((a, i) => a + i.max, 0)]),
-  );
+  const warnMin = Math.max(0, c.aprov - c.pendingMax);
 
   const kpis = [
     ['Média atual', fmt(mean(totals), 1), `de ${fmt(c.releasedMax)} pts lançados`],
@@ -76,13 +72,12 @@ export default function GradesTeacherView({ c, pdfBusy, onPdf, focusStudent = nu
     ],
     ['✓ Já atingiram 60 %', cnt.good, 'alunos'],
     ...(c.pendingMax > 0
-      ? [['! Dependem dos pendentes', cnt.warn, `entre ${fmt(c.aprov - c.pendingMax)} e ${fmt(c.aprov)} pts`]]
+      ? [['! Dependem dos pendentes', cnt.warn, `entre ${fmt(warnMin)} e ${fmt(c.aprov)} pts`]]
       : []),
     ['✕ Não alcançam 60 %', cnt.crit, c.pendingMax > 0 ? 'nem com os pendentes' : 'notas finais'],
   ];
 
   function openStudent(id) {
-    setSelected(id);
     setStudentFilter(String(id));
     setSub('aluno');
   }
@@ -90,11 +85,17 @@ export default function GradesTeacherView({ c, pdfBusy, onPdf, focusStudent = nu
   function handleStudentFilterChange(val) {
     setStudentFilter(val);
     if (val) {
-      setSelected(Number(val));
       setSub('aluno');
     } else if (sub === 'aluno') {
       setSub('alunos');
     }
+  }
+
+  function handleSubtabChange(nextSub) {
+    if (nextSub === 'aluno' && !studentFilter && byName[0]) {
+      setStudentFilter(String(byName[0].id));
+    }
+    setSub(nextSub);
   }
 
   function clearFilters() {
@@ -116,7 +117,7 @@ export default function GradesTeacherView({ c, pdfBusy, onPdf, focusStudent = nu
             ? 'somente atividades marcadas para sincronização com o SIS'
             : 'todas as atividades publicadas (nenhuma marcada para o SIS)'}
         </p>
-        <button type="button" className="btn btn-primary" onClick={onPdf} disabled={pdfBusy}>
+        <button type="button" className="btn btn-primary" onClick={() => onPdf({ onlyActive })} disabled={pdfBusy}>
           <FileDown size={16} strokeWidth={1.8} aria-hidden="true" />
           {pdfBusy ? 'Gerando PDF…' : 'Gerar PDF'}
         </button>
@@ -125,7 +126,7 @@ export default function GradesTeacherView({ c, pdfBusy, onPdf, focusStudent = nu
       <div className="gr-card">
         <h3>Distribuição dos {fmt(c.totalMax)} pontos</h3>
         <p className="gr-sub">Atividades ainda sem nota lançada para a turma são contadas como pendentes.</p>
-        <DistBar groups={c.groups} groupMax={c.groupMax} pendingByGroup={pendingByGroup} />
+        <DistBar groups={c.groups} groupMax={c.groupMax} pendingByGroup={c.pendingByGroup} />
       </div>
 
       <div className="gr-kpis">
@@ -230,7 +231,13 @@ export default function GradesTeacherView({ c, pdfBusy, onPdf, focusStudent = nu
 
       <div className="gr-subtabs" role="tablist" aria-label="Visões das notas">
         {SUBTABS.map((t) => (
-          <button key={t.key} type="button" role="tab" aria-selected={sub === t.key} onClick={() => setSub(t.key)}>
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            aria-selected={sub === t.key}
+            onClick={() => handleSubtabChange(t.key)}
+          >
             {t.label}
           </button>
         ))}
@@ -242,17 +249,7 @@ export default function GradesTeacherView({ c, pdfBusy, onPdf, focusStudent = nu
       {sub === 'atividades' && (
         <ActivitiesView c={c} pool={pool} students={filteredStudents} groupFilter={groupFilter} />
       )}
-      {sub === 'aluno' && (
-        <StudentAnalysis
-          c={c}
-          pool={pool}
-          selected={selected}
-          onSelect={(id) => {
-            setSelected(id);
-            setStudentFilter(String(id));
-          }}
-        />
-      )}
+      {sub === 'aluno' && <StudentAnalysis c={c} pool={pool} selectedId={studentFilter} />}
     </div>
   );
 }
@@ -356,6 +353,9 @@ function StudentsTable({ c, students, groupFilter, onOpen }) {
     { key: 'sit', label: 'Situação' },
     { key: 'missing', label: 'Sem nota', num: true },
   ];
+  const visibleGroupKeys = new Set(visibleGroups.map((g) => `g${g.id}`));
+  const activeSort =
+    sort.key.startsWith('g') && !visibleGroupKeys.has(sort.key) ? { key: 'total', dir: -1 } : sort;
   const sitOrd = { good: 2, warn: 1, crit: 0 };
   const val = (s, k) =>
     k === 'name'
@@ -365,14 +365,15 @@ function StudentsTable({ c, students, groupFilter, onOpen }) {
         : k === 'missing'
           ? s.missing.length
           : k.startsWith('g')
-            ? s.byGroup[k.slice(1)]
+            ? (s.byGroup[k.slice(1)] ?? 0)
             : s[k];
   const rows = [...students].sort((a, b) => {
-    const x = val(a, sort.key);
-    const y = val(b, sort.key);
-    return (typeof x === 'string' ? x.localeCompare(y, 'pt-BR') : x - y) * sort.dir;
+    const x = val(a, activeSort.key);
+    const y = val(b, activeSort.key);
+    return (typeof x === 'string' ? x.localeCompare(y, 'pt-BR') : x - y) * activeSort.dir;
   });
-  const thr = (c.aprov / c.totalMax) * 100;
+  const totalMaxSafe = c.totalMax || 1;
+  const thr = (c.aprov / totalMaxSafe) * 100;
 
   return (
     <div className="gr-card">
@@ -403,7 +404,7 @@ function StudentsTable({ c, students, groupFilter, onOpen }) {
                 <th
                   key={col.key}
                   className={col.num ? 'gr-num' : ''}
-                  aria-sort={sort.key === col.key ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}
+                  aria-sort={activeSort.key === col.key ? (activeSort.dir > 0 ? 'ascending' : 'descending') : 'none'}
                 >
                   {col.key === 'bar' ? (
                     col.label
@@ -412,11 +413,14 @@ function StudentsTable({ c, students, groupFilter, onOpen }) {
                       type="button"
                       className="th-sort-btn"
                       onClick={() =>
-                        setSort((p) => ({ key: col.key, dir: p.key === col.key ? -p.dir : col.key === 'name' ? 1 : -1 }))
+                        setSort((p) => {
+                          const base = p.key.startsWith('g') && !visibleGroupKeys.has(p.key) ? { key: 'total', dir: -1 } : p;
+                          return { key: col.key, dir: base.key === col.key ? -base.dir : col.key === 'name' ? 1 : -1 };
+                        })
                       }
                     >
                       {col.label}
-                      <SortIcon direction={sort.key === col.key ? (sort.dir > 0 ? 'asc' : 'desc') : null} />
+                      <SortIcon direction={activeSort.key === col.key ? (activeSort.dir > 0 ? 'asc' : 'desc') : null} />
                     </button>
                   )}
                 </th>
@@ -437,7 +441,12 @@ function StudentsTable({ c, students, groupFilter, onOpen }) {
                 className={`gr-row${s.active ? '' : ' gr-inativo'}`}
                 tabIndex={0}
                 onClick={() => onOpen(s.id)}
-                onKeyDown={(e) => e.key === 'Enter' && onOpen(s.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onOpen(s.id);
+                  }
+                }}
               >
                 <td>
                   {s.name} {!s.active && <span className="gr-badge muted">inativo</span>}
@@ -448,14 +457,14 @@ function StudentsTable({ c, students, groupFilter, onOpen }) {
                       <div
                         key={g.id}
                         className="gr-seg"
-                        style={{ width: `${(s.byGroup[g.id] / c.totalMax) * 100}%`, background: groupColor(g) }}
-                        title={`${g.name}: ${fmt(s.byGroup[g.id])} pts`}
+                        style={{ width: `${((s.byGroup[g.id] ?? 0) / totalMaxSafe) * 100}%`, background: groupColor(g) }}
+                        title={`${g.name}: ${fmt(s.byGroup[g.id] ?? 0)} pts`}
                       />
                     ))}
                     {c.pendingMax > 0 && (
                       <div
                         className="gr-seg gr-pend"
-                        style={{ width: `${(c.pendingMax / c.totalMax) * 100}%`, background: 'var(--paper)' }}
+                        style={{ width: `${(c.pendingMax / totalMaxSafe) * 100}%`, background: 'var(--paper)' }}
                         title={`Pendentes: ${c.items
                           .filter((i) => i.pending)
                           .map((i) => `${i.short} (${fmt(i.max)})`)
@@ -467,7 +476,7 @@ function StudentsTable({ c, students, groupFilter, onOpen }) {
                 </td>
                 {visibleGroups.map((g) => (
                   <td key={g.id} className="gr-num">
-                    {fmt(s.byGroup[g.id])}
+                    {fmt(s.byGroup[g.id] ?? 0)}
                   </td>
                 ))}
                 <td className="gr-num">
@@ -495,7 +504,22 @@ function ActivitiesView({ c, pool, students, groupFilter }) {
     (g) => (!groupFilter || String(g.id) === groupFilter) && c.released.some((i) => i.group === g.id),
   );
   const order = grp.flatMap((g) => c.released.filter((i) => i.group === g.id));
-  const sorted = [...students].sort((a, b) => b.total - a.total);
+  const sorted = [...students].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'pt-BR'));
+
+  if (c.released.length === 0) {
+    return (
+      <div className="gr-card">
+        <p className="lede">Nenhuma atividade com nota lançada para a turma até o momento.</p>
+      </div>
+    );
+  }
+  if (order.length === 0) {
+    return (
+      <div className="gr-card">
+        <p className="lede">O grupo selecionado ainda não tem atividades com nota lançada.</p>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -532,26 +556,34 @@ function ActivitiesView({ c, pool, students, groupFilter }) {
               </tr>
             </thead>
             <tbody>
-              {sorted.map((s) => (
-                <tr key={s.id} className={s.active ? '' : 'gr-inativo'}>
-                  <td className="name" title={s.name}>
-                    {s.name}
+              {sorted.length === 0 ? (
+                <tr>
+                  <td colSpan={order.length + 1} className="gr-note" style={{ textAlign: 'center', padding: '1rem' }}>
+                    Nenhum aluno corresponde aos filtros selecionados.
                   </td>
-                  {order.map((i) => {
-                    const v = s.sc(i.id);
-                    const p = v == null ? null : (v / i.max) * 100;
-                    return (
-                      <td key={i.id}>
-                        <HeatCell
-                          p={p}
-                          tip={`${s.name}\n${i.name}\n${v == null ? 'Sem nota' : `${fmt(v)} de ${fmt(i.max)} (${pct(p)})`}`}
-                          text={v == null ? '—' : fmt(v, 1)}
-                        />
-                      </td>
-                    );
-                  })}
                 </tr>
-              ))}
+              ) : (
+                sorted.map((s) => (
+                  <tr key={s.id} className={s.active ? '' : 'gr-inativo'}>
+                    <td className="name" title={s.name}>
+                      {s.name}
+                    </td>
+                    {order.map((i) => {
+                      const v = s.sc(i.id);
+                      const p = v == null ? null : (v / i.max) * 100;
+                      return (
+                        <td key={i.id}>
+                          <HeatCell
+                            p={p}
+                            tip={`${s.name}\n${i.name}\n${v == null ? 'Sem nota' : `${fmt(v)} de ${fmt(i.max)} (${pct(p)})`}`}
+                            text={v == null ? '—' : fmt(v, 1)}
+                          />
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))
+              )}
             </tbody>
             <tfoot>
               <tr>
@@ -577,6 +609,7 @@ function ActivitiesView({ c, pool, students, groupFilter }) {
           <BarsHead first="Atividade" a="Valor" b="Média" chart="Média em % (marca = 60%)" last="%" />
           {order.map((i) => {
             const m = itemMeanPct(i, pool);
+            const avgPts = m == null ? null : (m * i.max) / 100;
             const sem = pool.filter((s) => s.sc(i.id) == null).length;
             const g = c.groups.find((x) => x.id === i.group);
             return (
@@ -585,10 +618,10 @@ function ActivitiesView({ c, pool, students, groupFilter }) {
                 label={i.short}
                 sp={m}
                 color={groupColor(g)}
-                tip={`${i.name}\nValor: ${fmt(i.max)} pts\nMédia: ${fmt((m * i.max) / 100)} pts (${pct(m)})\nSem nota: ${sem}`}
+                tip={`${i.name}\nValor: ${fmt(i.max)} pts\nMédia: ${fmt(avgPts)} pts (${pct(m)})\nSem nota: ${sem}`}
                 sub={sem ? `${sem} sem nota` : ''}
                 c1={fmt(i.max)}
-                c2={fmt((m * i.max) / 100)}
+                c2={fmt(avgPts)}
               />
             );
           })}
@@ -598,29 +631,16 @@ function ActivitiesView({ c, pool, students, groupFilter }) {
   );
 }
 
-function StudentAnalysis({ c, pool, selected, onSelect }) {
-  const s = c.students.find((x) => x.id === selected) || c.students[0];
-  const byName = useMemo(() => [...c.students].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')), [c.students]);
+function StudentAnalysis({ c, pool, selectedId }) {
+  const s = c.students.find((x) => String(x.id) === String(selectedId)) || c.students[0];
   if (!s) return <p className="lede">Nenhum aluno no curso.</p>;
 
-  const rank = [...c.students].sort((a, b) => b.total - a.total).findIndex((x) => x.id === s.id) + 1;
+  const rank = studentRank(c.students, s);
   const falta = Math.max(0, c.aprov - s.total);
   const turmaMean = mean(pool.map((x) => x.total));
 
   return (
     <>
-      <div className="gr-toolbar">
-        <label>
-          Aluno
-          <select className="group-select" value={s.id} onChange={(e) => onSelect(Number(e.target.value))}>
-            {byName.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
       <div className="gr-card">
         <div className="gr-hero">
           <div>
@@ -655,16 +675,17 @@ function StudentAnalysis({ c, pool, selected, onSelect }) {
               .filter((g) => c.releasedGroupMax[g.id] > 0)
               .map((g) => {
                 const mx = c.releasedGroupMax[g.id];
-                const av = mean(pool.map((x) => x.byGroup[g.id]));
+                const av = mean(pool.map((x) => x.byGroup[g.id] ?? 0));
+                const sv = s.byGroup[g.id] ?? 0;
                 return (
                   <CmpRow
                     key={g.id}
                     label={g.name}
-                    sp={(s.byGroup[g.id] / mx) * 100}
-                    tp={(av / mx) * 100}
+                    sp={(sv / mx) * 100}
+                    tp={av == null ? null : (av / mx) * 100}
                     color={groupColor(g)}
-                    tip={`${g.name}\nAluno: ${fmt(s.byGroup[g.id])} de ${fmt(mx)}\nTurma: ${fmt(av)} de ${fmt(mx)}`}
-                    c1={`${fmt(s.byGroup[g.id])} / ${fmt(mx)}`}
+                    tip={`${g.name}\nAluno: ${fmt(sv)} de ${fmt(mx)}\nTurma: ${fmt(av)} de ${fmt(mx)}`}
+                    c1={`${fmt(sv)} / ${fmt(mx)}`}
                     c2={fmt(av)}
                   />
                 );
@@ -679,7 +700,7 @@ function StudentAnalysis({ c, pool, selected, onSelect }) {
             {c.released.map((i) => {
               const v = s.sc(i.id);
               const tp = itemMeanPct(i, pool);
-              const av = (tp * i.max) / 100;
+              const av = tp == null ? null : (tp * i.max) / 100;
               const g = c.groups.find((x) => x.id === i.group);
               return (
                 <CmpRow

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireRole } from '@/lib/roles/guard';
+import { isRolesFeatureEnabled } from '@/lib/roles/permissions';
 import { cachedCanvasRead } from '@/lib/canvasServerCache';
 import {
   getMyCourseRole,
@@ -11,22 +12,34 @@ import {
 } from '@/lib/canvasClient';
 import { buildGradesPayload } from '@/lib/grades/payload';
 
+function resolveGradesRole(scopedRoles) {
+  if (!Array.isArray(scopedRoles)) return 'other';
+  if (scopedRoles.includes('teacher') || scopedRoles.includes('ta')) return 'teacher';
+  if (scopedRoles.includes('student')) return 'student';
+  return 'other';
+}
+
 // Backs CourseGrades.jsx (aba "Notas" do curso para docentes). O papel é
-// validado AQUI via requireRole + matrículas do próprio usuário no curso — o
+// validado AQUI via requireRole (apenas matrículas ativas, ADR-0028) — o
 // cliente nunca escolhe. O aluno só recebe as próprias notas (student_ids[]=self);
 // a turma inteira só vai ao professor/tutor. Ver specs/capabilities/course-grades.md
 // e ADR-0029.
 export async function GET(request, { params }) {
   const { courseId } = await params;
-  const { user, canvas, error } = await requireRole(request, { action: 'viewGrades', courseId });
+  if (!courseId || !/^\d+$/.test(String(courseId))) {
+    return NextResponse.json({ error: 'Identificador de curso inválido.' }, { status: 400 });
+  }
+
+  const { user, canvas, roles, error } = await requireRole(request, { action: 'viewGrades', courseId });
   if (error) return error;
 
   const client = canvas.client;
 
   try {
-    const role = await cachedCanvasRead(user.id, `courseRole:${courseId}`, () =>
-      getMyCourseRole(client, courseId),
-    );
+    const role = isRolesFeatureEnabled()
+      ? resolveGradesRole(roles)
+      : await cachedCanvasRead(user.id, `courseRole:${courseId}`, () => getMyCourseRole(client, courseId));
+
     if (role === 'other') return NextResponse.json({ role: 'other' });
 
     const payload = await cachedCanvasRead(user.id, `courseGrades:${courseId}:${role}`, async () => {
@@ -52,7 +65,14 @@ export async function GET(request, { params }) {
     return NextResponse.json(payload);
   } catch (err) {
     // Só o status — nunca o objeto de erro, que pode carregar cabeçalhos.
-    console.error('[grades] falhou:', err?.response?.status ?? err?.code ?? 'sem status');
+    const status = err?.response?.status;
+    console.error('[grades] falhou:', status ?? err?.code ?? 'sem status');
+    if (status === 403) {
+      return NextResponse.json({ error: 'Sem permissão para acessar as notas deste curso no Canvas.' }, { status: 403 });
+    }
+    if (status === 404) {
+      return NextResponse.json({ error: 'Curso não encontrado no Canvas.' }, { status: 404 });
+    }
     return NextResponse.json({ error: 'Falha ao carregar as notas do curso.' }, { status: 502 });
   }
 }

@@ -48,7 +48,9 @@ export function buildGradesPayload({ role, assignments, groups, submissions, stu
           name: u.name,
           state: u.enrollments?.[0]?.enrollment_state || 'active',
         }))
-      : [{ id: self.id, name: self.name, state: 'active' }];
+      : self?.id != null
+        ? [{ id: self.id, name: self.name || 'Aluno', state: 'active' }]
+        : [];
 
   const items = list
     .map((a) => {

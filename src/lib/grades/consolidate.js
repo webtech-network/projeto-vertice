@@ -33,7 +33,7 @@ export function consolidate(data) {
     for (const i of released) {
       const v = sc(i.id) ?? 0;
       total += v;
-      byGroup[i.group] += v;
+      byGroup[i.group] = (byGroup[i.group] ?? 0) + v;
     }
     const missing = released.filter((i) => sc(i.id) == null).map((i) => i.short);
     const entregues = released.filter((i) => (sc(i.id) ?? 0) > 0).length;
@@ -58,13 +58,34 @@ export function consolidate(data) {
   const releasedGroupMax = Object.fromEntries(
     groups.map((g) => [g.id, released.filter((i) => i.group === g.id).reduce((a, i) => a + i.max, 0)]),
   );
+  const pendingByGroup = Object.fromEntries(
+    groups.map((g) => [g.id, items.filter((i) => i.pending && i.group === g.id).reduce((a, i) => a + i.max, 0)]),
+  );
 
-  return { ...data, released, pendingMax, releasedMax, totalMax, aprov, students, groupMax, releasedGroupMax };
+  return {
+    ...data,
+    released,
+    pendingMax,
+    releasedMax,
+    totalMax,
+    aprov,
+    students,
+    groupMax,
+    releasedGroupMax,
+    pendingByGroup,
+  };
 }
 
 /** Média da turma, em %, de uma atividade (sem nota = zero). */
 export function itemMeanPct(item, pool) {
+  if (!item || !item.max || item.max <= 0 || !Array.isArray(pool) || pool.length === 0) return null;
   return mean(pool.map((s) => ((s.sc(item.id) ?? 0) / item.max) * 100));
+}
+
+/** Posição no ranking da turma (empates recebem a mesma posição). */
+export function studentRank(students, student) {
+  if (!Array.isArray(students) || !student) return 0;
+  return 1 + students.filter((x) => x.total > student.total).length;
 }
 
 /** Contagem por situação. */

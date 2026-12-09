@@ -271,7 +271,7 @@ export async function getMyCourseRole(client, courseId) {
   const enrollments = await fetchAllPages(client, `/courses/${courseId}/enrollments`, {
     per_page: 100,
     user_id: 'self',
-    'state[]': ['active', 'completed', 'inactive'],
+    'state[]': ['active'],
   });
   const types = new Set(enrollments.map((e) => e.type));
   if (types.has('TeacherEnrollment') || types.has('TaEnrollment')) return 'teacher';

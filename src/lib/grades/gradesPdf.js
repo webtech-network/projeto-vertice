@@ -2,7 +2,18 @@
 // Carregado sob demanda por CourseGrades.jsx (import() no clique).
 // Especificação: specs/capabilities/course-grades.md.
 import { jsPDF } from 'jspdf';
-import { APROV_PCT, SIT, countBySituation, fmt, heatStep, itemMeanPct, mean, median, pct } from './consolidate';
+import {
+  APROV_PCT,
+  SIT,
+  countBySituation,
+  fmt,
+  heatStep,
+  itemMeanPct,
+  mean,
+  median,
+  pct,
+  studentRank,
+} from './consolidate';
 
 const W = 842;
 const H = 595;
@@ -23,9 +34,10 @@ const RAMP = ['#eef5fe', '#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd', 
 // Helvetica padrão do PDF cobre Latin-1 + alguns símbolos; o resto é descartado.
 const clean = (s) => String(s ?? '').replace(/[^ -ÿ–—‘’“”•…]/g, '');
 
-export async function generateGradesPdf(c, { courseName = '' } = {}) {
+export async function generateGradesPdf(c, { courseName = '', onlyActive = true } = {}) {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
   const teacher = c.role === 'teacher';
+  const totalMaxSafe = c.totalMax || 1;
   const gen = new Date(c.generated);
   const genStr = gen.toLocaleDateString('pt-BR');
   const title = `Consolidação de notas${courseName ? ` — ${courseName}` : ''}`;
@@ -108,8 +120,8 @@ export async function generateGradesPdf(c, { courseName = '' } = {}) {
       ? 'Somente atividades marcadas para sincronização com o SIS.'
       : 'Todas as atividades publicadas (nenhuma marcada para o SIS).';
   const aprovNote = `Aprovação: ${fmt(c.aprov)} de ${fmt(c.totalMax)} pontos (${APROV_PCT}%). Atividades pendentes não entram no total.`;
-  const sorted = [...c.students].sort((a, b) => b.total - a.total);
-  const pool = c.students.filter((s) => s.active);
+  const sorted = [...c.students].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'pt-BR'));
+  const pool = onlyActive ? c.students.filter((s) => s.active) : c.students;
   const reg = c.groups.filter((g) => c.released.some((i) => i.group === g.id));
   const orderAct = reg.flatMap((g) => c.released.filter((i) => i.group === g.id));
 
@@ -129,10 +141,19 @@ export async function generateGradesPdf(c, { courseName = '' } = {}) {
       { s: 10, c: MUT },
     );
     y += 14;
-    T(teacher ? 'Estatísticas calculadas somente com alunos ativos.' : 'Suas notas no curso.', M, y + 4, {
-      s: 9,
-      c: FAINT,
-    });
+    T(
+      teacher
+        ? onlyActive
+          ? 'Estatísticas calculadas somente com alunos ativos.'
+          : 'Estatísticas calculadas com todos os alunos do curso.'
+        : 'Suas notas no curso.',
+      M,
+      y + 4,
+      {
+        s: 9,
+        c: FAINT,
+      },
+    );
     y += 28;
     const kw = (CW - (kpis.length - 1) * 10) / kpis.length;
     kpis.forEach((k, i) => {
@@ -149,7 +170,7 @@ export async function generateGradesPdf(c, { courseName = '' } = {}) {
     y += 10;
     let dx = M;
     c.groups.forEach((g) => {
-      const w = (CW * c.groupMax[g.id]) / c.totalMax;
+      const w = (CW * c.groupMax[g.id]) / totalMaxSafe;
       R(dx, y, w - 2, 28, gcol[g.id]);
       if (w > 28) T(fmt(c.groupMax[g.id]), dx + (w - 2) / 2, y + 18, { s: 10, b: 1, c: '#ffffff', a: 'center' });
       dx += w;
@@ -193,7 +214,7 @@ export async function generateGradesPdf(c, { courseName = '' } = {}) {
     if (sp != null) R(bx, yy + 2, (bw * Math.min(100, sp)) / 100, 5, color);
     if (tp !== undefined) {
       R(bx, yy + 8, bw, 3, SOFT);
-      R(bx, yy + 8, (bw * Math.min(100, tp ?? 0)) / 100, 3, TURMA);
+      if (tp != null) R(bx, yy + 8, (bw * Math.min(100, tp)) / 100, 3, TURMA);
     }
     VL(bx + bw * 0.6, yy + 1, yy + 12);
     T(pct(sp), x + hw, yy + 9, { s: 7.5, b: 1, a: 'right' });
@@ -214,8 +235,9 @@ export async function generateGradesPdf(c, { courseName = '' } = {}) {
   function studentPage(s, num, crumb, nAl) {
     const pg = newPage();
     mark(`${num} ${s.name}`, nAl ? 1 : 0, nAl ?? null, pg);
-    const rank = sorted.findIndex((x) => x.id === s.id) + 1;
+    const rank = studentRank(c.students, s);
     const falta = Math.max(0, c.aprov - s.total);
+    const turmaMean = mean(pool.map((x) => x.total));
     T(crumb, M, y + 8, { s: 8, c: FAINT });
     y += 12;
     T(`${num} ${s.name}`, M, y + 18, { s: 18, b: 1, w: CW - 250 });
@@ -223,7 +245,7 @@ export async function generateGradesPdf(c, { courseName = '' } = {}) {
     y += 30;
     T(SIT[s.sit].label, M, y + 8, { s: 9, b: 1, c: SITC[s.sit] });
     T(
-      `${falta ? `Faltam ${fmt(falta)} pts para ${fmt(c.aprov)}${c.pendingMax > 0 ? ` · restam ${fmt(c.pendingMax)} pts a lançar` : ''}` : `Já superou ${fmt(c.aprov)} pontos`} · Máximo possível: ${fmt(s.max)}${teacher ? ` · Média da turma: ${fmt(mean(pool.map((x) => x.total)), 1)} · ${rank}º de ${c.students.length}` : ''}`,
+      `${falta ? `Faltam ${fmt(falta)} pts para ${fmt(c.aprov)}${c.pendingMax > 0 ? ` · restam ${fmt(c.pendingMax)} pts a lançar` : ''}` : `Já superou ${fmt(c.aprov)} pontos`} · Máximo possível: ${fmt(s.max)}${teacher ? ` · Média da turma: ${fmt(turmaMean, 1)} · ${rank}º de ${c.students.length}` : ''}`,
       M + 150,
       y + 8,
       { s: 8.5, c: MUT },
@@ -238,16 +260,16 @@ export async function generateGradesPdf(c, { courseName = '' } = {}) {
     let ya = pHead(xa, y, hw, 'Por grupo de atividades', 'Grupo', second);
     reg.forEach((g) => {
       const mx = c.releasedGroupMax[g.id];
-      const av = teacher ? mean(pool.map((x) => x.byGroup[g.id])) : mx;
+      const av = teacher ? mean(pool.map((x) => x.byGroup[g.id] ?? 0)) : mx;
       cmpBar(
         xa,
         ya,
         hw,
         g.name,
-        `${fmt(s.byGroup[g.id])} / ${fmt(mx)}`,
+        `${fmt(s.byGroup[g.id] ?? 0)} / ${fmt(mx)}`,
         teacher ? fmt(av) : fmt(mx),
-        (s.byGroup[g.id] / mx) * 100,
-        teacher ? (av / mx) * 100 : undefined,
+        ((s.byGroup[g.id] ?? 0) / mx) * 100,
+        teacher ? (av == null ? null : (av / mx) * 100) : undefined,
         gcol[g.id],
       );
       ya += 16;
@@ -261,13 +283,14 @@ export async function generateGradesPdf(c, { courseName = '' } = {}) {
       }
       const v = s.sc(i.id);
       const tp = teacher ? itemMeanPct(i, pool) : undefined;
+      const avgPts = tp == null ? null : (tp * i.max) / 100;
       cmpBar(
         xb,
         yb,
         hw,
         i.short,
         `${v == null ? 'sem nota' : fmt(v)} / ${fmt(i.max)}`,
-        teacher ? fmt((tp * i.max) / 100) : fmt(i.max),
+        teacher ? fmt(avgPts) : fmt(i.max),
         v == null ? null : (v / i.max) * 100,
         tp,
         gcol[i.group],
@@ -288,7 +311,9 @@ export async function generateGradesPdf(c, { courseName = '' } = {}) {
         tot.length ? `mín. ${fmt(Math.min(...tot), 1)} · máx. ${fmt(Math.max(...tot), 1)}` : '—',
       ],
       ['Já atingiram 60%', String(cnt.good), 'alunos'],
-      ...(c.pendingMax > 0 ? [['Dependem dos pendentes', String(cnt.warn), `até ${fmt(c.aprov)} pts`]] : []),
+      ...(c.pendingMax > 0
+        ? [['Dependem dos pendentes', String(cnt.warn), `entre ${fmt(Math.max(0, c.aprov - c.pendingMax))} e ${fmt(c.aprov)} pts`]]
+        : []),
       ['Não alcançam 60%', String(cnt.crit), c.pendingMax > 0 ? 'nem com os pendentes' : 'notas finais'],
     ]);
     reserveIndex();
@@ -317,11 +342,11 @@ export async function generateGradesPdf(c, { courseName = '' } = {}) {
       R(nb.x, y + 5, nb.w, 10, SOFT);
       let sx = nb.x;
       c.groups.forEach((g) => {
-        const w = (nb.w * s.byGroup[g.id]) / c.totalMax;
+        const w = (nb.w * (s.byGroup[g.id] ?? 0)) / totalMaxSafe;
         R(sx, y + 5, w, 10, gcol[g.id]);
         sx += w;
       });
-      VL(nb.x + nb.w * (c.aprov / c.totalMax), y + 2, y + 18);
+      VL(nb.x + nb.w * (c.aprov / totalMaxSafe), y + 2, y + 18);
       ncols.forEach((col, i) => {
         const v = col[1] === 'total' ? s.total : s.byGroup[col[1]];
         T(fmt(v), nx0 + (i + 1) * nw, y + 13, { s: 8.5, b: col[1] === 'total', a: 'right' });
@@ -337,7 +362,9 @@ export async function generateGradesPdf(c, { courseName = '' } = {}) {
     const nAtiv = mark('2. Atividades', 0, null, pg);
     mark('2.1 Mapa de desempenho por atividade', 1, nAtiv, pg);
     h1('2.1 Mapa de desempenho por atividade', 'Percentual da nota máxima de cada atividade (entre parênteses, o valor em pontos). Quanto mais escuro, melhor. Cinza = sem nota.', '2. Atividades');
-    {
+    if (orderAct.length === 0) {
+      para('Nenhuma atividade com nota lançada para a turma até o momento.', M, y + 4, CW, { s: 9, c: MUT });
+    } else {
       const nameW = 150;
       const cw = Math.min(30, (CW - nameW) / Math.max(1, orderAct.length));
       const rh = 18;
@@ -389,7 +416,9 @@ export async function generateGradesPdf(c, { courseName = '' } = {}) {
     pg = newPage();
     mark('2.2 Média da turma por atividade', 1, nAtiv, pg);
     h1('2.2 Média da turma por atividade', 'Média em % da nota máxima (sem nota conta como zero). A marca vertical indica 60%.', '2. Atividades');
-    {
+    if (orderAct.length === 0) {
+      para('Nenhuma atividade com nota lançada para a turma até o momento.', M, y + 4, CW, { s: 9, c: MUT });
+    } else {
       const bx = M + 385;
       const bw = 250;
       const px = M + 690;
@@ -406,12 +435,13 @@ export async function generateGradesPdf(c, { courseName = '' } = {}) {
       orderAct.forEach((i) => {
         ensure(22, hd);
         const m = itemMeanPct(i, pool);
+        const avgPts = m == null ? null : (m * i.max) / 100;
         const sem = pool.filter((s) => s.sc(i.id) == null).length;
         T(i.name, M, y + 13, { s: 8.5, w: 250 });
         T(fmt(i.max), M + 300, y + 13, { s: 8.5, a: 'right' });
-        T(fmt((m * i.max) / 100), M + 370, y + 13, { s: 8.5, b: 1, a: 'right' });
+        T(fmt(avgPts), M + 370, y + 13, { s: 8.5, b: 1, a: 'right' });
         R(bx, y + 5, bw, 10, SOFT);
-        R(bx, y + 5, (bw * Math.min(100, m)) / 100, 10, gcol[i.group]);
+        if (m != null) R(bx, y + 5, (bw * Math.min(100, m)) / 100, 10, gcol[i.group]);
         VL(bx + bw * 0.6, y + 2, y + 18);
         T(pct(m), px, y + 13, { s: 8.5, b: 1, a: 'right' });
         if (sem) T(`${sem} sem nota`, px + 8, y + 13, { s: 7, c: FAINT });
@@ -420,12 +450,14 @@ export async function generateGradesPdf(c, { courseName = '' } = {}) {
       });
     }
 
-    // 3. Análise individual
-    pg = doc.getNumberOfPages() + 1;
-    const nAl = mark('3. Análise individual', 0, null, pg);
-    [...c.students]
-      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
-      .forEach((s, si) => studentPage(s, `3.${si + 1}`, `3. Análise individual / 3.${si + 1}`, nAl));
+    // 3. Análise individual (só cria seção/bookmark se houver alunos)
+    if (c.students.length > 0) {
+      pg = doc.getNumberOfPages() + 1;
+      const nAl = mark('3. Análise individual', 0, null, pg);
+      [...c.students]
+        .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+        .forEach((s, si) => studentPage(s, `3.${si + 1}`, `3. Análise individual / 3.${si + 1}`, nAl));
+    }
   } else {
     const s = c.students[0];
     summary([
@@ -442,24 +474,45 @@ export async function generateGradesPdf(c, { courseName = '' } = {}) {
   y = M;
   h1('Índice', 'Clique em um item para ir à página. Os mesmos itens estão nos marcadores do leitor de PDF.');
   {
-    const colW = (CW - 24) / 2;
+    const entries = toc.filter((t) => t.title !== 'Índice');
+    const colCount = entries.length > 56 ? 3 : 2;
+    const colGap = colCount === 3 ? 16 : 24;
+    const colW = (CW - colGap * (colCount - 1)) / colCount;
     const y0 = y;
+    const availH = BOT - y0 - 16;
+    const perCol = Math.max(1, Math.ceil(entries.length / colCount));
+    const stepSub = Math.min(14, Math.max(10, availH / perCol));
+    const stepTop = Math.min(17, stepSub + 2.5);
+    const fontSub = stepSub < 12 ? 7.5 : 8.5;
     let col = 0;
     let yy = y0;
-    toc
-      .filter((t) => t.title !== 'Índice')
-      .forEach((t) => {
-        if (yy > BOT - 8 && col === 0) {
-          col = 1;
+    let omitted = 0;
+    for (const t of entries) {
+      const step = t.level === 0 ? stepTop : stepSub;
+      if (yy + step > BOT - 10) {
+        if (col + 1 < colCount) {
+          col++;
           yy = y0;
+        } else {
+          omitted++;
+          continue;
         }
-        const x = M + col * (colW + 24) + t.level * 14;
-        const w = colW - t.level * 14;
-        T(t.title, x, yy + 10, { s: t.level === 0 ? 9.5 : 8.5, b: t.level === 0, w: w - 30, c: t.level === 0 ? INK : MUT });
-        T(String(t.page), x + w, yy + 10, { s: 8.5, c: MUT, a: 'right' });
-        doc.link(x, yy, w, 13, { pageNumber: t.page });
-        yy += t.level === 0 ? 17 : 14;
+      }
+      const x = M + col * (colW + colGap) + t.level * 12;
+      const w = colW - t.level * 12;
+      T(t.title, x, yy + step * 0.72, {
+        s: t.level === 0 ? Math.min(9.5, fontSub + 1) : fontSub,
+        b: t.level === 0,
+        w: w - 26,
+        c: t.level === 0 ? INK : MUT,
       });
+      T(String(t.page), x + w, yy + step * 0.72, { s: fontSub, c: MUT, a: 'right' });
+      doc.link(x, yy, w, step, { pageNumber: t.page });
+      yy += step;
+    }
+    if (omitted > 0) {
+      T(`… e mais ${omitted} itens (use o painel de marcadores do leitor de PDF).`, M, BOT - 2, { s: 8, c: FAINT });
+    }
   }
   const n = doc.getNumberOfPages();
   for (let i = 2; i <= n; i++) {

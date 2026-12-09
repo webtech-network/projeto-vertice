@@ -367,7 +367,7 @@ export default function CourseWorkspaceTabs({
               {grades.error}
             </p>
           ) : (
-            <CourseGrades data={grades.data} courseName={courseCode} focusStudent={gradesFocus} />
+            <CourseGrades key={courseId} data={grades.data} courseName={courseCode} focusStudent={gradesFocus} />
           ))}
 
         {tab === 'arquivos' &&

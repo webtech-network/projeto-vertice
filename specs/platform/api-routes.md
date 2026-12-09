@@ -14,7 +14,7 @@ updated: 2026-12-09
 ## Mapa de rotas (Route Handlers)
 
 - **`/api/canvas/**`** — proxy do Canvas LMS (integração opcional): cursos, atividades,
-  `student-grades` (notas do aluno), `recipients` (destinatários permitidos),
+  `grades` (consolidação de notas por curso), `student-grades` (notas do aluno), `recipients` (destinatários permitidos),
   import, mensagens/conversas (incluindo `messages/archived`), correção de rubrica, favorito, status, disconnect,
   analytics/students, courses/[courseId]/files (arquivos do curso, por envio), students/[userId]/message, assignment-analytics, peer-reviews
   (POST/DELETE de uma revisão) e group-categories/[categoryId]/groups.

@@ -15,12 +15,14 @@ updated: 2026-12-09
 
 ## Comportamento
 
-- **Papel e autorização** são decididos **no servidor** (`requireRole` com `action: 'viewGrades'` +
-  `GET /courses/:id/enrollments?user_id=self`): `teacher` (Teacher/Ta, com precedência) → visão da
-  turma; `student` → apenas próprias notas; qualquer outro (observer/designer) → `403` ou
-  `role: 'other'`. O cliente nunca escolhe o papel. Na UI do curso (`CourseWorkspaceTabs`),
-  `consolidacao` é exibida apenas para `teacher`/`ta`; alunos continuam usando `notas-aluno`
-  ([student-grades.md](student-grades.md)).
+- **Papel e autorização** são decididos **no servidor** (`requireRole` com `action: 'viewGrades'`
+  e validação de `courseId` numérico): com `ROLES_ENABLED=true`, usa os papéis **ativos** já
+  resolvidos por `requireRole` (`teacher`/`ta` → visão da turma; `student` → apenas próprias notas;
+  qualquer outro → `403` ou `role: 'other'`), sem nova consulta ao Canvas nem risco de promoção por
+  matrícula inativa/encerrada. No modo legado (`ROLES_ENABLED=false`), consulta
+  `GET /courses/:id/enrollments?user_id=self&state[]=active`. O cliente nunca escolhe o papel. Na UI
+  do curso (`CourseWorkspaceTabs`), `consolidacao` é exibida apenas para `teacher`/`ta`; alunos
+  continuam usando `notas-aluno` ([student-grades.md](student-grades.md)).
 - **Atalho a partir da aba Alunos**: em `StudentReport.jsx` (coluna Ações) e no cabeçalho de
   `StudentEngagementDashboard.jsx`, o professor/tutor pode clicar em **Ver notas** para abrir
   diretamente esta aba na sub-aba **Análise do aluno** com o aluno clicado pré-selecionado.
@@ -65,8 +67,9 @@ Sub-abas (mantendo todos os dados consolidados originais):
 2. **Atividades** — mapa de calor aluno × atividade (% da nota máxima; sem nota = hachurado) e
    média da turma por atividade (valor, média em pontos, %, marca de 60 %), respeitando os filtros
    de busca, situação e grupo.
-3. **Análise do aluno** — seletor de aluno sincronizado com o filtro global; total, falta para 60,
-   máximo, posição; barras aluno × turma por grupo e por atividade.
+3. **Análise do aluno** — utiliza o seletor de aluno unificado da barra de filtros; total, falta
+   para 60, máximo, posição (com empate padrão de competição); barras aluno × turma por grupo e por
+   atividade.
 
 *Fora de escopo (específico do protótipo DIW):* "Provas por questão" (aproveitamento por
 questão/tema vem de banco de questões e ajuste manual, sem equivalente genérico na API).
@@ -80,9 +83,11 @@ atividades).
 ### PDF
 
 `jsPDF` carregado **sob demanda** (`import()` no clique; não pesa no bundle da aba). A4 paisagem,
-marcadores (outline) + índice clicável na página 2 + rodapé "Página x de y". Professor: resumo,
-1 Notas por aluno, 2 Atividades (mapa e médias), 3 Análise individual de cada aluno. Aluno: resumo,
-grupos, atividades. Texto passa por `clean()` (fonte Helvetica padrão do PDF não tem todos os glifos).
+marcadores (outline) + índice clicável na página 2 (com paginação se exceder 2 colunas) + rodapé
+"Página x de y". Professor: resumo (respeitando o estado atual de "Calcular estatísticas só com
+alunos ativos"), 1 Notas por aluno, 2 Atividades (mapa e médias), 3 Análise individual de cada
+aluno (quando houver alunos). Aluno: resumo, grupos, atividades. Texto passa por `clean()` (fonte
+Helvetica padrão do PDF não tem todos os glifos).
 
 ## Arquivos-chave
 
