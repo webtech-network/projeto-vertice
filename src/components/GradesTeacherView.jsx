@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
   ChevronDown,
@@ -51,10 +51,32 @@ export default function GradesTeacherView({
 }) {
   const [sub, setSub] = useState(() => (focusStudent?.studentId != null ? 'aluno' : 'alunos'));
   const [onlyActive, setOnlyActive] = useState(true);
-  const [statsOpen, setStatsOpen] = useState(true);
+  const [statsOpen, setStatsOpen] = useState(false);
+  const statsRef = useRef(null);
+  const statsBtnRef = useRef(null);
   const [selected, setSelected] = useState(() =>
     focusStudent?.studentId != null ? String(focusStudent.studentId) : '',
   );
+
+  // Popover das estatísticas: fecha ao clicar fora ou com Esc (foco volta ao botão).
+  useEffect(() => {
+    if (!statsOpen) return undefined;
+    function onDown(e) {
+      if (statsRef.current && !statsRef.current.contains(e.target)) setStatsOpen(false);
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') {
+        setStatsOpen(false);
+        statsBtnRef.current?.focus();
+      }
+    }
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [statsOpen]);
 
   useEffect(() => {
     if (focusStudent?.studentId == null) return;
@@ -115,50 +137,29 @@ export default function GradesTeacherView({
             </p>
           </div>
           <div className="gr-actions">
-            <button
-              type="button"
-              className={`btn ${statsOpen ? 'btn-primary' : 'btn-secondary'}`}
-              aria-pressed={statsOpen}
-              aria-controls="gr-stats-body"
-              onClick={() => setStatsOpen((v) => !v)}
-              title={statsOpen ? 'Ocultar as estatísticas gerais' : 'Exibir as estatísticas gerais'}
-            >
-              <BarChart3 size={16} strokeWidth={1.8} aria-hidden="true" />
-              Estatísticas gerais
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={onRefresh}
-              disabled={!onRefresh || refreshing}
-              title="Buscar as notas novamente no Canvas"
-            >
-              <RotateCw size={16} strokeWidth={1.8} className={refreshing ? 'spin' : ''} aria-hidden="true" />
-              {refreshing ? 'Atualizando…' : 'Atualizar dados'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => onPdf({ onlyActive })}
-              disabled={pdfBusy}
-            >
-              <FileDown size={16} strokeWidth={1.8} aria-hidden="true" />
-              {pdfBusy ? 'Gerando PDF…' : 'Gerar PDF'}
-            </button>
-          </div>
-        </div>
-        <DistBar groups={c.groups} groupMax={c.groupMax} pendingByGroup={c.pendingByGroup} />
-      </div>
-
-      {statsOpen && (
-      <section className="gr-card gr-stats" aria-label="Estatísticas gerais">
-        <div className="gr-stats-head">
-          <h3 style={{ margin: 0 }}>Estatísticas gerais</h3>
-          <label className="gr-filter-check">
-            <input type="checkbox" checked={onlyActive} onChange={(e) => setOnlyActive(e.target.checked)} />
-            Só alunos ativos
-          </label>
-        </div>
+            <div className="gr-popover-wrap" ref={statsRef}>
+              <button
+                ref={statsBtnRef}
+                type="button"
+                className="btn btn-secondary"
+                aria-haspopup="dialog"
+                aria-expanded={statsOpen}
+                aria-controls="gr-stats-popover"
+                onClick={() => setStatsOpen((v) => !v)}
+                title="Estatísticas gerais da turma"
+              >
+                <BarChart3 size={16} strokeWidth={1.8} aria-hidden="true" />
+                Estatísticas gerais
+              </button>
+              {statsOpen && (
+                <div id="gr-stats-popover" className="gr-popover" role="dialog" aria-label="Estatísticas gerais">
+                  <div className="gr-stats-head">
+                    <h3 style={{ margin: 0 }}>Estatísticas gerais</h3>
+                    <label className="gr-filter-check">
+                      <input type="checkbox" checked={onlyActive} onChange={(e) => setOnlyActive(e.target.checked)} />
+                      Só alunos ativos
+                    </label>
+                  </div>
           <div id="gr-stats-body" className="gr-stats-body">
             {inactive.length > 0 && (
               <p className="gr-inline-note">
@@ -210,8 +211,32 @@ export default function GradesTeacherView({
               )}
             </div>
           </div>
-      </section>
-      )}
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={onRefresh}
+              disabled={!onRefresh || refreshing}
+              title="Buscar as notas novamente no Canvas"
+            >
+              <RotateCw size={16} strokeWidth={1.8} className={refreshing ? 'spin' : ''} aria-hidden="true" />
+              {refreshing ? 'Atualizando…' : 'Atualizar dados'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => onPdf({ onlyActive })}
+              disabled={pdfBusy}
+            >
+              <FileDown size={16} strokeWidth={1.8} aria-hidden="true" />
+              {pdfBusy ? 'Gerando PDF…' : 'Gerar PDF'}
+            </button>
+          </div>
+        </div>
+        <DistBar groups={c.groups} groupMax={c.groupMax} pendingByGroup={c.pendingByGroup} />
+      </div>
 
       <div className="gr-folder">
         <div className="tab-folder" role="tablist" aria-label="Visões das notas">
@@ -697,14 +722,14 @@ function ActivitiesPage({ c, pool }) {
           <table className="gr-heat">
             <thead>
               <tr>
-                <th />
+                <th className="gr-heat-corner" />
                 {grp.map((g) => (
                   <th
                     key={g.id}
                     colSpan={c.released.filter((i) => i.group === g.id).length}
                     className="gr-grouphead"
                     style={{
-                      borderColor: groupColor(g),
+                      borderBottomColor: groupColor(g),
                       background: `color-mix(in srgb, ${groupColor(g)} 18%, transparent)`,
                     }}
                   >

@@ -48,14 +48,15 @@ updated: 2026-12-09
 
 A aba **começa pelo cartão "Distribuição de Pontos"** (barra por grupo de tarefas, pendentes
 hachurados, legenda "Grupos de tarefas:"). No **canto superior direito do cartão** ficam, nesta
-ordem: **Estatísticas gerais** (alterna a caixa de estatísticas; `aria-pressed`), **Atualizar dados**
-e **Gerar PDF**. *Atualizar dados* refaz a leitura no Canvas ignorando o cache do servidor
-(`GET .../grades?refresh=1` → `invalidateUserCanvasCache` do prefixo `courseGrades:<curso>`) e
-atualiza a consulta no cliente (`refreshCourseGrades`).
+ordem, três botões **com a mesma identidade visual** (`btn btn-secondary` com ícone):
+**Estatísticas gerais** (abre um **popover**; fecha ao clicar fora ou com `Esc`; `aria-expanded`),
+**Atualizar dados** e **Gerar PDF**. *Atualizar dados* refaz a leitura no Canvas ignorando o cache
+do servidor (`GET .../grades?refresh=1` → `invalidateUserCanvasCache` do prefixo
+`courseGrades:<curso>`) e atualiza a consulta no cliente (`refreshCourseGrades`).
 
-A caixa **Estatísticas gerais** (exibida por padrão, aparece logo abaixo do cartão; opção "Só alunos
-ativos" no cabeçalho — **inativo** = matrícula `inactive` no Canvas **ou** nota > 0 em menos da metade
-das tarefas lançadas; o recorte também vale para as médias da sub-aba Atividades) traz: média atual,
+O popover **Estatísticas gerais** (fechado por padrão; opção "Só alunos ativos" no cabeçalho —
+**inativo** = matrícula `inactive` no Canvas **ou** nota > 0 em menos da metade das tarefas
+lançadas; o recorte também vale para as médias da sub-aba Atividades) traz: média atual,
 mediana, quantos já atingiram / dependem dos pendentes / não atingiram 60 %, **curva normal** das
 notas (histograma + normal ajustada por média e desvio-padrão populacional, com marca do corte de
 60 %; sem curva com menos de 2 alunos ou sem dispersão), **3 maiores e 3 menores notas** (nomes abrem
@@ -76,7 +77,7 @@ Abas **Alunos, Atividades e Análise individual**, cada uma com filtros independ
    empilhada com marca de 60 %, pontos por grupo de tarefas, total, máximo, situação, nº sem nota.
    Clicar no **nome** do aluno abre a Análise individual dele.
 2. **Atividades** — **sem filtros**: mapa de calor aluno × tarefa (% da nota máxima; sem nota =
-   hachurado) e média da turma por tarefa (valor, média em pontos, %, marca de 60 %).
+   hachurado; a **coluna com os nomes dos alunos fica congelada** na rolagem horizontal) e média da turma por tarefa (valor, média em pontos, %, marca de 60 %).
 3. **Análise individual** — só o **dropdown de aluno**; total, falta para 60, máximo, posição
    (empate padrão de competição); barras aluno × turma por grupo de tarefas e por tarefa.
 
