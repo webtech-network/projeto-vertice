@@ -46,22 +46,27 @@ updated: 2026-12-09
 
 ### Professor
 
-A aba **começa pela distribuição dos pontos por grupo de tarefas** (barra por grupo, pendentes
-hachurados, legenda "Grupos de tarefas:") e, no mesmo cartão, os botões **Atualizar dados** (à
-esquerda) e **Gerar PDF**. *Atualizar dados* refaz a leitura no Canvas ignorando o cache do
-servidor (`GET .../grades?refresh=1` → `invalidateUserCanvasCache` do prefixo
-`courseGrades:<curso>`) e atualiza a consulta no cliente (`refreshCourseGrades`).
+A aba **começa pelo cartão "Distribuição de Pontos"** (barra por grupo de tarefas, pendentes
+hachurados, legenda "Grupos de tarefas:"). No **canto superior direito do cartão** ficam, nesta
+ordem: **Estatísticas gerais** (alterna a caixa de estatísticas; `aria-pressed`), **Atualizar dados**
+e **Gerar PDF**. *Atualizar dados* refaz a leitura no Canvas ignorando o cache do servidor
+(`GET .../grades?refresh=1` → `invalidateUserCanvasCache` do prefixo `courseGrades:<curso>`) e
+atualiza a consulta no cliente (`refreshCourseGrades`).
 
-Logo abaixo, a caixa colapsável **Estatísticas gerais** (aberta por padrão; opção "Só alunos
-ativos" sempre visível no cabeçalho — **inativo** = matrícula `inactive` no Canvas **ou** nota > 0 em
-menos da metade das tarefas lançadas): média atual, mediana, quantos já atingiram / dependem dos
-pendentes / não atingiram 60 %, **curva normal** das notas (histograma + normal ajustada por
-média e desvio-padrão populacional, com marca do corte de 60 %; sem curva com menos de 2 alunos ou
-sem dispersão), **3 maiores e 3 menores notas** (nomes abrem a análise individual) e **tarefas com
-lançamento de notas pendente** (nenhuma nota lançada, ou alunos ainda sem nota). Não há mais caixas
-de "médias por atividade" nem de "mais atividades sem nota" na visão geral.
+A caixa **Estatísticas gerais** (exibida por padrão, aparece logo abaixo do cartão; opção "Só alunos
+ativos" no cabeçalho — **inativo** = matrícula `inactive` no Canvas **ou** nota > 0 em menos da metade
+das tarefas lançadas; o recorte também vale para as médias da sub-aba Atividades) traz: média atual,
+mediana, quantos já atingiram / dependem dos pendentes / não atingiram 60 %, **curva normal** das
+notas (histograma + normal ajustada por média e desvio-padrão populacional, com marca do corte de
+60 %; sem curva com menos de 2 alunos ou sem dispersão), **3 maiores e 3 menores notas** (nomes abrem
+a análise individual) e **tarefas com lançamento de notas pendente** (nenhuma nota lançada, ou alunos
+ainda sem nota). Não há caixas de "médias por atividade" nem de "mais atividades sem nota" na visão
+geral.
 
-Sub-abas, **cada uma com filtros independentes**:
+As sub-páginas ficam num **controle de abas** (`tab-folder`, o mesmo do workspace do curso) com o
+conteúdo — filtros incluídos — **dentro do painel da aba**.
+
+Abas **Alunos, Atividades e Análise individual**, cada uma com filtros independentes:
 
 1. **Alunos** — filtros: busca por nome, **grupo de tarefas** (recorta a consolidação da sub-aba:
    totais, máximo, corte de 60 % e situação passam a ser do grupo — `scopeToGroup`), **grupo de

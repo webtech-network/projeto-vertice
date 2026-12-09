@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
+  BarChart3,
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
@@ -102,9 +103,10 @@ export default function GradesTeacherView({
       <div className="gr-card">
         <div className="gr-card-head">
           <div>
-            <h3>Distribuição dos {fmt(c.totalMax)} pontos por grupo de tarefas</h3>
+            <h3>Distribuição de Pontos</h3>
             <p className="gr-sub" style={{ marginBottom: 0 }}>
-              {c.students.length} alunos · {fmt(c.releasedMax)} de {fmt(c.totalMax)} pontos já lançados · aprovação com{' '}
+              {fmt(c.totalMax)} pontos por grupo de tarefas · {c.students.length} alunos · {fmt(c.releasedMax)} de{' '}
+              {fmt(c.totalMax)} pontos já lançados · aprovação com{' '}
               {fmt(c.aprov)} pts ({APROV_PCT}%) ·{' '}
               {c.scope === 'sis'
                 ? 'somente tarefas marcadas para sincronização com o SIS'
@@ -113,6 +115,17 @@ export default function GradesTeacherView({
             </p>
           </div>
           <div className="gr-actions">
+            <button
+              type="button"
+              className={`btn ${statsOpen ? 'btn-primary' : 'btn-secondary'}`}
+              aria-pressed={statsOpen}
+              aria-controls="gr-stats-body"
+              onClick={() => setStatsOpen((v) => !v)}
+              title={statsOpen ? 'Ocultar as estatísticas gerais' : 'Exibir as estatísticas gerais'}
+            >
+              <BarChart3 size={16} strokeWidth={1.8} aria-hidden="true" />
+              Estatísticas gerais
+            </button>
             <button
               type="button"
               className="btn btn-secondary"
@@ -137,24 +150,15 @@ export default function GradesTeacherView({
         <DistBar groups={c.groups} groupMax={c.groupMax} pendingByGroup={c.pendingByGroup} />
       </div>
 
+      {statsOpen && (
       <section className="gr-card gr-stats" aria-label="Estatísticas gerais">
         <div className="gr-stats-head">
-          <button
-            type="button"
-            className="group-toggle-btn"
-            aria-expanded={statsOpen}
-            aria-controls="gr-stats-body"
-            onClick={() => setStatsOpen((v) => !v)}
-          >
-            {statsOpen ? <ChevronDown size={16} strokeWidth={2} /> : <ChevronRight size={16} strokeWidth={2} />}
-            <strong>Estatísticas gerais</strong>
-          </button>
+          <h3 style={{ margin: 0 }}>Estatísticas gerais</h3>
           <label className="gr-filter-check">
             <input type="checkbox" checked={onlyActive} onChange={(e) => setOnlyActive(e.target.checked)} />
             Só alunos ativos
           </label>
         </div>
-        {statsOpen && (
           <div id="gr-stats-body" className="gr-stats-body">
             {inactive.length > 0 && (
               <p className="gr-inline-note">
@@ -206,26 +210,34 @@ export default function GradesTeacherView({
               )}
             </div>
           </div>
-        )}
       </section>
+      )}
 
-      <div className="gr-subtabs" role="tablist" aria-label="Visões das notas">
-        {SUBTABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            aria-selected={sub === t.key}
-            onClick={() => handleSubtabChange(t.key)}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div className="gr-folder">
+        <div className="tab-folder" role="tablist" aria-label="Visões das notas">
+          {SUBTABS.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              id={`gr-tab-${t.key}`}
+              aria-selected={sub === t.key}
+              aria-controls="gr-tabpanel"
+              className={`tab-folder-btn${sub === t.key ? ' active' : ''}`}
+              onClick={() => handleSubtabChange(t.key)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <div className="tab-folder-panel" role="tabpanel" id="gr-tabpanel" aria-labelledby={`gr-tab-${sub}`}>
+          {sub === 'alunos' && <StudentsPage c={c} courseId={courseId} onOpen={openStudent} />}
+          {sub === 'atividades' && <ActivitiesPage c={c} pool={pool} />}
+          {sub === 'aluno' && (
+            <StudentAnalysisPage c={c} pool={pool} selectedId={selected} onSelect={setSelected} />
+          )}
+        </div>
       </div>
-
-      {sub === 'alunos' && <StudentsPage c={c} courseId={courseId} onOpen={openStudent} />}
-      {sub === 'atividades' && <ActivitiesPage c={c} pool={pool} />}
-      {sub === 'aluno' && <StudentAnalysisPage c={c} pool={pool} selectedId={selected} onSelect={setSelected} />}
     </div>
   );
 }
