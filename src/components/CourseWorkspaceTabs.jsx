@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { NotebookText, ListChecks, Mail, Users, Maximize2, Files, Award, GripVertical } from 'lucide-react';
+import { NotebookText, ListChecks, Mail, Users, Maximize2, Files, Award, GripVertical, GraduationCap } from 'lucide-react';
 import CourseNoteEditor from './CourseNoteEditor';
 import AssignmentsTable from './AssignmentsTable';
 import dynamic from 'next/dynamic';
@@ -27,6 +27,7 @@ import {
   useConfiguredAiIntegrationsQuery,
   useCourseAssignmentsQuery,
   useCourseFilesQuery,
+  useCourseGradesQuery,
   useCourseMessagesQuery,
   useCourseStudentsQuery,
 } from '@/lib/query/canvasQueries';
@@ -36,11 +37,13 @@ import {
 const ComposeMessage = dynamic(() => import('./ComposeMessage'));
 const StudentReport = dynamic(() => import('./StudentReport'));
 const CourseFiles = dynamic(() => import('./CourseFiles'));
+const CourseGrades = dynamic(() => import('./CourseGrades'));
 
 const TABS = [
   { key: 'notas-aluno', label: 'Notas', Icon: Award },
   { key: 'notas', label: 'Anotações', Icon: NotebookText },
   { key: 'atividades', label: 'Atividades', Icon: ListChecks },
+  { key: 'consolidacao', label: 'Notas', Icon: GraduationCap },
   { key: 'mensagens', label: 'Mensagens', Icon: Mail },
   { key: 'alunos', label: 'Alunos', Icon: Users },
   { key: 'arquivos', label: 'Arquivos', Icon: Files },
@@ -87,6 +90,9 @@ export default function CourseWorkspaceTabs({
   const canSeeStudentGrades = rolesFeatureEnabled
     ? rolesLoaded && (role === 'student' || role === 'observer') && can('viewGrades')
     : rolesLoaded && isStudentView;
+  const canSeeTeacherGrades = rolesFeatureEnabled
+    ? rolesLoaded && (role === 'teacher' || role === 'ta') && can('viewGrades')
+    : rolesLoaded && !isStudentView;
 
   const [tabsOrder, setTabsOrder] = useState(DEFAULT_COURSE_TABS_ORDER);
   const [draggedKey, setDraggedKey] = useState(null);
@@ -116,6 +122,7 @@ export default function CourseWorkspaceTabs({
       if (!rolesLoaded) return orderedTabs.filter((t) => t.key === 'notas');
       return orderedTabs.filter((t) => {
         if (t.key === 'notas-aluno') return canSeeStudentGrades;
+        if (t.key === 'consolidacao') return canSeeTeacherGrades;
         if (t.key === 'mensagens') return can('viewMessages');
         if (t.key === 'alunos') return can('viewStudents');
         return true;
@@ -124,10 +131,11 @@ export default function CourseWorkspaceTabs({
     const hideTeacherTabs = isStudentView || !rolesLoaded;
     return orderedTabs.filter((t) => {
       if (t.key === 'notas-aluno') return canSeeStudentGrades;
+      if (t.key === 'consolidacao') return canSeeTeacherGrades;
       if (hideTeacherTabs && t.key === 'alunos') return false;
       return true;
     });
-  }, [orderedTabs, rolesFeatureEnabled, rolesLoaded, can, isStudentView, canSeeStudentGrades]);
+  }, [orderedTabs, rolesFeatureEnabled, rolesLoaded, can, isStudentView, canSeeStudentGrades, canSeeTeacherGrades]);
 
   function reorderTabs(sourceKey, targetKey) {
     if (!sourceKey || !targetKey || sourceKey === targetKey) return;
@@ -176,6 +184,14 @@ export default function CourseWorkspaceTabs({
   // Visão de aluno: a lista traz a própria entrega (nota) e "Mensagem" abre o
   // compose com o assunto da atividade e os professores já escolhidos.
   const [composeDraft, setComposeDraft] = useState(null); // { subject, recipients, token } | null
+  // Visão de professor: clicar em "Ver notas" na aba Alunos abre a aba Notas
+  // já posicionada em "Análise do aluno" para aquele aluno.
+  const [gradesFocus, setGradesFocus] = useState(null); // { studentId, token } | null
+
+  function handleOpenStudentGrades(studentId) {
+    setGradesFocus((prev) => ({ studentId, token: (prev?.token ?? 0) + 1 }));
+    setTab('consolidacao');
+  }
 
   const assignmentsQuery = useCourseAssignmentsQuery(courseId, {
     enabled: tab === 'atividades' && (!rolesFeatureEnabled || rolesLoaded),
@@ -184,6 +200,13 @@ export default function CourseWorkspaceTabs({
   const assignments = {
     data: assignmentsQuery.data ?? [],
     loading: cacheStatus(assignmentsQuery).initialLoading,
+  };
+
+  const gradesQuery = useCourseGradesQuery(courseId, { enabled: tab === 'consolidacao' && canSeeTeacherGrades });
+  const grades = {
+    data: gradesQuery.data ?? null,
+    loading: cacheStatus(gradesQuery).initialLoading,
+    error: gradesQuery.data ? null : (gradesQuery.error?.message ?? null),
   };
 
   const studentsQuery = useCourseStudentsQuery(courseId, { enabled: tab === 'alunos' && canSeeStudents });
@@ -335,6 +358,18 @@ export default function CourseWorkspaceTabs({
             />
           ))}
 
+        {tab === 'consolidacao' &&
+          canSeeTeacherGrades &&
+          (grades.loading && !grades.data ? (
+            <p className="lede">Carregando notas…</p>
+          ) : grades.error ? (
+            <p className="alert alert-error" role="alert">
+              {grades.error}
+            </p>
+          ) : (
+            <CourseGrades data={grades.data} courseName={courseCode} focusStudent={gradesFocus} />
+          ))}
+
         {tab === 'arquivos' &&
           (files.loading && files.data.length === 0 ? (
             <p className="lede">Carregando arquivos…</p>
@@ -426,6 +461,7 @@ export default function CourseWorkspaceTabs({
               canViewAnalytics={canViewStudentAnalytics}
               canSendMessage={canSendMessage}
               canUseMessageAI={canUseMessageAI}
+              onOpenStudentGrades={canSeeTeacherGrades ? handleOpenStudentGrades : undefined}
             />
           ))}
       </div>

@@ -74,6 +74,8 @@ e `listMissingSubmissions()` (`GET /users/self/missing_submissions`, `include[]=
 mescladas por `deriveStudentTodoItems`; ver [ADR-0022](../decisions/0022-pendencias-do-aluno-todo-canvas.md).
 `listUserCoursesDetailed()` devolve `{ courses, roleErrors }` (papéis cuja busca falhou); `/api/canvas/courses` carimba `role_errors` em cada curso.
 
+**Notas (consolidação)**: `getMyCourseRole(courseId)` (`GET /courses/:id/enrollments?user_id=self`, `teacher` > `student` > outro), `listAssignmentGroups(courseId)` (`GET /courses/:id/assignment_groups`) e `listCourseSubmissions(courseId, { studentIds })` (`GET /courses/:id/students/submissions`, `student_ids[]=all|self`, `grouped` omitido = lista plana com `score`, `excused`, `workflow_state`). Assignment traz `post_to_sis`, `omit_from_final_grade`, `assignment_group_id`. Ver [course-grades.md](../capabilities/course-grades.md).
+
 **Favoritos**: `addCourseFavorite(courseId)`, `removeCourseFavorite(courseId)`.
 
 **Analytics (engajamento)**: `getStudentSummaries(courseId)` (uma linha por aluno, curso

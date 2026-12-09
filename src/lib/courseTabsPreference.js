@@ -5,6 +5,7 @@ export const DEFAULT_COURSE_TABS_ORDER = [
   'notas-aluno',
   'notas',
   'atividades',
+  'consolidacao',
   'mensagens',
   'alunos',
   'arquivos',

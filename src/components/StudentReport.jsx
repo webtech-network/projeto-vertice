@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { Download, Mail, Gauge, Columns3, ChevronsDownUp, ChevronsUpDown, ChevronDown, ChevronRight, UserX, ShieldAlert } from 'lucide-react';
+import { Download, Mail, Gauge, Columns3, ChevronsDownUp, ChevronsUpDown, ChevronDown, ChevronRight, UserX, ShieldAlert, GraduationCap } from 'lucide-react';
 import { ENROLLMENT_STATE_LABELS, quartiles, quartileColor, robustScaleMax, scoreColor } from '@/lib/studentReport';
 import { DEFAULT_WEIGHTS } from '@/lib/studentEngagement/scoring';
 import { computeClassRiskResults } from '@/lib/studentEngagement/computeClassRisk';
@@ -157,6 +157,7 @@ export default function StudentReport({
   canViewAnalytics = true,
   canSendMessage = true,
   canUseMessageAI = true,
+  onOpenStudentGrades,
 }) {
   const [query, setQuery] = useState('');
   const [messageStudent, setMessageStudent] = useState(null);
@@ -720,6 +721,17 @@ export default function StudentReport({
                             <Mail size={18} strokeWidth={1.8} />
                           </button>
                         )}
+                        {canViewAnalytics && onOpenStudentGrades && (
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-icon"
+                            title="Ver ficha de notas do aluno"
+                            aria-label={`Ver notas de ${row.name}`}
+                            onClick={() => onOpenStudentGrades(row.id)}
+                          >
+                            <GraduationCap size={18} strokeWidth={1.8} />
+                          </button>
+                        )}
                         {canViewAnalytics && (
                           <button
                             type="button"
@@ -748,6 +760,7 @@ export default function StudentReport({
                           summariesError={summaries.error}
                           riskResult={riskResult}
                           riskQuartiles={engagement.quartiles}
+                          onOpenStudentGrades={onOpenStudentGrades}
                         />
                       </td>
                     </tr>

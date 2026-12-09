@@ -1,0 +1,473 @@
+// PDF da consolidação de notas (jsPDF, A4 paisagem, marcadores + índice).
+// Carregado sob demanda por CourseGrades.jsx (import() no clique).
+// Especificação: specs/capabilities/course-grades.md.
+import { jsPDF } from 'jspdf';
+import { APROV_PCT, SIT, countBySituation, fmt, heatStep, itemMeanPct, mean, median, pct } from './consolidate';
+
+const W = 842;
+const H = 595;
+const M = 36;
+const CW = W - 2 * M;
+const BOT = H - M - 8;
+const INK = '#191919';
+const MUT = '#5f6670';
+const FAINT = '#8a919b';
+const LINE = '#e2e5ea';
+const SOFT = '#f0f2f5';
+const TURMA = '#9aa1ab';
+const BLUE = '#257de0';
+const CHART = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#7a5af8', '#0e9fbf', '#8a919b'];
+const SITC = { good: '#006c10', warn: '#8a5a00', crit: '#b42324' };
+const RAMP = ['#eef5fe', '#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd', '#1757ac', '#0e3d7e'];
+
+// Helvetica padrão do PDF cobre Latin-1 + alguns símbolos; o resto é descartado.
+const clean = (s) => String(s ?? '').replace(/[^ -ÿ–—‘’“”•…]/g, '');
+
+export async function generateGradesPdf(c, { courseName = '' } = {}) {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+  const teacher = c.role === 'teacher';
+  const gen = new Date(c.generated);
+  const genStr = gen.toLocaleDateString('pt-BR');
+  const title = `Consolidação de notas${courseName ? ` — ${courseName}` : ''}`;
+  const gcol = Object.fromEntries(c.groups.map((g) => [g.id, CHART[g.colorIndex % CHART.length]]));
+  const toc = [];
+  let y = M;
+
+  doc.setProperties({ title: clean(title), subject: `Notas consolidadas do Canvas em ${genStr}`, creator: 'Vértice' });
+
+  // ---- helpers ----
+  const fit = (t, w) => {
+    if (doc.getTextWidth(t) <= w) return t;
+    let n = t.length;
+    while (n > 1 && doc.getTextWidth(`${t.slice(0, n)}…`) > w) n--;
+    return `${t.slice(0, n).trimEnd()}…`;
+  };
+  function T(s, x, yy, o = {}) {
+    doc.setFont('helvetica', o.b ? 'bold' : 'normal');
+    doc.setFontSize(o.s || 9);
+    doc.setTextColor(o.c || INK);
+    let t = clean(s);
+    if (o.w) t = fit(t, o.w);
+    const op = {};
+    if (o.a) op.align = o.a;
+    if (o.angle) op.angle = o.angle;
+    doc.text(t, x, yy, op);
+  }
+  function para(s, x, yy, w, o = {}) {
+    doc.setFont('helvetica', o.b ? 'bold' : 'normal');
+    doc.setFontSize(o.s || 8.5);
+    const ls = doc.splitTextToSize(clean(s), w);
+    const lh = (o.s || 8.5) * 1.35;
+    ls.forEach((l, i) => T(l, x, yy + (i + 1) * lh - 2, { s: o.s || 8.5, c: o.c || MUT, b: o.b }));
+    return ls.length * lh;
+  }
+  const R = (x, yy, w, h, col) => {
+    if (w <= 0) return;
+    doc.setFillColor(col);
+    doc.rect(x, yy, w, h, 'F');
+  };
+  const VL = (x, y1, y2, col = INK, lw = 0.8) => {
+    doc.setDrawColor(col);
+    doc.setLineWidth(lw);
+    doc.line(x, y1, x, y2);
+  };
+  const HL = (x1, x2, yy, col = LINE, lw = 0.5) => {
+    doc.setDrawColor(col);
+    doc.setLineWidth(lw);
+    doc.line(x1, yy, x2, yy);
+  };
+  const newPage = () => {
+    doc.addPage();
+    y = M;
+    return doc.getNumberOfPages();
+  };
+  const mark = (t, level, parent, page) => {
+    const n = doc.outline.add(parent, clean(t), { pageNumber: page });
+    toc.push({ title: t, level, page });
+    return n;
+  };
+  function h1(t, sub, crumb) {
+    if (crumb) {
+      T(crumb, M, y + 8, { s: 8, c: FAINT });
+      y += 12;
+    }
+    T(t, M, y + 14, { s: 17, b: 1 });
+    y += 24;
+    if (sub) y += para(sub, M, y, CW) + 6;
+  }
+  const ensure = (h, redo) => {
+    if (y + h > BOT) {
+      newPage();
+      if (redo) redo();
+    }
+  };
+  const heatFill = (p) => RAMP[heatStep(p)];
+  const heatInk = (p) => (heatStep(p) >= 4 ? '#ffffff' : INK);
+  const scopeNote =
+    c.scope === 'sis'
+      ? 'Somente atividades marcadas para sincronização com o SIS.'
+      : 'Todas as atividades publicadas (nenhuma marcada para o SIS).';
+  const aprovNote = `Aprovação: ${fmt(c.aprov)} de ${fmt(c.totalMax)} pontos (${APROV_PCT}%). Atividades pendentes não entram no total.`;
+  const sorted = [...c.students].sort((a, b) => b.total - a.total);
+  const pool = c.students.filter((s) => s.active);
+  const reg = c.groups.filter((g) => c.released.some((i) => i.group === g.id));
+  const orderAct = reg.flatMap((g) => c.released.filter((i) => i.group === g.id));
+
+  function summary(kpis) {
+    doc.outline.add(null, 'Resumo', { pageNumber: 1 });
+    toc.push({ title: 'Resumo', level: 0, page: 1 });
+    T('Consolidação de notas', M, y + 26, { s: 26, b: 1 });
+    y += 40;
+    if (courseName) {
+      T(courseName, M, y + 4, { s: 12, c: MUT });
+      y += 18;
+    }
+    T(
+      `${teacher ? `${c.students.length} alunos · ` : ''}dados do Canvas em ${genStr} · ${fmt(c.releasedMax)} de ${fmt(c.totalMax)} pontos já lançados`,
+      M,
+      y + 4,
+      { s: 10, c: MUT },
+    );
+    y += 14;
+    T(teacher ? 'Estatísticas calculadas somente com alunos ativos.' : 'Suas notas no curso.', M, y + 4, {
+      s: 9,
+      c: FAINT,
+    });
+    y += 28;
+    const kw = (CW - (kpis.length - 1) * 10) / kpis.length;
+    kpis.forEach((k, i) => {
+      const x = M + i * (kw + 10);
+      doc.setDrawColor(LINE);
+      doc.setLineWidth(0.6);
+      doc.roundedRect(x, y, kw, 64, 5, 5, 'S');
+      T(k[0], x + 10, y + 16, { s: 8.5, c: MUT, w: kw - 20 });
+      T(k[1], x + 10, y + 42, { s: 24, b: 1 });
+      T(k[2], x + 10, y + 56, { s: 7.5, c: FAINT, w: kw - 20 });
+    });
+    y += 92;
+    T(`Distribuição dos ${fmt(c.totalMax)} pontos`, M, y, { s: 11, b: 1 });
+    y += 10;
+    let dx = M;
+    c.groups.forEach((g) => {
+      const w = (CW * c.groupMax[g.id]) / c.totalMax;
+      R(dx, y, w - 2, 28, gcol[g.id]);
+      if (w > 28) T(fmt(c.groupMax[g.id]), dx + (w - 2) / 2, y + 18, { s: 10, b: 1, c: '#ffffff', a: 'center' });
+      dx += w;
+    });
+    y += 44;
+    let lx = M;
+    c.groups.forEach((g) => {
+      const lab = `${g.name} · ${fmt(c.groupMax[g.id])} pts`;
+      R(lx, y - 7, 8, 8, gcol[g.id]);
+      T(lab, lx + 12, y, { s: 8.5, c: MUT });
+      lx += 18 + doc.getTextWidth(clean(lab)) + 16;
+      if (lx > W - M - 120) {
+        lx = M;
+        y += 14;
+      }
+    });
+    y += 26;
+    T('Como navegar', M, y, { s: 11, b: 1 });
+    y += 14;
+    y += para('Este PDF tem marcadores (painel de marcadores do leitor) e um índice clicável na página 2.', M, y, CW, {
+      s: 9,
+    });
+    y += 8;
+    para(`${scopeNote} ${aprovNote}`, M, y, CW, { s: 8, c: FAINT });
+  }
+
+  // índice reservado na página 2
+  function reserveIndex() {
+    newPage();
+    doc.outline.add(null, 'Índice', { pageNumber: 2 });
+    toc.push({ title: 'Índice', level: 0, page: 2 });
+  }
+
+  function cmpBar(x, yy, hw, label, nota, turma, sp, tp, color) {
+    const bw = hw - 250 - 34;
+    const bx = x + 250;
+    T(label, x, yy + 9, { s: 7.5, w: 128 });
+    T(nota, x + 178, yy + 9, { s: 7.5, b: 1, a: 'right' });
+    T(turma, x + 240, yy + 9, { s: 7.5, c: MUT, a: 'right' });
+    R(bx, yy + 2, bw, 5, SOFT);
+    if (sp != null) R(bx, yy + 2, (bw * Math.min(100, sp)) / 100, 5, color);
+    if (tp !== undefined) {
+      R(bx, yy + 8, bw, 3, SOFT);
+      R(bx, yy + 8, (bw * Math.min(100, tp ?? 0)) / 100, 3, TURMA);
+    }
+    VL(bx + bw * 0.6, yy + 1, yy + 12);
+    T(pct(sp), x + hw, yy + 9, { s: 7.5, b: 1, a: 'right' });
+    HL(x, x + hw, yy + 14, '#eceef2', 0.4);
+  }
+  function pHead(x, yy, hw, ttl, first, secondCol) {
+    T(ttl, x, yy + 8, { s: 10, b: 1 });
+    HL(x, x + hw, yy + 12, '#c9ced6', 0.8);
+    T(first, x, yy + 22, { s: 6.5, b: 1, c: FAINT });
+    T('Nota', x + 178, yy + 22, { s: 6.5, b: 1, c: FAINT, a: 'right' });
+    T(secondCol, x + 240, yy + 22, { s: 6.5, b: 1, c: FAINT, a: 'right' });
+    T(teacher ? 'Aluno × turma' : 'Aproveitamento', x + 250, yy + 22, { s: 6.5, b: 1, c: FAINT });
+    T('%', x + hw, yy + 22, { s: 6.5, b: 1, c: FAINT, a: 'right' });
+    return yy + 26;
+  }
+
+  // Bloco "análise do aluno" (usado por professor, 1 por aluno, e aluno, 1 só).
+  function studentPage(s, num, crumb, nAl) {
+    const pg = newPage();
+    mark(`${num} ${s.name}`, nAl ? 1 : 0, nAl ?? null, pg);
+    const rank = sorted.findIndex((x) => x.id === s.id) + 1;
+    const falta = Math.max(0, c.aprov - s.total);
+    T(crumb, M, y + 8, { s: 8, c: FAINT });
+    y += 12;
+    T(`${num} ${s.name}`, M, y + 18, { s: 18, b: 1, w: CW - 250 });
+    T(`${fmt(s.total, 1)} / ${fmt(c.releasedMax)}`, M + CW, y + 20, { s: 22, b: 1, a: 'right' });
+    y += 30;
+    T(SIT[s.sit].label, M, y + 8, { s: 9, b: 1, c: SITC[s.sit] });
+    T(
+      `${falta ? `Faltam ${fmt(falta)} pts para ${fmt(c.aprov)}${c.pendingMax > 0 ? ` · restam ${fmt(c.pendingMax)} pts a lançar` : ''}` : `Já superou ${fmt(c.aprov)} pontos`} · Máximo possível: ${fmt(s.max)}${teacher ? ` · Média da turma: ${fmt(mean(pool.map((x) => x.total)), 1)} · ${rank}º de ${c.students.length}` : ''}`,
+      M + 150,
+      y + 8,
+      { s: 8.5, c: MUT },
+    );
+    y += 13;
+    T(`Sem nota: ${s.missing.length ? s.missing.join(', ') : 'nenhuma atividade'}`, M, y + 8, { s: 8.5, c: MUT, w: CW });
+    y += 18;
+    const hw = (CW - 24) / 2;
+    const xa = M;
+    const xb = M + hw + 24;
+    const second = teacher ? 'Turma' : 'Valor';
+    let ya = pHead(xa, y, hw, 'Por grupo de atividades', 'Grupo', second);
+    reg.forEach((g) => {
+      const mx = c.releasedGroupMax[g.id];
+      const av = teacher ? mean(pool.map((x) => x.byGroup[g.id])) : mx;
+      cmpBar(
+        xa,
+        ya,
+        hw,
+        g.name,
+        `${fmt(s.byGroup[g.id])} / ${fmt(mx)}`,
+        teacher ? fmt(av) : fmt(mx),
+        (s.byGroup[g.id] / mx) * 100,
+        teacher ? (av / mx) * 100 : undefined,
+        gcol[g.id],
+      );
+      ya += 16;
+    });
+    let yb = pHead(xb, y, hw, 'Por atividade', 'Atividade', second);
+    // atividades podem exceder a página: continua numa nova, mantendo a coluna
+    c.released.forEach((i) => {
+      if (yb + 16 > BOT) {
+        newPage();
+        yb = pHead(xb, y, hw, 'Por atividade (cont.)', 'Atividade', second);
+      }
+      const v = s.sc(i.id);
+      const tp = teacher ? itemMeanPct(i, pool) : undefined;
+      cmpBar(
+        xb,
+        yb,
+        hw,
+        i.short,
+        `${v == null ? 'sem nota' : fmt(v)} / ${fmt(i.max)}`,
+        teacher ? fmt((tp * i.max) / 100) : fmt(i.max),
+        v == null ? null : (v / i.max) * 100,
+        tp,
+        gcol[i.group],
+      );
+      yb += 16;
+    });
+  }
+
+  // ================= montagem =================
+  if (teacher) {
+    const cnt = countBySituation(pool);
+    const tot = pool.map((s) => s.total);
+    summary([
+      ['Média atual', fmt(mean(tot), 1), `de ${fmt(c.releasedMax)} pts lançados`],
+      [
+        'Mediana',
+        fmt(median(tot), 1),
+        tot.length ? `mín. ${fmt(Math.min(...tot), 1)} · máx. ${fmt(Math.max(...tot), 1)}` : '—',
+      ],
+      ['Já atingiram 60%', String(cnt.good), 'alunos'],
+      ...(c.pendingMax > 0 ? [['Dependem dos pendentes', String(cnt.warn), `até ${fmt(c.aprov)} pts`]] : []),
+      ['Não alcançam 60%', String(cnt.crit), c.pendingMax > 0 ? 'nem com os pendentes' : 'notas finais'],
+    ]);
+    reserveIndex();
+
+    // 1. Notas por aluno
+    let pg = newPage();
+    mark('1. Notas por aluno', 0, null, pg);
+    h1('1. Notas por aluno', 'Ordenado pelo total. A barra mostra a composição dos pontos por grupo; a linha vertical marca o corte de aprovação.');
+    const nb = { x: M + 180, w: 130 };
+    const ncols = [...reg.map((g) => [g.name, g.id]), ['Total', 'total']];
+    const nx0 = M + 318;
+    const nw = Math.min(44, (M + 580 - nx0) / ncols.length);
+    const head1 = () => {
+      T('Aluno', M, y + 8, { s: 7.5, b: 1, c: MUT });
+      T('Composição', nb.x, y + 8, { s: 7.5, b: 1, c: MUT });
+      ncols.forEach((col, i) => T(col[0], nx0 + (i + 1) * nw, y + 8, { s: 7, b: 1, c: MUT, a: 'right', w: nw - 2 }));
+      T('Situação', M + 600, y + 8, { s: 7.5, b: 1, c: MUT });
+      T('Sem nota', M + CW, y + 8, { s: 7.5, b: 1, c: MUT, a: 'right' });
+      y += 13;
+      HL(M, M + CW, y - 2, '#c9ced6', 0.8);
+    };
+    head1();
+    sorted.forEach((s) => {
+      ensure(22, head1);
+      T(s.name + (s.active ? '' : ' (inativo)'), M, y + 13, { s: 8, c: s.active ? INK : FAINT, w: 176 });
+      R(nb.x, y + 5, nb.w, 10, SOFT);
+      let sx = nb.x;
+      c.groups.forEach((g) => {
+        const w = (nb.w * s.byGroup[g.id]) / c.totalMax;
+        R(sx, y + 5, w, 10, gcol[g.id]);
+        sx += w;
+      });
+      VL(nb.x + nb.w * (c.aprov / c.totalMax), y + 2, y + 18);
+      ncols.forEach((col, i) => {
+        const v = col[1] === 'total' ? s.total : s.byGroup[col[1]];
+        T(fmt(v), nx0 + (i + 1) * nw, y + 13, { s: 8.5, b: col[1] === 'total', a: 'right' });
+      });
+      T(SIT[s.sit].label, M + 600, y + 13, { s: 8, b: 1, c: SITC[s.sit], w: 120 });
+      T(s.missing.length ? String(s.missing.length) : '—', M + CW, y + 13, { s: 8.5, a: 'right', c: MUT });
+      HL(M, M + CW, y + 21);
+      y += 22;
+    });
+
+    // 2. Atividades
+    pg = newPage();
+    const nAtiv = mark('2. Atividades', 0, null, pg);
+    mark('2.1 Mapa de desempenho por atividade', 1, nAtiv, pg);
+    h1('2.1 Mapa de desempenho por atividade', 'Percentual da nota máxima de cada atividade (entre parênteses, o valor em pontos). Quanto mais escuro, melhor. Cinza = sem nota.', '2. Atividades');
+    {
+      const nameW = 150;
+      const cw = Math.min(30, (CW - nameW) / Math.max(1, orderAct.length));
+      const rh = 18;
+      const perPage = Math.max(1, Math.floor((CW - nameW) / cw));
+      // quebra horizontal: blocos de atividades que cabem na largura (cw fixo)
+      for (let start = 0; start < orderAct.length; start += perPage) {
+        const cols = orderAct.slice(start, start + perPage);
+        if (start > 0) {
+          newPage();
+          h1('2.1 Mapa de desempenho (cont.)', null, '2. Atividades');
+        }
+        y += 6;
+        cols.forEach((i, k) => T(`${i.short} (${fmt(i.max)})`, M + nameW + k * cw + cw / 2 - 2, y + 54, { s: 6.5, c: MUT, angle: 55 }));
+        // faixa de grupo
+        let gx = M + nameW;
+        reg.forEach((g) => {
+          const n = cols.filter((i) => i.group === g.id).length;
+          if (!n) return;
+          R(gx + 1, y + 6, cw * n - 2, 3, gcol[g.id]);
+          gx += cw * n;
+        });
+        y += 62;
+        sorted.forEach((s) => {
+          if (y + rh > BOT - 20) {
+            newPage();
+            y += 6;
+          }
+          T(s.name, M, y + 12, { s: 8, w: nameW - 8, c: s.active ? INK : FAINT });
+          cols.forEach((i, k) => {
+            const v = s.sc(i.id);
+            const x = M + nameW + k * cw;
+            if (v == null) {
+              R(x + 1, y + 1, cw - 2, rh - 2, SOFT);
+              T('—', x + cw / 2, y + 12, { s: 7, c: FAINT, a: 'center' });
+            } else {
+              const p = (v / i.max) * 100;
+              R(x + 1, y + 1, cw - 2, rh - 2, heatFill(p));
+              T(fmt(v, 1), x + cw / 2, y + 12, { s: 6.5, c: heatInk(p), a: 'center' });
+            }
+          });
+          y += rh;
+        });
+        HL(M, M + CW, y + 2, '#c9ced6', 0.8);
+        T('Média %', M, y + 14, { s: 8, b: 1 });
+        cols.forEach((i, k) => T(pct(itemMeanPct(i, pool)), M + nameW + k * cw + cw / 2, y + 14, { s: 6.5, c: MUT, a: 'center' }));
+        y += 22;
+      }
+    }
+    pg = newPage();
+    mark('2.2 Média da turma por atividade', 1, nAtiv, pg);
+    h1('2.2 Média da turma por atividade', 'Média em % da nota máxima (sem nota conta como zero). A marca vertical indica 60%.', '2. Atividades');
+    {
+      const bx = M + 385;
+      const bw = 250;
+      const px = M + 690;
+      const hd = () => {
+        T('Atividade', M, y + 8, { s: 7.5, b: 1, c: MUT });
+        T('Valor (pts)', M + 300, y + 8, { s: 7.5, b: 1, c: MUT, a: 'right' });
+        T('Média (pts)', M + 370, y + 8, { s: 7.5, b: 1, c: MUT, a: 'right' });
+        T('Média em % (marca = 60%)', bx, y + 8, { s: 7.5, b: 1, c: MUT });
+        T('%', px, y + 8, { s: 7.5, b: 1, c: MUT, a: 'right' });
+        y += 13;
+        HL(M, M + CW, y - 2, '#c9ced6', 0.8);
+      };
+      hd();
+      orderAct.forEach((i) => {
+        ensure(22, hd);
+        const m = itemMeanPct(i, pool);
+        const sem = pool.filter((s) => s.sc(i.id) == null).length;
+        T(i.name, M, y + 13, { s: 8.5, w: 250 });
+        T(fmt(i.max), M + 300, y + 13, { s: 8.5, a: 'right' });
+        T(fmt((m * i.max) / 100), M + 370, y + 13, { s: 8.5, b: 1, a: 'right' });
+        R(bx, y + 5, bw, 10, SOFT);
+        R(bx, y + 5, (bw * Math.min(100, m)) / 100, 10, gcol[i.group]);
+        VL(bx + bw * 0.6, y + 2, y + 18);
+        T(pct(m), px, y + 13, { s: 8.5, b: 1, a: 'right' });
+        if (sem) T(`${sem} sem nota`, px + 8, y + 13, { s: 7, c: FAINT });
+        HL(M, M + CW, y + 21);
+        y += 22;
+      });
+    }
+
+    // 3. Análise individual
+    pg = doc.getNumberOfPages() + 1;
+    const nAl = mark('3. Análise individual', 0, null, pg);
+    [...c.students]
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+      .forEach((s, si) => studentPage(s, `3.${si + 1}`, `3. Análise individual / 3.${si + 1}`, nAl));
+  } else {
+    const s = c.students[0];
+    summary([
+      ['Seu total', fmt(s.total, 1), `de ${fmt(c.releasedMax)} pts lançados`],
+      ['Situação', SIT[s.sit].label, `corte: ${fmt(c.aprov)} pts`],
+      ['Máximo possível', fmt(s.max), c.pendingMax > 0 ? `${fmt(c.pendingMax)} pts a lançar` : 'notas finais'],
+    ]);
+    reserveIndex();
+    studentPage(s, '1', 'Minhas notas', null);
+  }
+
+  // ================= índice (página 2) + rodapés =================
+  doc.setPage(2);
+  y = M;
+  h1('Índice', 'Clique em um item para ir à página. Os mesmos itens estão nos marcadores do leitor de PDF.');
+  {
+    const colW = (CW - 24) / 2;
+    const y0 = y;
+    let col = 0;
+    let yy = y0;
+    toc
+      .filter((t) => t.title !== 'Índice')
+      .forEach((t) => {
+        if (yy > BOT - 8 && col === 0) {
+          col = 1;
+          yy = y0;
+        }
+        const x = M + col * (colW + 24) + t.level * 14;
+        const w = colW - t.level * 14;
+        T(t.title, x, yy + 10, { s: t.level === 0 ? 9.5 : 8.5, b: t.level === 0, w: w - 30, c: t.level === 0 ? INK : MUT });
+        T(String(t.page), x + w, yy + 10, { s: 8.5, c: MUT, a: 'right' });
+        doc.link(x, yy, w, 13, { pageNumber: t.page });
+        yy += t.level === 0 ? 17 : 14;
+      });
+  }
+  const n = doc.getNumberOfPages();
+  for (let i = 2; i <= n; i++) {
+    doc.setPage(i);
+    HL(M, M + CW, H - M + 6, LINE, 0.5);
+    T(title, M, H - M + 17, { s: 7.5, c: FAINT, w: CW - 80 });
+    T(`Página ${i} de ${n}`, M + CW, H - M + 17, { s: 7.5, c: FAINT, a: 'right' });
+  }
+  doc.setPage(1);
+  doc.save(`notas-${(courseName || 'curso').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${gen.toISOString().slice(0, 10)}.pdf`);
+}

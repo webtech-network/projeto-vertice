@@ -19,6 +19,7 @@ export const canvasKeys = {
   assignmentsWithSubmission: (courseId) => ['canvas', 'courses', String(courseId), 'assignments', 'submission'],
   recipients: (courseId) => ['canvas', 'courses', String(courseId), 'recipients'],
   courseMessages: (courseId) => ['canvas', 'courses', String(courseId), 'messages'],
+  courseGrades: (courseId) => ['canvas', 'courses', String(courseId), 'grades'],
   courseFiles: (courseId) => ['canvas', 'courses', String(courseId), 'files'],
   groupCategories: (courseId) => ['canvas', 'courses', String(courseId), 'group-categories'],
   categoryGroups: (courseId, categoryId) => [
@@ -93,6 +94,10 @@ export const fetchCourseMessages = (courseId) =>
 // { files, loadError? }
 export const fetchCourseFiles = (courseId) =>
   fetchJson(`/api/canvas/courses/${courseId}/files`, 'Falha ao carregar os arquivos deste curso.');
+
+// { role, scope?, groups?, items?, students?, generated? } — o papel vem do servidor.
+export const fetchCourseGrades = (courseId) =>
+  fetchJson(`/api/canvas/courses/${courseId}/grades`, 'Falha ao carregar as notas do curso.');
 
 export const fetchGroupCategories = (courseId) =>
   fetchJson(`/api/canvas/courses/${courseId}/group-categories`, 'Falha ao carregar os conjuntos de grupos.').then(
@@ -207,6 +212,15 @@ export function useCourseFilesQuery(courseId, { enabled = true } = {}) {
   return useQuery({
     queryKey: canvasKeys.courseFiles(courseId),
     queryFn: () => fetchCourseFiles(courseId),
+    staleTime: STALE.volatile,
+    enabled: Boolean(courseId) && enabled,
+  });
+}
+
+export function useCourseGradesQuery(courseId, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: canvasKeys.courseGrades(courseId),
+    queryFn: () => fetchCourseGrades(courseId),
     staleTime: STALE.volatile,
     enabled: Boolean(courseId) && enabled,
   });

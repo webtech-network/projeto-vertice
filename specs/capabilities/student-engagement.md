@@ -16,7 +16,9 @@ updated: 2026-09-17
 - **Situação do Aluno** (`StudentEngagementDashboard.jsx`): aberto pelo botão gauge na coluna
   Ações de `StudentReport.jsx` (um aberto por vez). Gauges semicírculo (tempo de acesso, nota
   atual, atividades entregues, último acesso — espectro verde→vermelho contínuo), donut de
-  atrasos e barras page_views/participations vs média da turma.
+  atrasos e barras page_views/participations vs média da turma. Tanto a coluna Ações da linha quanto
+  o cabeçalho do painel expandido oferecem o botão **Ver ficha de notas**, que abre a aba **Notas**
+  ([course-grades.md](course-grades.md)) já posicionada em **Análise do aluno** para aquele aluno.
 - **Nível de Risco** (coluna entre Status e Última atividade): só roda quando o professor clica
   "Analisar risco de evasão". `computeClassRiskResults` → dimensões normalizadas
   (`desempenho`, `entrega`, `acesso` em 0-100) → índice composto (pesos iguais fixos,
