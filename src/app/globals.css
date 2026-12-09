@@ -6475,16 +6475,19 @@ tr.is-expanded .quiz-review-title {
 .gr-badge.warn { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
 .gr-badge.crit { color: var(--err); background: var(--err-bg); border-color: var(--err); }
 .gr-badge.muted { color: var(--ink-soft); border-color: var(--line); font-weight: 500; }
-.gr-heat { border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.gr-heat th, .gr-heat td { padding: 0; border: 0; }
-.gr-heat th { font-size: 0.7rem; color: var(--ink-soft); font-weight: 600; text-align: center; vertical-align: bottom; background: none; }
-.gr-heat th.rot { height: 100px; white-space: nowrap; padding: 0 0 6px; }
-.gr-heat th.rot span { display: inline-block; transform: rotate(-55deg); transform-origin: left bottom; width: 14px; margin-left: 14px; text-align: left; }
-.gr-heat td.name { padding: 0 0.6rem 0 0; font-size: 0.78rem; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid var(--line); }
-.gr-grouphead { border-bottom: 3px solid; font-size: 0.7rem !important; }
-.gr-cell { width: 44px; min-width: 44px; height: 26px; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; margin: 1px; border-radius: 3px; cursor: default; }
+.gr-heat { border-collapse: separate; border-spacing: 4px 2px; font-variant-numeric: tabular-nums; width: max-content; min-width: 100%; }
+.gr-heat th, .gr-heat td { padding: 0; border: 0; background: none; }
+.gr-heat thead th { text-transform: none; letter-spacing: 0; font-size: 0.76rem; color: var(--ink-soft); font-weight: 600; text-align: center; vertical-align: bottom; }
+.gr-heat th.gr-heat-corner { text-align: left; padding: 0.45rem 0.6rem 0.45rem 0.2rem; color: var(--ink-soft); font-size: 0.74rem; }
+.gr-heat th.gr-act-head { min-width: 82px; max-width: 120px; padding: 0.45rem 0.35rem; vertical-align: bottom; line-height: 1.25; }
+.gr-heat .gr-act-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--ink); font-weight: 600; font-size: 0.75rem; word-break: break-word; }
+.gr-heat .gr-act-max { display: block; margin-top: 0.15rem; font-size: 0.68rem; font-weight: 500; color: var(--ink-soft); }
+.gr-heat td.name { padding: 0.25rem 0.75rem 0.25rem 0.2rem; font-size: 0.8rem; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid var(--line); }
+.gr-heat th.gr-grouphead { border-bottom: 3px solid; font-size: 0.74rem; font-weight: 650; color: var(--ink); padding: 0.45rem 0.6rem 0.35rem; white-space: nowrap; }
+.gr-cell { width: 100%; min-width: 56px; height: 28px; display: flex; align-items: center; justify-content: center; font-size: 0.76rem; font-weight: 600; border-radius: 4px; cursor: default; }
 .gr-cell.null { background: var(--paper); background-image: repeating-linear-gradient(45deg, var(--hatch) 0 3px, transparent 3px 7px); color: var(--ink-soft); }
-.gr-heat tfoot td { font-size: 0.7rem; color: var(--ink-soft); text-align: center; padding-top: 6px; }
+.gr-heat tfoot td { font-size: 0.76rem; color: var(--ink-soft); text-align: center; padding-top: 0.45rem; }
+.gr-heat tfoot td.name { text-align: left; color: var(--ink); }
 .gr-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 1rem; }
 .gr-bars .r { display: grid; grid-template-columns: minmax(90px, 170px) 76px 52px 1fr 48px; gap: 0.6rem; align-items: center; padding: 0.25rem 0; font-size: 0.84rem; }
 .gr-bars .r.hd { font-size: 0.7rem; font-weight: 600; color: var(--ink-soft); border-bottom: 1px solid var(--line); padding: 0 0 0.2rem; margin-bottom: 0.15rem; }

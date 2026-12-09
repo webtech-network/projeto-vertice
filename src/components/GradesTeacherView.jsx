@@ -545,12 +545,11 @@ function ActivitiesView({ c, pool, students, groupFilter }) {
                 ))}
               </tr>
               <tr>
-                <th />
+                <th className="gr-heat-corner">Aluno</th>
                 {order.map((i) => (
-                  <th key={i.id} className="rot">
-                    <span>
-                      {i.short} ({fmt(i.max)})
-                    </span>
+                  <th key={i.id} className="gr-act-head" title={`${i.name} (${fmt(i.max)} pts)`}>
+                    <span className="gr-act-title">{i.short}</span>
+                    <span className="gr-act-max">{fmt(i.max)} pts</span>
                   </th>
                 ))}
               </tr>
