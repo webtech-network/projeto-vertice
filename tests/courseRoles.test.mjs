@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { deriveAppRolesFromEnrollments } from '../src/lib/courseRoles.js';
+import {
+  deriveAppRolesFromEnrollments,
+  mergeRolesMetadata,
+  rolesAreStale,
+  resolveViewRole,
+  buildRolesPatch,
+  ROLES_MAX_AGE_MS,
+} from '../src/lib/courseRoles.js';
 
 test('lista vazia ou ausente não gera papéis', () => {
   assert.deepEqual(deriveAppRolesFromEnrollments([]), { roles: [], primaryRole: null });
@@ -22,8 +29,6 @@ test('tipos desconhecidos e itens inválidos são ignorados', () => {
   const r = deriveAppRolesFromEnrollments([{ type: 'Foo' }, null, {}]);
   assert.deepEqual(r, { roles: [], primaryRole: null });
 });
-
-import { mergeRolesMetadata, rolesAreStale, resolveViewRole, ROLES_MAX_AGE_MS } from '../src/lib/courseRoles.js';
 
 test('mergeRolesMetadata: consulta falha preserva papéis existentes', () => {
   const existing = { base_url: 'x', roles: ['teacher'], primary_role: 'teacher', roles_checked_at: 'antigo' };
@@ -64,8 +69,7 @@ test('resolveViewRole: só aluno é fixo; professor alterna e respeita preferên
   assert.equal(resolveViewRole({ status: { roles: ['teacher', 'student'], primaryRole: 'student' }, storedRole: null }).viewRole, 'student');
 });
 
-test('buildRolesPatch traz só as chaves de papéis e mergeRolesMetadata preserva o resto', async () => {
-  const { buildRolesPatch, mergeRolesMetadata } = await import('../src/lib/courseRoles.js');
+test('buildRolesPatch traz só as chaves de papéis e mergeRolesMetadata preserva o resto', () => {
   const fresh = {
     roles: ['teacher'],
     primaryRole: 'teacher',

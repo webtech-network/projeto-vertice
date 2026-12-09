@@ -27,7 +27,7 @@ export function resolveRecipients(requested, allowedIds) {
     return { ok: false, status: 400, error: 'Escolha ao menos um destinatário.' };
   }
   const ids = [...new Set(requested.map(String))];
-  const allowed = allowedIds instanceof Set ? allowedIds : new Set(allowedIds);
+  const allowed = new Set(Array.from(allowedIds || [], String));
   if (ids.some((id) => !allowed.has(id))) {
     return { ok: false, status: 403, error: 'Destinatário não permitido neste curso.' };
   }

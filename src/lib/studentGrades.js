@@ -107,13 +107,7 @@ function itemPriorityWeight(assignment) {
  *   soma <= 100 se nenhuma fechar exatamente), priorizando atividades não omitidas
  *   e já corrigidas/entregues.
  */
-export function selectSmart100Points(eligibleAssignments = [], targetPoints = 100) {
-  const items = eligibleAssignments.filter((a) => !isExcludedQuiz(a) && toUnits(a?.points_possible) > 0);
-  if (items.length === 0) {
-    return { selectedIds: [], totalPossible: 0, exactMatch: false };
-  }
-
-  const targetUnits = toUnits(targetPoints);
+function runSubsetSelection(items, targetUnits) {
   const itemUnits = items.map((a) => toUnits(a.points_possible));
   const totalUnits = itemUnits.reduce((acc, u) => acc + u, 0);
 
@@ -134,12 +128,9 @@ export function selectSmart100Points(eligibleAssignments = [], targetPoints = 10
 
   // dp[s] = melhor prioridade acumulada para atingir exatamente a soma `s`, ou -1 se inalcançável
   const dp = new Array(T + 1).fill(-1);
-  const parentSum = new Int32Array(T + 1).fill(-1);
-  const chosenIdx = new Int32Array(T + 1).fill(-1);
   dp[0] = 0;
 
-  // Para reconstrução sem reutilizar o mesmo item, guardamos snapshots por item ou
-  // usamos uma matriz compacta de escolhas (N <= 200 é típico por curso).
+  // Matriz compacta de escolhas para reconstrução sem reutilizar itens (N <= 200 típico por curso).
   const keep = items.map(() => new Uint8Array(T + 1));
 
   for (let i = 0; i < items.length; i++) {
@@ -151,8 +142,6 @@ export function selectSmart100Points(eligibleAssignments = [], targetPoints = 10
       const cand = dp[s - w] + p;
       if (cand > dp[s]) {
         dp[s] = cand;
-        parentSum[s] = s - w;
-        chosenIdx[s] = i;
         keep[i][s] = 1;
       }
     }
@@ -203,6 +192,18 @@ export function selectSmart100Points(eligibleAssignments = [], targetPoints = 10
   };
 }
 
+export function selectSmart100Points(eligibleAssignments = [], targetPoints = 100) {
+  const items = eligibleAssignments.filter((a) => !isExcludedQuiz(a) && toUnits(a?.points_possible) > 0);
+  if (items.length === 0) {
+    return { selectedIds: [], totalPossible: 0, exactMatch: false };
+  }
+
+  const targetUnits = toUnits(targetPoints);
+  const nonOmitted = items.filter((a) => !a.omit_from_final_grade);
+  const pool = nonOmitted.length > 0 ? nonOmitted : items;
+  return runSubsetSelection(pool, targetUnits);
+}
+
 export function getSubmissionStatus(assignment) {
   const sub = assignment?.submission;
   if (!sub) return { key: 'pending', label: 'Pendente' };
@@ -230,6 +231,7 @@ export function computeCourseGradeSummary(
 ) {
   const selectedSet = new Set((selectedIds || []).map((id) => Number(id)));
   let selectedCount = 0;
+  let excusedCount = 0;
   let selectedPossibleUnits = 0;
   let earnedUnits = 0;
   let gradedPossibleUnits = 0;
@@ -245,10 +247,16 @@ export function computeCourseGradeSummary(
     const ptsUnits = toUnits(item.points_possible);
     if (ptsUnits <= 0) continue;
 
+    const sub = item.submission;
+    // Atividades dispensadas (excused) não contam na nota final nem nos pontos em aberto.
+    if (sub?.excused) {
+      excusedCount += 1;
+      continue;
+    }
+
     selectedCount += 1;
     selectedPossibleUnits += ptsUnits;
 
-    const sub = item.submission;
     const isGraded = Boolean(sub && sub.score != null && Number.isFinite(Number(sub.score)));
     const realScoreUnits = isGraded ? Math.round(Number(sub.score) * 100) : 0;
 
@@ -261,10 +269,14 @@ export function computeCourseGradeSummary(
 
     const simRaw = simulatedScores?.[id] ?? simulatedScores?.[String(id)];
     if (simRaw !== '' && simRaw != null && Number.isFinite(Number(simRaw))) {
-      const clamped = Math.max(0, Math.min(Number(item.points_possible), Number(simRaw)));
-      simulatedUnits += Math.round(clamped * 100);
+      const maxAllowed = Math.max(Number(item.points_possible), isGraded ? Number(sub.score) : 0);
+      const clamped = Math.max(0, Math.min(maxAllowed, Number(simRaw)));
+      const clampedUnits = Math.round(clamped * 100);
+      simulatedUnits += clampedUnits;
       simulatedGradedPossibleUnits += ptsUnits;
-      hasSimulation = true;
+      if (!isGraded || clampedUnits !== realScoreUnits) {
+        hasSimulation = true;
+      }
     } else if (isGraded) {
       simulatedUnits += realScoreUnits;
       simulatedGradedPossibleUnits += ptsUnits;
@@ -291,6 +303,7 @@ export function computeCourseGradeSummary(
 
   return {
     selectedCount,
+    excusedCount,
     selectedPossiblePoints,
     earnedPoints,
     gradedPossiblePoints,

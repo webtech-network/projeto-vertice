@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDashboardSummaryQuery, cacheStatus } from '@/lib/query/canvasQueries';
 import { useViewRole } from './ViewRoleProvider';
 import DashboardStats from './DashboardStats';
@@ -28,8 +28,13 @@ const EMPTY_SUMMARY = {
 // carregamento em vez de números vazios; erro só aparece se não há cache.
 export default function DashboardPanel() {
   const { viewRole, isTeacherView, isStudentView, rolesLoaded, canvasConnected } = useViewRole();
-  const [selectedDate, setSelectedDate] = useState(() => new Date());
+  // Inicializa `selectedDate` no cliente para evitar hydration mismatch entre UTC (SSR) e fuso local (BRT).
+  const [selectedDate, setSelectedDate] = useState(null);
   const [selectedDayItems, setSelectedDayItems] = useState([]);
+
+  useEffect(() => {
+    setSelectedDate((prev) => prev ?? new Date());
+  }, []);
 
   const query = useDashboardSummaryQuery(viewRole, { enabled: rolesLoaded && canvasConnected });
   const { hasData, stale, initialLoading } = cacheStatus(query);

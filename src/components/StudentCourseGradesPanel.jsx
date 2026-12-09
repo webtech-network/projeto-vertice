@@ -34,7 +34,7 @@ import { ensureUiPreferencesSynced } from './UiPreferencesSync';
 function formatPoints(value) {
   const num = Number(value);
   if (!Number.isFinite(num)) return '0';
-  return Number.isInteger(num) ? String(num) : num.toFixed(2).replace(/\.?0+$/, '');
+  return num.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 }
 
 function formatDueDate(iso) {
@@ -75,6 +75,16 @@ export default function StudentCourseGradesPanel({
   const [simulations, setSimulations] = useState({});
   const [editingSimIds, setEditingSimIds] = useState({});
   const [prefsVersion, setPrefsVersion] = useState(0);
+
+  // Reseta estado local ao trocar de curso para não herdar seleção/simulações do curso anterior.
+  useEffect(() => {
+    setActivitySearch('');
+    setStatusFilter('all');
+    setShowQuizzes(false);
+    setSelectedIdsState(null);
+    setSimulations({});
+    setEditingSimIds({});
+  }, [courseId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -168,8 +178,13 @@ export default function StudentCourseGradesPanel({
   }, [eligible, activitySearch, statusFilter]);
 
   const earnedPctOn100 = Math.min(100, Math.max(0, summary.earnedPoints));
+  const simEarnedPctOn100 = Math.min(100, Math.max(0, summary.simulatedEarnedPoints));
+  const barEarnedPct =
+    summary.hasSimulation && summary.simulatedEarnedPoints < summary.earnedPoints
+      ? simEarnedPctOn100
+      : earnedPctOn100;
   const simDelta = summary.hasSimulation ? Math.max(0, summary.simulatedEarnedPoints - summary.earnedPoints) : 0;
-  const simPctOn100 = Math.min(100 - earnedPctOn100, simDelta);
+  const simPctOn100 = Math.min(100 - barEarnedPct, simDelta);
   const displayedEarned = summary.hasSimulation ? summary.simulatedEarnedPoints : summary.earnedPoints;
   const displayedPct = summary.hasSimulation ? summary.simulatedPercentage : summary.percentageOnGraded;
 
@@ -200,7 +215,7 @@ export default function StudentCourseGradesPanel({
             <a
               href={`${courseHtmlUrl}/grades`}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="btn-secondary btn-sm"
               title="Abrir notas no Canvas"
             >
@@ -283,7 +298,9 @@ export default function StudentCourseGradesPanel({
             </div>
 
             <div className="notas-kpi-card">
-              <span className="notas-kpi-label">Máximo possível</span>
+              <span className="notas-kpi-label">
+                {summary.hasSimulation ? 'Máximo possível (real)' : 'Máximo possível'}
+              </span>
               <strong className="notas-kpi-value">
                 {formatPoints(summary.maxPossiblePoints)}
                 <span className="notas-kpi-unit"> pts</span>
@@ -300,7 +317,7 @@ export default function StudentCourseGradesPanel({
             <div className="notas-progress-bar">
               <div
                 className="notas-progress-fill notas-progress-fill--earned"
-                style={{ width: `${earnedPctOn100}%` }}
+                style={{ width: `${barEarnedPct}%` }}
               />
               {simPctOn100 > 0 && (
                 <div className="notas-progress-fill notas-progress-fill--sim" style={{ width: `${simPctOn100}%` }} />
@@ -389,14 +406,16 @@ export default function StudentCourseGradesPanel({
                 const id = Number(item.id);
                 const checked = activeSelectedSet.has(id);
                 const status = getSubmissionStatus(item);
+                const isExcused = status.key === 'excused';
                 const maxPts = Number(item.points_possible) || 0;
                 const score = item.submission?.score != null ? Number(item.submission.score) : null;
                 const simVal = simulations[id] ?? '';
-                const isGraded = score != null && Number.isFinite(score);
-                const hasSimVal = simVal !== '' && Number.isFinite(Number(simVal));
-                const isSimEditorOpen = !isGraded || hasSimVal || Boolean(editingSimIds[id]);
+                const isGraded = !isExcused && score != null && Number.isFinite(score);
+                const hasSimVal = !isExcused && simVal !== '' && Number.isFinite(Number(simVal));
+                const isSimEditorOpen = !isExcused && (!isGraded || hasSimVal || Boolean(editingSimIds[id]));
+                const maxAllowed = Math.max(maxPts, isGraded ? score : 0);
                 const effectiveScore = hasSimVal
-                  ? Math.max(0, Math.min(maxPts, Number(simVal)))
+                  ? Math.max(0, Math.min(maxAllowed, Number(simVal)))
                   : isGraded
                     ? score
                     : null;
@@ -443,12 +462,16 @@ export default function StudentCourseGradesPanel({
                     </div>
 
                     <div className="notas-activity-score-col">
-                      {isSimEditorOpen ? (
+                      {isExcused ? (
+                        <div className="notas-score-display">
+                          <span>Dispensada</span>
+                        </div>
+                      ) : isSimEditorOpen ? (
                         <div className="notas-sim-input-wrap">
                           <input
                             type="number"
                             min="0"
-                            max={maxPts}
+                            max={maxAllowed}
                             step="0.5"
                             value={simVal}
                             onChange={(e) => handleSimulationChange(id, e.target.value)}
@@ -462,6 +485,7 @@ export default function StudentCourseGradesPanel({
                               type="button"
                               className="notas-sim-clear"
                               title="Limpar simulação desta atividade"
+                              aria-label={`Limpar simulação de ${item.name}`}
                               onClick={() => {
                                 handleSimulationChange(id, '');
                                 setEditingSimIds((prev) => ({ ...prev, [id]: false }));
@@ -479,6 +503,7 @@ export default function StudentCourseGradesPanel({
                             type="button"
                             className="notas-sim-toggle"
                             title="Simular outra nota para esta atividade"
+                            aria-label={`Simular outra nota para ${item.name}`}
                             onClick={() => {
                               setEditingSimIds((prev) => ({ ...prev, [id]: true }));
                               if (simVal === '') handleSimulationChange(id, String(score));
@@ -500,7 +525,7 @@ export default function StudentCourseGradesPanel({
                       <a
                         href={item.html_url}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="notas-activity-link"
                         title="Abrir atividade no Canvas"
                       >

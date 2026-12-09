@@ -47,7 +47,7 @@ test('deriveDueDateItems filtra não publicadas para teacher/student e ordena di
       id: 1,
       course_id: 10,
       name: 'Rascunho',
-      due_at: '2026-11-28T23:59:00Z',
+      due_at: '2026-11-28T12:00:00Z',
       published: false,
       points_possible: 10,
     },
@@ -55,7 +55,7 @@ test('deriveDueDateItems filtra não publicadas para teacher/student e ordena di
       id: 2,
       course_id: 10,
       name: 'Lista 1',
-      due_at: '2026-11-28T18:00:00Z',
+      due_at: '2026-11-28T11:00:00Z',
       published: true,
       points_possible: 2,
     },
@@ -63,7 +63,7 @@ test('deriveDueDateItems filtra não publicadas para teacher/student e ordena di
       id: 3,
       course_id: 10,
       name: 'Prova 1',
-      due_at: '2026-11-28T20:00:00Z',
+      due_at: '2026-11-28T12:00:00Z',
       published: true,
       points_possible: 10,
     },
@@ -71,6 +71,8 @@ test('deriveDueDateItems filtra não publicadas para teacher/student e ordena di
 
   const items = deriveDueDateItems(assignments, courses, { role: 'teacher' });
   assert.equal(items.length, 2);
+  // Papéis granulares (ta/observer/designer) também filtram não publicadas
+  assert.equal(deriveDueDateItems(assignments, courses, { role: 'observer' }).length, 2);
 
   const month = buildCalendarMonth(items, { year: 2026, month: 10 });
   const day28 = month.weeks.flat().find((d) => d && d.date.getDate() === 28);
@@ -92,7 +94,7 @@ test('isAssignmentSubmitted identifica atividades entregues e ordena pendentes a
         id: 1,
         course_id: 10,
         name: 'Prova Entregue',
-        due_at: '2026-11-28T20:00:00Z',
+        due_at: '2026-11-28T11:00:00Z',
         published: true,
         points_possible: 10,
         submission: { workflow_state: 'submitted', submitted_at: '2026-11-27T12:00:00Z' },
@@ -101,7 +103,7 @@ test('isAssignmentSubmitted identifica atividades entregues e ordena pendentes a
         id: 2,
         course_id: 10,
         name: 'Lista Pendente',
-        due_at: '2026-11-28T22:00:00Z',
+        due_at: '2026-11-28T12:00:00Z',
         published: true,
         points_possible: 2,
         submission: { workflow_state: 'unsubmitted' },

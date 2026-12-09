@@ -617,26 +617,35 @@ export default function CourseBrowser() {
                   </Link>
                 </td>
                 <td className="pending-cell">
-                  {isTeacherView && course.needs_grading_count ? (
-                    <button
-                      type="button"
-                      className="pending-badge has-pending pending-badge-btn"
-                      title="A corrigir"
-                      onClick={() => openWithFocus(course.id, 'activity')}
-                    >
-                      {course.needs_grading_count}
-                    </button>
-                  ) : null}
-                  {isStudentView && course.todo_count ? (
-                    <button
-                      type="button"
-                      className="pending-badge has-pending pending-badge-btn"
-                      title="A fazer"
-                      onClick={() => openWithFocus(course.id, 'activity')}
-                    >
-                      {course.todo_count}
-                    </button>
-                  ) : null}
+                  {(() => {
+                    const rowRoles = course.user_roles?.length ? course.user_roles : course.user_role ? [course.user_role] : [];
+                    const showGrading = rowRoles.length > 0 ? rowRoles.some((r) => r === 'teacher' || r === 'ta') : isTeacherView;
+                    const showTodo = rowRoles.length > 0 ? rowRoles.includes('student') : isStudentView;
+                    return (
+                      <>
+                        {showGrading && course.needs_grading_count ? (
+                          <button
+                            type="button"
+                            className="pending-badge has-pending pending-badge-btn"
+                            title="A corrigir"
+                            onClick={() => openWithFocus(course.id, 'activity')}
+                          >
+                            {course.needs_grading_count}
+                          </button>
+                        ) : null}
+                        {showTodo && course.todo_count ? (
+                          <button
+                            type="button"
+                            className="pending-badge has-pending pending-badge-btn"
+                            title="A fazer"
+                            onClick={() => openWithFocus(course.id, 'activity')}
+                          >
+                            {course.todo_count}
+                          </button>
+                        ) : null}
+                      </>
+                    );
+                  })()}
                 </td>
                 <td className="pending-cell">
                   {course.message_count === undefined ? (

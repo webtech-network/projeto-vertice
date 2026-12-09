@@ -189,25 +189,29 @@ export function isAssignmentSubmitted(assignment) {
 // can't appear on a due-date calendar or a "recent deadlines" list.
 export function deriveDueDateItems(assignments, courses, { role = null, thresholds = DEFAULT_POINT_THRESHOLDS } = {}) {
   const courseById = new Map(courses.map((c) => [c.id, c]));
+  const nowMs = Date.now();
   return assignments
     .filter((a) => {
       if (!a?.due_at) return false;
-      // Para professor e aluno, apenas atividades publicadas são entregas reais.
-      if ((role === 'teacher' || role === 'student') && a.published === false) return false;
+      // Para qualquer papel informado, apenas atividades publicadas são entregas reais.
+      if (role && a.published === false) return false;
       return true;
     })
     .map((a) => {
       const classification = classifyCanvasAssignmentLevel(a, thresholds);
+      const dueAt = new Date(a.due_at);
+      const submitted = isAssignmentSubmitted(a);
       return {
         id: a.id,
         name: a.name,
-        dueAt: new Date(a.due_at),
+        dueAt,
         courseId: a.course_id,
         courseName: courseById.get(a.course_id)?.name ?? '',
         htmlUrl: a.html_url,
         needsGrading: (a.needs_grading_count ?? 0) > 0,
         needsGradingCount: a.needs_grading_count ?? 0,
-        submitted: isAssignmentSubmitted(a),
+        submitted,
+        overdue: !submitted && dueAt.getTime() < nowMs,
         pointsPossible: classification.pointsPossible,
         isQuiz: classification.isQuiz,
         convertedQuiz: classification.convertedQuiz,

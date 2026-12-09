@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Shuffle } from 'lucide-react';
-import { requireCanvasIntegration } from '@/lib/canvasIntegration';
+import { requireRole } from '@/lib/roles/guard';
 import {
   getCourse,
   getAssignment,
@@ -38,9 +38,10 @@ function previewFields(submission) {
 // See specs/capabilities/peer-review-grading.md.
 export default async function PeerGradingPage({ params }) {
   const { courseId, assignmentId } = await params;
-  const { user, canvas } = await requireCanvasIntegration();
+  const { user, canvas, error } = await requireRole(null, { action: 'editQuizzes', courseId });
   if (!user) return null;
   if (!canvas) return <CanvasNotConnected />;
+  if (error) return <TeacherOnlyGuard courseId={courseId} />;
 
   const client = canvas.client;
 

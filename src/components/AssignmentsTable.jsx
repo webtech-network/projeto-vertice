@@ -99,14 +99,19 @@ export default function AssignmentsTable({
   onMessage,
   onOpenGrades,
 }) {
-  const { isStudentView } = useRole(courseId);
+  const { isStudentView, role, can, rolesFeatureEnabled } = useRole(courseId);
   const [statusFilter, setStatusFilter] = useState('published');
   const focusedRef = useRef(false);
   const [expandedIds, setExpandedIds] = useState(() => new Set());
   const [sort, setSort] = useState({ key: null, direction: 'asc' });
 
   const effectiveStatusFilter = isStudentView ? 'published' : statusFilter;
-  const colSpanCount = 7;
+  const showStudentGrade = isStudentView && (!rolesFeatureEnabled || (role === 'student' && can('viewGrades')));
+  const showSubmissionComment = showStudentGrade && Boolean(baseUrl && currentUserId);
+  const showStudentMessage = isStudentView && Boolean(onMessage);
+  const showActionsColumn = !isStudentView || showSubmissionComment || showStudentMessage;
+  const showSixthColumn = !isStudentView || showStudentGrade;
+  const colSpanCount = 5 + (showSixthColumn ? 1 : 0) + (showActionsColumn ? 1 : 0);
 
   function toggleExpanded(assignmentId) {
     setExpandedIds((prev) => {
@@ -265,12 +270,14 @@ export default function AssignmentsTable({
                   </button>
                 </th>
                 {isStudentView ? (
-                  <th className="th-center" aria-sort={sortAria('grade')}>
-                    <button type="button" className="th-sort-btn" onClick={() => toggleSort('grade')}>
-                      Nota
-                      <SortIcon direction={sort.key === 'grade' ? sort.direction : null} />
-                    </button>
-                  </th>
+                  showStudentGrade ? (
+                    <th className="th-center" aria-sort={sortAria('grade')}>
+                      <button type="button" className="th-sort-btn" onClick={() => toggleSort('grade')}>
+                        Nota
+                        <SortIcon direction={sort.key === 'grade' ? sort.direction : null} />
+                      </button>
+                    </th>
+                  ) : null
                 ) : (
                   <th className="th-center" aria-sort={sortAria('pending')}>
                     <button
@@ -285,7 +292,7 @@ export default function AssignmentsTable({
                     </button>
                   </th>
                 )}
-                <th className={`th-actions${isStudentView ? ' is-centered' : ''}`}>Ações</th>
+                {showActionsColumn && <th className={`th-actions${isStudentView ? ' is-centered' : ''}`}>Ações</th>}
               </tr>
             </thead>
             <tbody>
@@ -355,45 +362,51 @@ export default function AssignmentsTable({
                       </td>
 {isStudentView ? (
                         <>
-                          <td className="pending-cell">
-                            {onOpenGrades ? (
-                              <button
-                                type="button"
-                                className="grade-link"
-                                title="Ver na aba Notas"
-                                onClick={onOpenGrades}
-                              >
-                                {formatGrade(assignment)}
-                              </button>
-                            ) : (
-                              formatGrade(assignment)
-                            )}
-                          </td>
-                          <td className="actions-cell is-centered">
-                            {/* Aluno não tem acesso à correção, importação nem pares: só comentar
-                                (página de envio no Canvas) e mandar mensagem ao professor. */}
-                            {baseUrl && currentUserId ? (
-                              <a
-                                href={submissionCommentsUrl(baseUrl, courseId, assignment.id, currentUserId)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="btn btn-primary btn-icon"
-                                title="Adicionar comentário no Canvas"
-                                aria-label="Adicionar comentário no Canvas"
-                              >
-                                <MessageSquare size={18} strokeWidth={1.8} />
-                              </a>
-                            ) : null}
-                            <button
-                              type="button"
-                              className="btn btn-primary btn-icon"
-                              title="Mensagem ao professor"
-                              aria-label="Mensagem ao professor"
-                              onClick={() => onMessage?.(assignment)}
-                            >
-                              <MessageSquarePlus size={18} strokeWidth={1.8} />
-                            </button>
-                          </td>
+                          {showStudentGrade && (
+                            <td className="pending-cell">
+                              {onOpenGrades ? (
+                                <button
+                                  type="button"
+                                  className="grade-link"
+                                  title="Ver na aba Notas"
+                                  onClick={onOpenGrades}
+                                >
+                                  {formatGrade(assignment)}
+                                </button>
+                              ) : (
+                                formatGrade(assignment)
+                              )}
+                            </td>
+                          )}
+                          {showActionsColumn && (
+                            <td className="actions-cell is-centered">
+                              {/* Aluno não tem acesso à correção, importação nem pares: só comentar
+                                  (página de envio no Canvas) e mandar mensagem ao professor. */}
+                              {showSubmissionComment ? (
+                                <a
+                                  href={submissionCommentsUrl(baseUrl, courseId, assignment.id, currentUserId)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="btn btn-primary btn-icon"
+                                  title="Adicionar comentário no Canvas"
+                                  aria-label="Adicionar comentário no Canvas"
+                                >
+                                  <MessageSquare size={18} strokeWidth={1.8} />
+                                </a>
+                              ) : null}
+                              {showStudentMessage && (
+                                <button
+                                  type="button"
+                                  className="btn btn-primary btn-icon"
+                                  title="Mensagem ao professor"
+                                  aria-label="Mensagem ao professor"
+                                  onClick={() => onMessage(assignment)}
+                                >
+                                  <MessageSquarePlus size={18} strokeWidth={1.8} />
+                                </button>
+                              )}
+                            </td>
+                          )}
                         </>
                       ) : (
                         <>

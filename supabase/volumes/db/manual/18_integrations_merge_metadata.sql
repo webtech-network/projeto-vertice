@@ -56,7 +56,7 @@ begin
   ) values (
     p_user_id, p_provider, p_provider_user_id, p_display_name, p_avatar_url,
     v_access_vault_id, v_refresh_vault_id,
-    p_access_token_expires_at, p_scopes, p_metadata, now()
+    p_access_token_expires_at, p_scopes, coalesce(p_metadata, '{}'::jsonb), now()
   )
   on conflict (user_id, provider) do update set
     provider_user_id = excluded.provider_user_id,

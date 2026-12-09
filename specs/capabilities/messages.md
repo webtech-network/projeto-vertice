@@ -52,11 +52,11 @@ updated: 2026-11-19
   o curso —, acima da tabela, e as favoritas saem da tabela principal; na aba do curso, acima da lista) e **Mensagens arquivadas** (**abaixo**; `GET /api/canvas/messages/archived[?course=id]`, Canvas `scope=archived`, até 300,
   buscadas ao abrir a seção). Com um curso escolhido no Contexto (ou na aba do curso), as duas
   seções mostram só as daquele curso. Arquivar só muda o estado no Canvas (pasta Arquivadas de lá). Na seção de arquivadas, a ação **Desarquivar**
-  (`PUT …/conversations/[id]` com `{ archived: false }`, Canvas `workflow_state: read`) devolve a
+  (`PUT …/conversations/[id]` com `{ archived: false, workflowState }`) devolve a
   conversa à Caixa de Entrada **sem marcá-la como lida**: o Canvas perde o estado ao arquivar, então
-  o Vértice guarda no navegador (`archivedReadState.js`, `localStorage`, só id + lida/não lida) como a
+  o Vértice guarda no navegador (`archivedReadState.js`, `localStorage` escopado por usuário, só id + lida/não lida) como a
   conversa estava e a restaura (`workflowState` no corpo); sem registro (arquivada fora do Vértice),
-  volta como não lida. Desarquivar e arquivar exigem `sendMessages`; favoritar, só
+  volta como não lida (`unread`). Desarquivar e arquivar exigem `sendMessages`; favoritar, só
   `viewMessages`.
 
 - **Listas longas**: `MessageList` desenha 30 linhas por vez e mostra "Mostrar mais (N restantes)"

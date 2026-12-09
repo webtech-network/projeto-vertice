@@ -54,12 +54,14 @@ export default function DueDateCalendar({
   onSelectDate,
   onSelectedItemsChange,
 }) {
-  const today = useMemo(() => new Date(), []);
-  const [cursor, setCursor] = useState(() => ({ year: today.getFullYear(), month: today.getMonth() }));
+  const [today, setToday] = useState(null);
+  const [cursor, setCursor] = useState(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  });
   const [thresholds, setThresholds] = useState(DEFAULT_POINT_THRESHOLDS);
   const [showSettings, setShowSettings] = useState(false);
   const [draftLowMax, setDraftLowMax] = useState(String(DEFAULT_POINT_THRESHOLDS.lowMax));
-  const [draftMediumMax, setDraftMediumMax] = useState(String(DEFAULT_POINT_THRESHOLDS.mediumMax));
   const [draftHighMin, setDraftHighMin] = useState(String(DEFAULT_POINT_THRESHOLDS.highMin));
 
   const { activeWorkspaceId, getVisibleResourceIds } = useWorkspaceScope();
@@ -67,10 +69,12 @@ export default function DueDateCalendar({
   const projectsQuery = useQuery({ queryKey: localDataKeys.projects, queryFn: fetchActiveProjects, staleTime: 0 });
 
   useEffect(() => {
+    const now = new Date();
+    setToday(now);
+    setCursor({ year: now.getFullYear(), month: now.getMonth() });
     const stored = getStoredPointThresholds();
     setThresholds(stored);
     setDraftLowMax(String(stored.lowMax));
-    setDraftMediumMax(String(stored.mediumMax));
     setDraftHighMin(String(stored.highMin));
   }, []);
 
@@ -156,12 +160,11 @@ export default function DueDateCalendar({
     e.preventDefault();
     const saved = setStoredPointThresholds({
       lowMax: draftLowMax,
-      mediumMax: draftMediumMax,
+      mediumMax: draftHighMin,
       highMin: draftHighMin,
     });
     setThresholds(saved);
     setDraftLowMax(String(saved.lowMax));
-    setDraftMediumMax(String(saved.mediumMax));
     setDraftHighMin(String(saved.highMin));
     setShowSettings(false);
   }
@@ -170,7 +173,6 @@ export default function DueDateCalendar({
     const saved = setStoredPointThresholds(DEFAULT_POINT_THRESHOLDS);
     setThresholds(saved);
     setDraftLowMax(String(saved.lowMax));
-    setDraftMediumMax(String(saved.mediumMax));
     setDraftHighMin(String(saved.highMin));
     setShowSettings(false);
   }
@@ -219,31 +221,13 @@ export default function DueDateCalendar({
               />
             </label>
             <label className="calendar-settings-field">
-              <span>Média até (pts)</span>
-              <input
-                type="number"
-                min="0.5"
-                step="0.5"
-                value={draftMediumMax}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setDraftMediumMax(val);
-                  setDraftHighMin(val);
-                }}
-              />
-            </label>
-            <label className="calendar-settings-field">
               <span>Alta a partir de (pts)</span>
               <input
                 type="number"
                 min="0.5"
                 step="0.5"
                 value={draftHighMin}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setDraftHighMin(val);
-                  setDraftMediumMax(val);
-                }}
+                onChange={(e) => setDraftHighMin(e.target.value)}
               />
             </label>
           </div>
@@ -277,8 +261,13 @@ export default function DueDateCalendar({
                     type="button"
                     key={di}
                     className={`calendar-cell${day.items.length ? ' has-items' : ''}${
-                      isSameDate(day.date, today) ? ' is-today' : ''
+                      today && isSameDate(day.date, today) ? ' is-today' : ''
                     }${selectedDate && isSameDate(selectedDate, day.date) ? ' is-selected' : ''}`}
+                    aria-label={`${day.date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long' })}${
+                      day.items.length ? ` — ${day.items.length} ${day.items.length === 1 ? 'item' : 'itens'}` : ''
+                    }`}
+                    aria-pressed={Boolean(selectedDate && isSameDate(selectedDate, day.date))}
+                    aria-current={today && isSameDate(day.date, today) ? 'date' : undefined}
                     onClick={() => onSelectDate?.(day.date)}
                   >
                     <span className="calendar-cell-number">{day.date.getDate()}</span>
@@ -309,7 +298,7 @@ export default function DueDateCalendar({
             </span>
             <span className="calendar-legend-item">
               <span className="calendar-dot calendar-dot--medium" aria-hidden="true" />
-              Média ({thresholds.lowMax}–{thresholds.mediumMax} pts / Quiz)
+              Média (&gt; {thresholds.lowMax} e &lt; {thresholds.highMin} pts / Quiz)
             </span>
             <span className="calendar-legend-item">
               <span className="calendar-dot calendar-dot--high" aria-hidden="true" />

@@ -42,12 +42,12 @@ export async function GET(request) {
   const { user, canvas, roles, error } = await requireRole(request, { action: 'viewCourses' });
   if (error) return error;
 
-  const canViewMessages = canAny(roles, 'viewMessages');
+  const canViewMessages = canAny(roles, 'viewMessages', { enabled: true });
   const roleParam = new URL(request.url).searchParams.get('role');
   // `?role=` é só uma preferência de visão vinda do cliente: `teacher` só vale
   // para quem tem papel docente validado no servidor; senão cai para `student`
   // (que só restringe, nunca amplia, o que a pessoa já enxerga).
-  const hasTeacherRole = roles.some((r) => r === 'teacher' || r === 'ta' || r === 'designer');
+  const hasTeacherRole = roles.some((r) => r === 'teacher' || r === 'ta');
   const viewRole =
     roleParam === 'student'
       ? 'student'
@@ -55,7 +55,9 @@ export async function GET(request) {
         ? hasTeacherRole
           ? 'teacher'
           : 'student'
-        : null;
+        : hasTeacherRole
+          ? 'teacher'
+          : 'student';
   const isStudentMode = viewRole === 'student';
   const isTeacherMode = viewRole === 'teacher';
 
@@ -88,7 +90,7 @@ export async function GET(request) {
       );
     } else {
       rawCourses = allCourses.filter((c) =>
-        (c.user_roles ?? [c.user_role]).some((r) => r === 'teacher' || r === 'ta' || r === 'designer'),
+        (c.user_roles ?? [c.user_role]).some((r) => r === 'teacher' || r === 'ta'),
       );
     }
   } catch {

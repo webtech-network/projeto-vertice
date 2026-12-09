@@ -27,12 +27,12 @@ function formatSelectedDate(date) {
 }
 
 function formatPointsBadge(item) {
-  if (item.convertedQuiz) return 'Quiz · 100 pts (convertido)';
+  if (item.convertedQuiz) return '100 pts (convertido)';
   if (item.pointsPossible != null) {
     const pts = Number.isInteger(item.pointsPossible) ? item.pointsPossible : item.pointsPossible.toFixed(1);
-    return item.isQuiz ? `Quiz · ${pts} pts` : `${pts} pts`;
+    return `${pts} pts`;
   }
-  return item.isQuiz ? 'Quiz' : 'Sem nota';
+  return 'Sem nota';
 }
 
 export default function CalendarDaySummary({ date, items = [], loading = false, isStudentView = false }) {
@@ -78,6 +78,9 @@ export default function CalendarDaySummary({ date, items = [], loading = false, 
                   const LinkTag = isStudentView ? 'a' : Link;
 
                   const submitted = isStudentView && Boolean(item.submitted);
+                  const isOverdue =
+                    !submitted &&
+                    (item.overdue ?? (item.dueAt instanceof Date && item.dueAt.getTime() < Date.now()));
                   return (
                     <li key={`canvas-${item.id}`}>
                       <LinkTag
@@ -102,7 +105,7 @@ export default function CalendarDaySummary({ date, items = [], loading = false, 
                                 <CheckCircle2 size={11} strokeWidth={2} aria-hidden="true" />
                                 Entregue
                               </span>
-                            ) : item.overdue ? (
+                            ) : isOverdue ? (
                               <span className="calendar-badge calendar-badge--high">Atrasada</span>
                             ) : (
                               <span className="calendar-badge calendar-badge--pending">A fazer</span>

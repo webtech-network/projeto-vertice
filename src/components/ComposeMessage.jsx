@@ -6,6 +6,7 @@ import { X } from 'lucide-react';
 import { useCourseRecipientsQuery } from '@/lib/query/canvasQueries';
 import { getCustomPrompt } from '@/lib/customPrompts';
 import { invalidateAfterMessaging } from '@/lib/query/invalidation';
+import { useRole } from './ViewRoleProvider';
 
 // Unlike MessageList's "Sugerir resposta com IA" (which opens a Modal with a
 // brand-new piece of text for a different box), this improves the
@@ -23,8 +24,11 @@ export default function ComposeMessage({
   initialSubject = '',
   initialRecipients = [],
   initialOpen = false,
+  embedded = false,
   onCancel,
 }) {
+  const { role, can, rolesFeatureEnabled } = useRole(courseId);
+  const canUseMessageAI = !rolesFeatureEnabled || can('useMessageAI');
   const [open, setOpen] = useState(initialOpen);
   const [subject, setSubject] = useState(initialSubject);
   const [body, setBody] = useState('');
@@ -36,8 +40,8 @@ export default function ComposeMessage({
     const data = recipientsQuery.data;
     if (!data) return [];
     return [
-      ...data.teachers.map((u) => ({ ...u, group: 'Professores' })),
-      ...data.students.map((u) => ({ ...u, group: 'Colegas' })),
+      ...data.teachers.map((u) => ({ ...u, id: String(u.id), group: 'Professores' })),
+      ...data.students.map((u) => ({ ...u, id: String(u.id), group: 'Colegas' })),
     ];
   }, [recipientsQuery.data]);
   const nameById = useMemo(() => new Map(people.map((u) => [u.id, u.name])), [people]);
@@ -61,7 +65,12 @@ export default function ComposeMessage({
       const response = await fetch(`/api/ai/integrations/${integrationId}/improve-message`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: body, customPromptText: custom?.text, customPromptMode: custom?.mode }),
+        body: JSON.stringify({
+          text: body,
+          customPromptText: custom?.text,
+          customPromptMode: custom?.mode,
+          roleContext: role,
+        }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Falha ao melhorar a mensagem.');
@@ -118,17 +127,24 @@ export default function ComposeMessage({
     );
   }
 
-  return (
-    <div className="compose-message">
-      <div className="compose-message-header">
-        <h2>Nova mensagem</h2>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => (onCancel ? onCancel() : setOpen(false))}>
-          Cancelar
-        </button>
-      </div>
+  const content = (
+    <>
+      {!embedded && (
+        <div className="compose-message-header">
+          <h2>Nova mensagem</h2>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => (onCancel ? onCancel() : setOpen(false))}>
+            Cancelar
+          </button>
+        </div>
+      )}
 
       {studentView ? (
-        <div className="compose-message-field">
+        <div
+          className="compose-message-field"
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) setPickerOpen(false);
+          }}
+        >
           <span>Para</span>
           {selected.length > 0 && (
             <ul className="compose-recipient-chips">
@@ -148,12 +164,21 @@ export default function ComposeMessage({
           )}
           <input
             type="search"
+            role="combobox"
+            aria-expanded={pickerOpen}
+            aria-autocomplete="list"
             value={recipientSearch}
             onChange={(e) => setRecipientSearch(e.target.value)}
             onFocus={() => setPickerOpen(true)}
-            onBlur={() => setPickerOpen(false)}
             onKeyDown={(e) => {
-              if (e.key === 'Escape') e.currentTarget.blur();
+              if (e.key === 'Escape') {
+                setPickerOpen(false);
+                e.currentTarget.blur();
+              } else if (e.key === 'Enter' && pickerOpen && available.length > 0) {
+                e.preventDefault();
+                setSelected((prev) => [...prev, available[0].id]);
+                setRecipientSearch('');
+              }
             }}
             placeholder="Buscar professor ou colega…"
             aria-label="Buscar destinatário"
@@ -165,15 +190,20 @@ export default function ComposeMessage({
               {recipientsQuery.error.message}
             </p>
           ) : (
-            // mouseDown sem tirar o foco da busca: o clique no nome não fecha a lista antes de selecionar
-            <ul className="compose-recipient-list" onMouseDown={(e) => e.preventDefault()}>
+            <ul className="compose-recipient-list" role="listbox" aria-label="Destinatários disponíveis">
               {available.length === 0 && <li className="lede">Nenhum destinatário disponível.</li>}
               {available.map((u, i) => (
-                <li key={u.id}>
+                <li key={u.id} role="option" aria-selected={false}>
                   {(i === 0 || available[i - 1].group !== u.group) && (
                     <span className="compose-recipient-group">{u.group}</span>
                   )}
-                  <button type="button" onClick={() => setSelected((prev) => [...prev, u.id])}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelected((prev) => [...prev, u.id]);
+                      setRecipientSearch('');
+                    }}
+                  >
                     {u.name}
                   </button>
                 </li>
@@ -205,7 +235,7 @@ export default function ComposeMessage({
         />
       </label>
 
-      {integrations.length === 0 ? (
+      {!canUseMessageAI ? null : integrations.length === 0 ? (
         <p className="lede">
           Configure uma integração de IA em <Link href="/perfil">seu perfil</Link> para melhorar a mensagem com IA.
         </p>
@@ -265,6 +295,8 @@ export default function ComposeMessage({
           {result.failedBatches > 0 && ' Alguns lotes falharam — tente reenviar se necessário.'}
         </p>
       )}
-    </div>
+    </>
   );
+
+  return embedded ? content : <div className="compose-message">{content}</div>;
 }

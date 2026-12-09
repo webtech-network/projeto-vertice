@@ -66,9 +66,7 @@ export default function StudentGradesBoard() {
 
   const studentCourses = useMemo(() => {
     const list = coursesQuery.data || [];
-    const filtered = list.filter(
-      (c) => Array.isArray(c.user_roles) && (c.user_roles.includes('student') || c.user_roles.includes('observer')),
-    );
+    const filtered = list.filter((c) => Array.isArray(c.user_roles) && c.user_roles.includes('student'));
     return [...filtered].sort((a, b) => {
       if (Boolean(b.is_favorite) !== Boolean(a.is_favorite)) return b.is_favorite ? 1 : -1;
       return String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR');

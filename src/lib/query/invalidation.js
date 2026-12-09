@@ -21,7 +21,7 @@ const anyCourseMessages = {
 export function invalidateAfterGrading(courseId) {
   invalidate(canvasKeys.assignments(courseId));
   invalidate(canvasKeys.courses);
-  invalidate(canvasKeys.dashboardSummary);
+  invalidate(canvasKeys.dashboardSummaryAll);
 }
 
 // Mensagem enviada/respondida/arquivada: caixa de entrada, mensagens do curso
@@ -32,5 +32,5 @@ export function invalidateAfterMessaging(courseId) {
   invalidate(['canvas', 'messages', 'archived']);
   invalidate(courseId ? canvasKeys.courseMessages(courseId) : anyCourseMessages);
   invalidate(canvasKeys.courses);
-  invalidate(canvasKeys.dashboardSummary);
+  invalidate(canvasKeys.dashboardSummaryAll);
 }

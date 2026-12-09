@@ -3,6 +3,7 @@ import { upsertUiPreferences } from '@/lib/uiPreferences';
 export const STUDENT_GRADE_SELECTIONS_KEY = 'vertice:student-grade-selections';
 
 let userChangedSelections = false;
+let syncTimer = null;
 
 export function hasUserChangedStudentGradeSelections() {
   return userChangedSelections;
@@ -51,7 +52,11 @@ export function setStoredStudentGradeSelections(map, { syncRemote = false } = {}
   }
   if (syncRemote) {
     userChangedSelections = true;
-    upsertUiPreferences({ student_grade_selections: clean }).catch(() => {});
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => {
+      syncTimer = null;
+      upsertUiPreferences({ student_grade_selections: clean }).catch(() => {});
+    }, 450);
   }
   window.dispatchEvent(new Event('vertice:student-grade-selections-change'));
 }

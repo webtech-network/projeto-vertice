@@ -8,6 +8,7 @@ import Modal from './Modal';
 import { getCustomPrompt } from '@/lib/customPrompts';
 import { courseMessagesUrl } from '@/lib/canvasLinks';
 import { invalidateAfterMessaging } from '@/lib/query/invalidation';
+import { getQueryClient } from '@/lib/query/queryClient';
 import { forgetReadState, recallReadState, rememberReadState } from '@/lib/archivedReadState';
 import {
   patchConversationInCaches,
@@ -111,14 +112,16 @@ export default function MessageList({
   currentUserId,
   baseUrl,
   integrations = [],
+  courseId = null,
   archived = false, // lista de arquivadas: sem o botão Arquivar
   focusLatest = false,
   canUseMessageAI: canUseMessageAIProp,
   canSuggestReply: canSuggestReplyProp,
 }) {
-  const { role, can, rolesFeatureEnabled } = useRole();
+  const { role, can, rolesFeatureEnabled } = useRole(courseId);
   const canUseMessageAI = canUseMessageAIProp ?? (rolesFeatureEnabled ? can('useMessageAI') : true);
   const canSuggestReply = canSuggestReplyProp ?? (rolesFeatureEnabled ? can('useAI') : true);
+  const canSendMessages = rolesFeatureEnabled ? can('sendMessages') : true;
   const focusedRef = useRef(false);
   const [sort, setSort] = useState({ key: 'date', direction: 'desc' });
   const [expandedIds, setExpandedIds] = useState(() => new Set());
@@ -131,17 +134,14 @@ export default function MessageList({
   // 'draft' (collecting the professor's prior info) -> 'generating' ->
   // 'ready' (editable suggestion, ready to send or regenerate).
   const [assist, setAssist] = useState(null);
-  const [archivedIds, setArchivedIds] = useState(() => new Set());
   // Renderiza em lotes: centenas de linhas de uma vez (cada uma com botões e estado)
   // pesam no primeiro desenho; "Mostrar mais" revela o próximo lote.
   const [shown, setShown] = useState(PAGE_SIZE);
   const [archiving, setArchiving] = useState(null); // conversation id currently archiving, or null
+  const [starringIds, setStarringIds] = useState(() => new Set());
   const [archiveError, setArchiveError] = useState(null);
 
-  const visible = useMemo(
-    () => conversations.filter((c) => !archivedIds.has(c.id)),
-    [conversations, archivedIds],
-  );
+  const visible = conversations;
 
   const sorted = useMemo(() => {
     const getValue = SORTERS[sort.key];
@@ -325,7 +325,10 @@ export default function MessageList({
   // Estrela: favorita no Canvas (`starred`) para qualquer papel. Atualiza o
   // cache já (a estrela e "Mensagens favoritadas" reagem na hora) e desfaz se falhar.
   async function handleToggleStar(conversation) {
+    if (starringIds.has(conversation.id)) return;
     const next = !conversation.starred;
+    setStarringIds((prev) => new Set(prev).add(conversation.id));
+    await getQueryClient().cancelQueries({ queryKey: ['canvas', 'messages'] }).catch(() => {});
     patchConversationInCaches(conversation.id, { starred: next });
     try {
       const response = await fetch(`/api/canvas/conversations/${conversation.id}`, {
@@ -337,6 +340,12 @@ export default function MessageList({
     } catch (err) {
       patchConversationInCaches(conversation.id, { starred: !next });
       setArchiveError(err.message);
+    } finally {
+      setStarringIds((prev) => {
+        const copy = new Set(prev);
+        copy.delete(conversation.id);
+        return copy;
+      });
     }
   }
 
@@ -347,13 +356,13 @@ export default function MessageList({
       const response = await fetch(`/api/canvas/conversations/${conversation.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ archived: false, workflowState: recallReadState(conversation.id) }),
+        body: JSON.stringify({ archived: false, workflowState: recallReadState(conversation.id, currentUserId) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Falha ao desarquivar a mensagem.');
-      forgetReadState(conversation.id);
+      forgetReadState(conversation.id, currentUserId);
       removeConversationFromArchivedCaches(conversation.id);
-      invalidateAfterMessaging();
+      invalidateAfterMessaging(courseId);
     } catch (err) {
       setArchiveError(err.message);
     } finally {
@@ -368,10 +377,9 @@ export default function MessageList({
       const response = await fetch(`/api/canvas/conversations/${conversation.id}`, { method: 'PUT' });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Falha ao arquivar a mensagem.');
-      rememberReadState(conversation.id, conversation.workflow_state);
-      setArchivedIds((prev) => new Set(prev).add(conversation.id));
+      rememberReadState(conversation.id, conversation.workflow_state, currentUserId);
       removeConversationFromActiveCaches(conversation.id);
-      invalidateAfterMessaging();
+      invalidateAfterMessaging(courseId);
     } catch (err) {
       setArchiveError(err.message);
     } finally {
@@ -422,7 +430,7 @@ export default function MessageList({
                 <SortIcon direction={sort.key === 'date' ? sort.direction : null} />
               </button>
             </th>
-            <th className="th-actions is-centered">Ações</th>
+            {canSendMessages && <th className="th-actions is-centered">Ações</th>}
           </tr>
         </thead>
         <tbody>
@@ -449,6 +457,7 @@ export default function MessageList({
                     <button
                       type="button"
                       className={`fav-toggle-btn${conversation.starred ? ' is-favorite' : ''}`}
+                      disabled={starringIds.has(conversation.id)}
                       onClick={() => handleToggleStar(conversation)}
                       title={conversation.starred ? 'Remover dos favoritos' : 'Favoritar mensagem'}
                       aria-label={conversation.starred ? 'Remover dos favoritos' : 'Favoritar mensagem'}
@@ -475,44 +484,46 @@ export default function MessageList({
                   <td>{senderName(conversation, currentUserId)}</td>
                   <td className="message-snippet">{conversation.last_message || '—'}</td>
                   <td className="pending-cell">{formatDate(conversationDate(conversation))}</td>
-                  <td className="actions-cell is-centered">
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-icon"
-                      title="Responder"
-                      aria-label="Responder mensagem"
-                      onClick={() => openAssist(conversation)}
-                    >
-                      <Reply size={16} strokeWidth={1.8} />
-                    </button>
-                    {archived ? (
+                  {canSendMessages && (
+                    <td className="actions-cell is-centered">
                       <button
                         type="button"
-                        className="btn btn-secondary btn-icon"
-                        title="Desarquivar"
-                        aria-label="Desarquivar mensagem"
-                        disabled={archiving === conversation.id}
-                        onClick={() => handleUnarchive(conversation)}
+                        className="btn btn-primary btn-icon"
+                        title="Responder"
+                        aria-label="Responder mensagem"
+                        onClick={() => openAssist(conversation)}
                       >
-                        <ArchiveRestore size={16} strokeWidth={1.8} />
+                        <Reply size={16} strokeWidth={1.8} />
                       </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-icon"
-                        title="Arquivar"
-                        aria-label="Arquivar mensagem"
-                        disabled={archiving === conversation.id}
-                        onClick={() => handleArchive(conversation)}
-                      >
-                        <Archive size={16} strokeWidth={1.8} />
-                      </button>
-                    )}
-                  </td>
+                      {archived ? (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-icon"
+                          title="Desarquivar"
+                          aria-label="Desarquivar mensagem"
+                          disabled={archiving === conversation.id}
+                          onClick={() => handleUnarchive(conversation)}
+                        >
+                          <ArchiveRestore size={16} strokeWidth={1.8} />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-icon"
+                          title="Arquivar"
+                          aria-label="Arquivar mensagem"
+                          disabled={archiving === conversation.id}
+                          onClick={() => handleArchive(conversation)}
+                        >
+                          <Archive size={16} strokeWidth={1.8} />
+                        </button>
+                      )}
+                    </td>
+                  )}
                 </tr>
                 {expanded && (
                   <tr className="message-detail-row">
-                    <td colSpan={8}>
+                    <td colSpan={canSendMessages ? 8 : 7}>
                       <div className="message-detail">
                         <div className="message-detail-actions">
                           <Link

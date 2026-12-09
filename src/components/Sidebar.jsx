@@ -54,13 +54,14 @@ export default function Sidebar() {
 
   const visibleNavItems = NAV_ITEMS.filter((item) => {
     if (!rolesFeatureEnabled) return true;
-    if (item.requiresCanvas && rolesLoaded && !canvasConnected) return false;
-    if (item.requiredAction && rolesLoaded && !can(item.requiredAction)) return false;
+    if (item.requiresCanvas && (!rolesLoaded || !canvasConnected)) return false;
+    if (item.requiredAction && (!rolesLoaded || !can(item.requiredAction))) return false;
     return true;
   });
 
   function prefetchRoute(href) {
-    if (href === '/' && rolesLoaded) {
+    if (!rolesLoaded || !canvasConnected) return;
+    if (href === '/') {
       queryClient.prefetchQuery({
         queryKey: canvasKeys.dashboardSummary(viewRole),
         queryFn: () => fetchDashboardSummary(viewRole),

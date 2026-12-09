@@ -1,12 +1,15 @@
-import { getSupabaseUser } from '@/lib/supabaseServerClient';
+import { requireRole } from '@/lib/roles/guard';
 import { getConfiguredIntegrations } from '@/lib/aiIntegrations';
 import QuestionGenerator from '@/components/QuestionGenerator';
 import TeacherOnlyGuard from '@/components/TeacherOnlyGuard';
 
 export default async function QuestoesPage() {
-  const { user } = await getSupabaseUser();
+  const { user, error } = await requireRole(null, { action: 'useAI', requireCanvas: false });
   if (!user) {
     return null; // proxy already redirects unauthenticated requests to /login
+  }
+  if (error) {
+    return <TeacherOnlyGuard action="useAI" />;
   }
 
   const configuredIntegrations = await getConfiguredIntegrations(user.id);

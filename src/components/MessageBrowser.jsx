@@ -205,7 +205,7 @@ export default function MessageBrowser({ currentUserId, baseUrl, integrations })
                   {/* Favoritas deste grupo (Mensagens diretas ou o curso), acima da tabela. */}
                   <MessageFavorites
                     conversations={group.conversations}
-                    listProps={{ currentUserId, baseUrl, integrations }}
+                    listProps={{ currentUserId, baseUrl, integrations, courseId: group.course?.id ?? null }}
                   />
                   {group.conversations.some((c) => !c.starred) && (
                     <MessageList
@@ -213,6 +213,7 @@ export default function MessageBrowser({ currentUserId, baseUrl, integrations })
                       currentUserId={currentUserId}
                       baseUrl={baseUrl}
                       integrations={integrations}
+                      courseId={group.course?.id ?? null}
                     />
                   )}
                 </div>
@@ -224,7 +225,12 @@ export default function MessageBrowser({ currentUserId, baseUrl, integrations })
 
       <MessageArchived
         courseId={/^\d+$/.test(courseFilter) ? courseFilter : null}
-        listProps={{ currentUserId, baseUrl, integrations }}
+        listProps={{
+          currentUserId,
+          baseUrl,
+          integrations,
+          courseId: /^\d+$/.test(courseFilter) ? courseFilter : null,
+        }}
       />
 
       <div className="cache-footer">

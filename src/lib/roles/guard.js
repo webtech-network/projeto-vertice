@@ -16,10 +16,19 @@ const ROLES_MISSING_COURSE_TTL_MS = 60 * 1000;
 
 async function refreshRolesCached(userId, canvas, key, ttlMs) {
   try {
-    return await cachedCanvasRead(userId, key, () => resolveUserRoles(canvas.client), {
-      ttlMs,
-      errorTtlMs: ttlMs,
-    });
+    return await cachedCanvasRead(
+      userId,
+      key,
+      async () => {
+        const fresh = await resolveUserRoles(canvas.client);
+        await persistRolesMetadata(userId, fresh).catch(() => {});
+        return fresh;
+      },
+      {
+        ttlMs,
+        errorTtlMs: ttlMs,
+      },
+    );
   } catch {
     // Canvas offline: mantém último cache salvo em integrations.metadata
     return null;
@@ -39,10 +48,14 @@ function courseHasRoles(metadata, courseId) {
   return Array.isArray(roles) && roles.length > 0;
 }
 
-// Papel efetivo com a flag desligada (modo legado, ADR-0027): nunca concede
-// `teacher` a quem não é docente — só quem o Canvas reconhece como tal.
-function legacyRole(metadata) {
-  return Array.isArray(metadata.roles) && metadata.roles.includes('teacher') ? 'teacher' : 'student';
+// Papéis efetivos com a flag desligada (modo legado, ADR-0027): nunca concede
+// `teacher` a quem não é docente — e sem nenhuma matrícula ativa retorna `[]`
+// (fail-closed) em vez de promover para `student`.
+function legacyRoles(metadata) {
+  if (!Array.isArray(metadata.roles) || metadata.roles.length === 0) return [];
+  if (metadata.roles.includes('teacher')) return ['teacher'];
+  if (metadata.roles.includes('student')) return ['student'];
+  return [];
 }
 
 /**
@@ -109,7 +122,6 @@ export async function requireRole(
   const applyFresh = (fresh) => {
     if (!fresh) return;
     metadata = mergeRolesMetadata(metadata, fresh);
-    persistRolesMetadata(user.id, fresh).catch(() => {});
   };
 
   let refreshFailed = false;
@@ -122,8 +134,8 @@ export async function requireRole(
   if (!rolesEnabled) {
     // Flag desligada (ou divergente entre build e runtime): sem papéis granulares,
     // mas o servidor continua aplicando a matriz com o papel legado real.
-    const role = legacyRole(metadata);
-    return finalizeRoleCheck({ user, canvas, scopedRoles: [role], action, allow, courseId });
+    const scopedRoles = legacyRoles(metadata);
+    return finalizeRoleCheck({ user, canvas, scopedRoles, action, allow, courseId });
   }
 
   // Curso ausente do mapa (matrícula nova/recente): revalida uma vez antes de negar.
@@ -138,15 +150,13 @@ export async function requireRole(
     }
   }
 
-  const hasResolvedCourseMap = hasCourseRolesMap(metadata);
-
   const scopedRoles = getScopedRoles({
     granularRoles: Array.isArray(metadata.granular_roles) ? metadata.granular_roles : [],
     rolesByCourse: metadata.roles_by_course ?? {},
     courseId,
-    // No servidor, nunca herda papel global de outro curso quando o mapa por
-    // curso já foi resolvido (evita fail-open entre cursos distintos).
-    allowGlobalFallback: !hasResolvedCourseMap,
+    // No servidor, nunca herda papel global de outro curso quando courseId foi
+    // informado (evita fail-open entre cursos distintos mesmo com mapa parcial).
+    allowGlobalFallback: false,
   });
 
   return finalizeRoleCheck({ user, canvas, scopedRoles, action, allow, courseId });

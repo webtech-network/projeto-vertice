@@ -34,6 +34,8 @@ const ViewRoleContext = createContext({
   storedRoleByCourse: {},
   setGranularRole: () => {},
   canvasConnected: false,
+  statusError: false,
+  refetchStatus: () => {},
   tokenInvalid: false,
   rolesStale: false,
   rolesFeatureEnabled: false,
@@ -101,6 +103,8 @@ export function useRole(courseId = null, workspaceCourseIds = null) {
     can,
     rolesLoaded: ctx.rolesLoaded,
     canvasConnected: ctx.canvasConnected,
+    statusError: ctx.statusError,
+    refetchStatus: ctx.refetchStatus,
     tokenInvalid: ctx.tokenInvalid,
     rolesStale: ctx.rolesStale,
     rolesFeatureEnabled: ctx.rolesFeatureEnabled,
@@ -138,7 +142,10 @@ export function ViewRoleProvider({ children, initialStatus = null }) {
 
     const syncFromStorage = () => {
       setStoredRole(getStoredViewRole());
-      setStoredRoleByCourse(getStoredRoleByCourse());
+      const nextByCourse = getStoredRoleByCourse();
+      setStoredRoleByCourse((prev) =>
+        JSON.stringify(prev) === JSON.stringify(nextByCourse) ? prev : nextByCourse,
+      );
     };
     window.addEventListener('storage', syncFromStorage);
     window.addEventListener('vertice:view-role-change', syncFromStorage);
@@ -166,6 +173,8 @@ export function ViewRoleProvider({ children, initialStatus = null }) {
   }, [statusData?.rolesByCourse]);
 
   const canvasConnected = Boolean(statusData?.connected);
+  const statusError = Boolean(statusQuery.isError && statusData == null);
+  const refetchStatus = statusQuery.refetch;
   const tokenInvalid = Boolean(statusData?.tokenInvalid);
   const rolesStale = Boolean(statusData?.rolesStale);
 
@@ -243,6 +252,8 @@ export function ViewRoleProvider({ children, initialStatus = null }) {
       storedRoleByCourse,
       setGranularRole,
       canvasConnected,
+      statusError,
+      refetchStatus,
       tokenInvalid,
       rolesStale,
       rolesFeatureEnabled,
@@ -260,6 +271,8 @@ export function ViewRoleProvider({ children, initialStatus = null }) {
       storedRoleByCourse,
       setGranularRole,
       canvasConnected,
+      statusError,
+      refetchStatus,
       tokenInvalid,
       rolesStale,
       rolesFeatureEnabled,

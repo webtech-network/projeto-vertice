@@ -397,7 +397,8 @@ export default function StudentReport({
     });
   }
 
-  const columnCount = effectiveShowAnalysis ? 9 : 4;
+  const showActions = canSendMessage || canViewAnalytics;
+  const columnCount = (effectiveShowAnalysis ? 8 : 3) + (showActions ? 1 : 0);
 
   function toggleSort(key) {
     setSort((prev) => {
@@ -614,7 +615,7 @@ export default function StudentReport({
               </th>
                 </>
               )}
-              <th>Ações</th>
+              {showActions && <th>Ações</th>}
             </tr>
           </thead>
           <tbody>
@@ -706,31 +707,33 @@ export default function StudentReport({
                     <td>{formatGrade(row.finalScore, row.finalGrade)}</td>
                       </>
                     )}
-                    <td className="actions-cell">
-                      {canSendMessage && (
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-icon"
-                          title={canUseMessageAI ? 'Enviar mensagem com IA' : 'Enviar mensagem'}
-                          aria-label={`Enviar mensagem para ${row.name}`}
-                          onClick={() => setMessageStudent(row)}
-                        >
-                          <Mail size={18} strokeWidth={1.8} />
-                        </button>
-                      )}
-                      {canViewAnalytics && (
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-icon"
-                          title="Situação do aluno"
-                          aria-label={`Ver situação do aluno ${row.name}`}
-                          aria-expanded={expanded}
-                          onClick={() => setExpandedStudentId(expanded ? null : row.id)}
-                        >
-                          <Gauge size={18} strokeWidth={1.8} />
-                        </button>
-                      )}
-                    </td>
+                    {showActions && (
+                      <td className="actions-cell">
+                        {canSendMessage && (
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-icon"
+                            title={canUseMessageAI ? 'Enviar mensagem com IA' : 'Enviar mensagem'}
+                            aria-label={`Enviar mensagem para ${row.name}`}
+                            onClick={() => setMessageStudent(row)}
+                          >
+                            <Mail size={18} strokeWidth={1.8} />
+                          </button>
+                        )}
+                        {canViewAnalytics && (
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-icon"
+                            title="Situação do aluno"
+                            aria-label={`Ver situação do aluno ${row.name}`}
+                            aria-expanded={expanded}
+                            onClick={() => setExpandedStudentId(expanded ? null : row.id)}
+                          >
+                            <Gauge size={18} strokeWidth={1.8} />
+                          </button>
+                        )}
+                      </td>
+                    )}
                   </tr>
                   {canViewAnalytics && expanded && (
                     <tr className="course-note-row">

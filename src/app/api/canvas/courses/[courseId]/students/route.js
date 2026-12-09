@@ -32,7 +32,7 @@ export async function GET(request, { params }) {
   const { canvas, roles, error } = await requireRole(request, { action: 'viewStudents', courseId });
   if (error) return error;
 
-  const canSeeTeacherData = canAny(roles, 'viewStudentAnalytics');
+  const canSeeTeacherData = canAny(roles, 'viewStudentAnalytics', { enabled: true });
 
   try {
     let students;

@@ -136,15 +136,31 @@ export default function TaskCard({ task, onSelect, isOverlay = false }) {
 
   const metaSegments = withSeparators([priorityRankSeg, statusSeg, classificationSeg, dueSeg, courseSeg]);
 
+  const dragAttrs = isOverlay
+    ? undefined
+    : {
+        ...attributes,
+        // Evita role="button" englobando <Link> (violação WAI-ARIA); mantém foco/arraste acessível.
+        role: 'group',
+        'aria-label': task.title,
+      };
+
   return (
     <div
       ref={setRefs}
       style={style}
       className={`kanban-card${isDragging ? ' is-dragging' : ''}${isOverlay ? ' is-overlay' : ''}${condensed ? ' kanban-card--condensed' : ''}${isOver ? ' kanban-card--drop-over' : ''}`}
       {...(isOverlay ? undefined : listeners)}
-      {...(isOverlay ? undefined : attributes)}
+      {...dragAttrs}
       onClick={() => {
         if (!isOverlay) onSelect(task);
+      }}
+      onKeyDown={(e) => {
+        if (isOverlay || e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onSelect(task);
+        }
       }}
       onContextMenu={(e) => {
         e.preventDefault();

@@ -114,34 +114,27 @@ async function performSync() {
       setStoredCourseTabsOrder(prefs.courseTabsOrder, { syncRemote: false });
     }
   } else {
-    // Primeiro acesso deste usuário — semeia o Postgres com o que já está
-    // neste dispositivo (migração automática e silenciosa, sem precisar de
-    // um passo manual).
+    // Primeiro acesso deste usuário — semeia o Postgres em um único upsert com
+    // o que já está neste dispositivo.
     const taskPrefs = getDefaultPreferences();
-    await upsertUiPreferences({
+    const activeId = getActiveWorkspaceId();
+    const ids = getActiveWorkspaceIds();
+    const roleByCourse = getStoredRoleByCourse();
+    const gradeSelections = getStoredStudentGradeSelections();
+    const payload = {
       theme: getStoredTheme(),
-      active_workspace_id: (() => {
-        const id = getActiveWorkspaceId();
-        return id === BASE_WORKSPACE_ID ? null : id;
-      })(),
+      active_workspace_id: activeId === BASE_WORKSPACE_ID ? null : activeId,
       card_density: taskPrefs.cardDensity,
       tasks_view: taskPrefs.view,
       group_by_project: taskPrefs.groupByProject,
       collapsed_columns: taskPrefs.collapsedColumns,
       sidebar_collapsed: getSidebarCollapsed(),
       active_view_mode: getStoredViewRole(),
-    }).catch(() => {});
-    const ids = getActiveWorkspaceIds();
-    if (ids[0] !== BASE_WORKSPACE_ID) await upsertUiPreferences({ active_workspace_ids: ids }).catch(() => {});
-    const roleByCourse = getStoredRoleByCourse();
-    if (Object.keys(roleByCourse).length > 0) {
-      await upsertUiPreferences({ active_role_by_course: roleByCourse }).catch(() => {});
-    }
-    const gradeSelections = getStoredStudentGradeSelections();
-    if (Object.keys(gradeSelections).length > 0) {
-      await upsertUiPreferences({ student_grade_selections: gradeSelections }).catch(() => {});
-    }
-    const tabsOrder = getStoredCourseTabsOrder();
-    await upsertUiPreferences({ course_tabs_order: tabsOrder }).catch(() => {});
+      course_tabs_order: getStoredCourseTabsOrder(),
+    };
+    if (ids[0] !== BASE_WORKSPACE_ID) payload.active_workspace_ids = ids;
+    if (Object.keys(roleByCourse).length > 0) payload.active_role_by_course = roleByCourse;
+    if (Object.keys(gradeSelections).length > 0) payload.student_grade_selections = gradeSelections;
+    await upsertUiPreferences(payload).catch(() => {});
   }
 }

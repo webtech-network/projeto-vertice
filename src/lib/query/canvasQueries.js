@@ -7,6 +7,7 @@ import { getQueryClient, STALE, waitForCacheRestore } from './queryClient';
 // curso).
 
 export const canvasKeys = {
+  dashboardSummaryAll: ['dashboard', 'summary'],
   dashboardSummary: (role = 'teacher') => ['dashboard', 'summary', role],
   courses: ['canvas', 'courses'],
   messagesInbox: ['canvas', 'messages', 'inbox'],

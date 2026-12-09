@@ -1,5 +1,5 @@
 import { ExternalLink } from 'lucide-react';
-import { requireCanvasIntegration } from '@/lib/canvasIntegration';
+import { requireRole } from '@/lib/roles/guard';
 import { getCourse, getQuiz } from '@/lib/canvasClient';
 import { getConfiguredIntegrations } from '@/lib/aiIntegrations';
 import CanvasNotConnected from '@/components/CanvasNotConnected';
@@ -11,9 +11,10 @@ import { courseUrl, quizUrl } from '@/lib/canvasLinks';
 
 export default async function ImportPage({ params }) {
   const { courseId, quizId } = await params;
-  const { user, canvas } = await requireCanvasIntegration();
+  const { user, canvas, error } = await requireRole(null, { action: 'importQuestions', courseId });
   if (!user) return null;
   if (!canvas) return <CanvasNotConnected />;
+  if (error) return <TeacherOnlyGuard courseId={courseId} action="importQuestions" />;
 
   const client = canvas.client;
 

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireRole } from '@/lib/roles/guard';
+import { canAny } from '@/lib/roles/permissions';
 import { listAssignments } from '@/lib/canvasClient';
 import { isRealGroupAssignment, correctedGroupNeedsGradingCount } from '@/lib/groupGrading';
 import { mapWithConcurrency } from '@/lib/concurrency';
@@ -12,14 +13,16 @@ import { mapWithConcurrency } from '@/lib/concurrency';
 // can't be fetched.
 export async function GET(request, { params }) {
   const { courseId } = await params;
-  const { canvas, error } = await requireRole(request, { action: 'viewCourses', courseId });
+  const { canvas, roles, error } = await requireRole(request, { action: 'viewCourses', courseId });
   if (error) return error;
 
   const client = canvas.client;
 
   try {
     // Visão de aluno pede a própria entrega (nota) de cada atividade.
-    const withSubmission = new URL(request.url).searchParams.get('include') === 'submission';
+    // Só libera `include=submission` para papéis com `viewGrades` no curso.
+    const wantsSubmission = new URL(request.url).searchParams.get('include') === 'submission';
+    const withSubmission = wantsSubmission && canAny(roles, 'viewGrades', { enabled: true });
     const rawAssignments = await listAssignments(client, courseId, {
       include: withSubmission ? ['submission'] : [],
     });

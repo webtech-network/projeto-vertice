@@ -33,6 +33,8 @@ export default function WorkspaceEditModal({ workspace, onClose }) {
   const [projects, setProjects] = useState([]);
   const [courses, setCourses] = useState([]);
   const [coursesLoaded, setCoursesLoaded] = useState(false);
+  const [coursesError, setCoursesError] = useState(null);
+  const [coursesRetryToken, setCoursesRetryToken] = useState(0);
   const [loadingCourses, setLoadingCourses] = useState(false);
 
   const [selectedProjectIds, setSelectedProjectIds] = useState(() => getResourceIdsForWorkspace(workspace.id, 'project'));
@@ -60,6 +62,7 @@ export default function WorkspaceEditModal({ workspace, onClose }) {
     if (tab !== 'course' || coursesLoaded) return;
     let cancelled = false;
     setLoadingCourses(true);
+    setCoursesError(null);
     listCoursesCached()
       .then((all) => {
         if (cancelled) return;
@@ -70,8 +73,8 @@ export default function WorkspaceEditModal({ workspace, onClose }) {
         );
         setCoursesLoaded(true);
       })
-      .catch(() => {
-        if (!cancelled) setCoursesLoaded(true);
+      .catch((err) => {
+        if (!cancelled) setCoursesError(err?.message || 'Não foi possível carregar os cursos do Canvas.');
       })
       .finally(() => {
         if (!cancelled) setLoadingCourses(false);
@@ -79,7 +82,7 @@ export default function WorkspaceEditModal({ workspace, onClose }) {
     return () => {
       cancelled = true;
     };
-  }, [tab, coursesLoaded]);
+  }, [tab, coursesLoaded, coursesRetryToken]);
 
   function switchTab(key) {
     setTab(key);
@@ -192,6 +195,7 @@ export default function WorkspaceEditModal({ workspace, onClose }) {
                   <button
                     type="button"
                     className={`segmented-btn${onlyFavorites ? ' active' : ''}`}
+                    aria-pressed={onlyFavorites}
                     onClick={() => setOnlyFavorites(true)}
                   >
                     <Star size={14} strokeWidth={2} fill="currentColor" aria-hidden="true" />
@@ -200,6 +204,7 @@ export default function WorkspaceEditModal({ workspace, onClose }) {
                   <button
                     type="button"
                     className={`segmented-btn${!onlyFavorites ? ' active' : ''}`}
+                    aria-pressed={!onlyFavorites}
                     onClick={() => setOnlyFavorites(false)}
                   >
                     <List size={14} strokeWidth={2} aria-hidden="true" />
@@ -240,6 +245,17 @@ export default function WorkspaceEditModal({ workspace, onClose }) {
             {tab === 'course' &&
               (loadingCourses ? (
                 <p className="lede">Carregando cursos…</p>
+              ) : coursesError ? (
+                <div className="alert alert-error" role="alert">
+                  <p style={{ margin: '0 0 0.5rem' }}>{coursesError}</p>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setCoursesRetryToken((n) => n + 1)}
+                  >
+                    Tentar novamente
+                  </button>
+                </div>
               ) : filteredCourses.length === 0 ? (
                 <p className="lede">Nenhum curso encontrado.</p>
               ) : (

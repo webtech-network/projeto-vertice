@@ -2,7 +2,7 @@
 title: Armazenamento de dados
 status: implemented
 domain: data
-updated: 2026-11-09
+updated: 2026-12-09
 ---
 
 # Armazenamento de dados
@@ -71,11 +71,13 @@ pro Postgres): `tasks`, `projects`, `workspaces`, `workspaceLinks`, `shortcuts`,
 
 Chaves reais: `vertice:theme`, `vertice:sidebar-collapsed`,
 `vertice:active-workspace-id`, `vertice:tarefas-default-prefs`,
-`vertice:student-grade-selections`, `vertice:course-tabs-order` (as antigas `canvastools:*` são
-migradas pelo script de tema, antes de qualquer leitura). Todas são **cache
-local + write-through** para `ui_preferences` (Postgres), reconciliadas uma vez no mount por
-`ensureUiPreferencesSynced()` (`UiPreferencesSync.jsx`). Sem Realtime para prefs (decisão
-intencional).
+`vertice:active-view-role`, `vertice:active-role-by-course`,
+`vertice:student-grade-selections`, `vertice:course-tabs-order`,
+`vertice:archived-read-state:<userId>` (local-only, estado lida/não lida ao arquivar).
+Em `sessionStorage`: `vertice:canvas-popup-dismissed` (dispensa do popup de conexão Canvas por sessão).
+(As antigas `canvastools:*` são migradas pelo script de tema, antes de qualquer leitura.)
+As preferências sincronizáveis são **cache local + write-through** para `ui_preferences` (Postgres),
+reconciliadas uma vez no mount por `ensureUiPreferencesSynced()` (`UiPreferencesSync.jsx`). Sem Realtime para prefs (decisão intencional).
 
 ## Realtime — sincronização multi-dispositivo (Fase 2)
 

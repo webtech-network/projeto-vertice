@@ -12,6 +12,7 @@ export const DEFAULT_COURSE_TABS_ORDER = [
 
 const VALID_KEYS = new Set(DEFAULT_COURSE_TABS_ORDER);
 let userChangedCourseTabsOrder = false;
+let syncTimer = null;
 
 export function hasUserChangedCourseTabsOrder() {
   return userChangedCourseTabsOrder;
@@ -58,7 +59,11 @@ export function setStoredCourseTabsOrder(order, { syncRemote = true } = {}) {
   }
   if (syncRemote) {
     userChangedCourseTabsOrder = true;
-    upsertUiPreferences({ course_tabs_order: normalized }).catch(() => {});
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => {
+      syncTimer = null;
+      upsertUiPreferences({ course_tabs_order: normalized }).catch(() => {});
+    }, 450);
   }
   window.dispatchEvent(new Event('vertice:course-tabs-order-change'));
 }

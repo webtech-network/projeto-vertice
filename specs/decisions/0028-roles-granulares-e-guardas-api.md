@@ -18,8 +18,8 @@ O [ADR-0027](0027-sistema-de-roles-e-visao-ativa.md) introduziu a detecção de 
 ## Decisão
 
 1. **Feature flag de coexistência (`ROLES_ENABLED` / `NEXT_PUBLIC_ROLES_ENABLED`)**:
-   - Quando `false` (default seguro durante rollout), a matriz de permissões e `requireRole()` preservam integralmente o comportamento atual (ADR-0027 / fluxo de Professor) sem regressão.
-   - Quando `true`, entram em vigor os 5 papéis granulares, os guardas de servidor e o popup de conexão Canvas.
+   - Quando `false` (default seguro durante rollout), os helpers de UI/papéis granulares preservam a visão legada (ADR-0027), enquanto `requireRole()` no servidor continua aplicando a matriz sobre o papel legado real (`metadata.roles`), nunca concedendo `teacher` a quem não é docente.
+   - Quando `true`, entram em vigor os 5 papéis granulares, os guardas por curso e o popup de conexão Canvas.
 2. **Módulo isolado `src/lib/roles/` com matriz única (`permissions.js`)**:
    - Os 5 papéis do Canvas (`teacher`, `ta`, `student`, `designer`, `observer`) possuem flags explícitas de permissão (`viewCourses`, `viewStudents`, `viewStudentAnalytics`, `viewGrades`, `viewMessages`, `viewQuizzes`, `editQuizzes`, `importQuestions`, `sendMessages`, `useMessageAI`, `useAI`), sem herança implícita.
    - `ta` (Tutor) recebe hoje as mesmas flags de `teacher` (placeholder preparável para customização futura).
@@ -57,4 +57,9 @@ O [ADR-0027](0027-sistema-de-roles-e-visao-ativa.md) introduziu a detecção de 
 > - `listUserCoursesDetailed` usa o fallback por papel também quando um curso fica sem papel reconhecido.
 > - Restaurar workspace valida o nome; violação do índice único (23505) vira mensagem amigável.
 > - Guard: se a revalidação do request já falhou, não tenta a de "curso ausente".
+>
+> **Atualização 2026-12-09 — revisão do PR #4.**
+> - `guard.js`: `allowGlobalFallback: false` sempre que `courseId` é informado; `persistRolesMetadata` roda dentro do `cachedCanvasRead` (1 RPC por single-flight); `legacyRoles` retorna `[]` (fail-closed) quando `metadata.roles` está vazio.
+> - Páginas Server Component docentes (`grade`, `peer-grading`, `peer-reviews`, `import`, `questoes`) validam `requireRole` no servidor antes de chamar Canvas/IA.
+> - `observer` e `designer` (Q-024): embora ainda mapeados por `toLegacyViewRole` para a visão binária legada, a UI já oculta ações negadas pelo servidor (`viewGrades`, `sendMessages`, `useMessageAI`).
 

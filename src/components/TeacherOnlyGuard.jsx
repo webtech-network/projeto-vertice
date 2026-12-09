@@ -2,11 +2,14 @@
 
 import Link from 'next/link';
 import { Presentation, ShieldAlert } from 'lucide-react';
+import { can as canRole, ROLE_LABELS } from '@/lib/roles/permissions';
 import { useRole, useViewRole } from './ViewRoleProvider';
 
 export default function TeacherOnlyGuard({ courseId, action = 'editQuizzes', children }) {
   const { isStudentView, canSwitchRole, setViewRole, rolesLoaded } = useViewRole();
-  const { can, scopedRoles, setRole, canvasConnected, rolesFeatureEnabled } = useRole(courseId ?? null);
+  const { can, scopedRoles, setRole, canvasConnected, statusError, refetchStatus, rolesFeatureEnabled } = useRole(
+    courseId ?? null,
+  );
 
   // Enquanto os papéis não carregam, nada de docente é montado.
   if (!rolesLoaded) {
@@ -18,6 +21,23 @@ export default function TeacherOnlyGuard({ courseId, action = 'editQuizzes', chi
   }
 
   if (rolesFeatureEnabled) {
+    if (statusError) {
+      return (
+        <main className="page">
+          <div className="empty-state" style={{ padding: '2.5rem 1.5rem' }}>
+            <ShieldAlert size={32} strokeWidth={1.6} aria-hidden="true" style={{ color: 'var(--warn)', marginBottom: '0.75rem' }} />
+            <h1 style={{ fontSize: '1.25rem', marginBottom: '0.5rem' }}>Não foi possível verificar suas permissões</h1>
+            <p className="lede" style={{ maxWidth: '42ch', margin: '0 auto 1.25rem' }}>
+              Houve uma falha temporária ao consultar o status da sua conta no Canvas. Tente novamente.
+            </p>
+            <button type="button" className="btn btn-primary" onClick={() => refetchStatus?.()}>
+              Tentar novamente
+            </button>
+          </div>
+        </main>
+      );
+    }
+
     if (!canvasConnected) {
       return (
         <main className="page">
@@ -39,7 +59,7 @@ export default function TeacherOnlyGuard({ courseId, action = 'editQuizzes', chi
       return children;
     }
 
-    const teacherRole = scopedRoles.find((r) => r === 'teacher' || r === 'ta');
+    const teacherRole = scopedRoles.find((r) => canRole(r, action, { enabled: true }));
 
     return (
       <main className="page">
@@ -53,11 +73,11 @@ export default function TeacherOnlyGuard({ courseId, action = 'editQuizzes', chi
             {teacherRole && (
               <button type="button" className="btn btn-primary" onClick={() => setRole(teacherRole)}>
                 <Presentation size={16} strokeWidth={1.8} aria-hidden="true" />
-                Alternar para {teacherRole === 'ta' ? 'Tutor' : 'Professor'}
+                Alternar para {ROLE_LABELS[teacherRole] || teacherRole}
               </button>
             )}
             <Link href={courseId ? `/courses/${courseId}?tab=atividades` : '/courses'} className="btn btn-secondary">
-              Voltar ao curso
+              {courseId ? 'Voltar ao curso' : 'Voltar aos cursos'}
             </Link>
           </div>
         </div>
@@ -85,7 +105,7 @@ export default function TeacherOnlyGuard({ courseId, action = 'editQuizzes', chi
             </button>
           )}
           <Link href={courseId ? `/courses/${courseId}?tab=atividades` : '/courses'} className="btn btn-secondary">
-            Voltar ao curso
+            {courseId ? 'Voltar ao curso' : 'Voltar aos cursos'}
           </Link>
         </div>
       </div>

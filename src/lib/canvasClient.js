@@ -152,6 +152,7 @@ function extractCourseRoles(enrollments) {
   if (!Array.isArray(enrollments) || enrollments.length === 0) return [];
   const found = new Set();
   for (const enrollment of enrollments) {
+    if (enrollment?.enrollment_state && enrollment.enrollment_state !== 'active') continue;
     const raw = String(enrollment?.type || enrollment?.role || '').toLowerCase();
     const mapped = ENROLLMENT_TYPE_TO_ROLE[raw];
     if (mapped) found.add(mapped);
@@ -247,12 +248,17 @@ export async function listAssignments(client, courseId, { include } = {}) {
  * (`/search/recipients`): `role` 'teachers' (professores e tutores) ou
  * 'students' (colegas). Já vem filtrado pelas permissões do usuário.
  */
-export async function listCourseRecipients(client, courseId, role) {
-  const users = await fetchAllPages(client, '/search/recipients', {
-    per_page: 100,
-    type: 'user',
-    context: `course_${courseId}_${role}`,
-  });
+export async function listCourseRecipients(client, courseId, role, { maxPages = 10 } = {}) {
+  const users = await fetchAllPages(
+    client,
+    '/search/recipients',
+    {
+      per_page: 100,
+      type: 'user',
+      context: `course_${courseId}_${role}`,
+    },
+    { maxPages },
+  );
   return users.map((u) => ({ id: String(u.id), name: u.full_name || u.name }));
 }
 

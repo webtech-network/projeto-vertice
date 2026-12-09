@@ -9,13 +9,14 @@ import { useRole } from './ViewRoleProvider';
 // curso (ADR-0028): professor/tutor enviam a todos os alunos; aluno escolhe
 // professores e colegas. Mesmo ComposeMessage da aba Mensagens do curso.
 function CourseCompose({ courseId, integrations, onCancel }) {
-  const { isStudentView, can, rolesFeatureEnabled, rolesLoaded } = useRole(courseId);
-  const canBroadcast = rolesFeatureEnabled ? can('editQuizzes') : !isStudentView;
+  const { role, isStudentView, can, rolesFeatureEnabled, rolesLoaded } = useRole(courseId);
+  const canSend = rolesFeatureEnabled ? can('sendMessages') : true;
+  const canBroadcast = rolesFeatureEnabled ? canSend && (role === 'teacher' || role === 'ta') : !isStudentView;
 
   // Sem os papéis carregados a decisão sairia errada (aluno vendo o envio em massa).
   if (!rolesLoaded) return <p className="message-empty-hint">Verificando permissões…</p>;
 
-  if (!isStudentView && !canBroadcast) {
+  if (!canSend || (!isStudentView && !canBroadcast)) {
     return (
       <p className="lede">
         Seu papel neste curso não permite enviar mensagens por aqui.{' '}
@@ -33,6 +34,7 @@ function CourseCompose({ courseId, integrations, onCancel }) {
       integrations={integrations}
       studentView={isStudentView}
       initialOpen
+      embedded
       onCancel={onCancel}
     />
   );

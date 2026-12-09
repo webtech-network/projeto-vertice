@@ -54,7 +54,7 @@ test('recipients: id fora da lista permitida dá 403', () => {
 });
 
 test('recipients: aceita número ou string e remove duplicados', () => {
-  const r = resolveRecipients([1, '1', 2], ['1', '2', '3']);
+  const r = resolveRecipients([1, '1', 2], [1, '2', 3]);
   assert.deepEqual(r, { ok: true, ids: ['1', '2'] });
 });
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { DndContext, DragOverlay, PointerSensor, pointerWithin, useSensor, useSensors } from '@dnd-kit/core';
+import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useSensor, useSensors } from '@dnd-kit/core';
 import KanbanColumn from './KanbanColumn';
 import TaskCard from './TaskCard';
 import { useTasks } from './TasksProvider';
@@ -25,10 +25,12 @@ export default function KanbanBoard({ onSelect, onCreate }) {
   } = useTasks();
   const { activeWorkspaceId, getVisibleResourceIds } = useWorkspaceScope();
   const [activeTask, setActiveTask] = useState(null);
-  // A distance activation constraint lets a plain click (no pointer
-  // movement) reach TaskCard's onClick normally — without it, dnd-kit's
-  // PointerSensor would swallow every click as a zero-distance drag attempt.
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+  // Mouse ativa após 5px (preservando cliques); Touch exige long-press de 200ms
+  // para não bloquear o scroll vertical da página/coluna em dispositivos touch.
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } }),
+  );
 
   const scope =
     activeWorkspaceId === BASE_WORKSPACE_ID

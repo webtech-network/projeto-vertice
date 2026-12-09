@@ -84,17 +84,17 @@ export async function POST(request, { params }) {
     if (!Array.isArray(requestedRecipients) || requestedRecipients.length === 0) {
       return NextResponse.json({ error: 'Escolha ao menos um destinatário.' }, { status: 400 });
     }
-    let allowedIds;
-    try {
-      const [teachers, students] = await Promise.all([
-        listCourseRecipients(client, courseId, 'teachers'),
-        listCourseRecipients(client, courseId, 'students'),
-      ]);
-      allowedIds = new Set([...teachers, ...students].map((u) => u.id));
-    } catch (error) {
-      logCanvasError('listCourseRecipients', error);
+    const [teachersRes, studentsRes] = await Promise.allSettled([
+      listCourseRecipients(client, courseId, 'teachers'),
+      listCourseRecipients(client, courseId, 'students'),
+    ]);
+    if (teachersRes.status === 'rejected' && studentsRes.status === 'rejected') {
+      logCanvasError('listCourseRecipients', teachersRes.reason || studentsRes.reason);
       return NextResponse.json({ error: 'Falha ao validar os destinatários do curso.' }, { status: 502 });
     }
+    const teachers = teachersRes.status === 'fulfilled' ? teachersRes.value : [];
+    const students = studentsRes.status === 'fulfilled' ? studentsRes.value : [];
+    const allowedIds = new Set([...teachers, ...students].map((u) => String(u.id)));
     const resolved = resolveRecipients(requestedRecipients, allowedIds);
     if (!resolved.ok) return NextResponse.json({ error: resolved.error }, { status: resolved.status });
     recipientIds = resolved.ids;

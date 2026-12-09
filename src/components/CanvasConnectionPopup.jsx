@@ -14,7 +14,7 @@ const DISMISS_KEY = 'vertice:canvas-popup-dismissed';
  * recursos correlatos ao Canvas permanecem bloqueados.
  */
 export default function CanvasConnectionPopup() {
-  const { rolesLoaded, canvasConnected, tokenInvalid, rolesFeatureEnabled } = useRole();
+  const { rolesLoaded, canvasConnected, statusError, tokenInvalid, rolesFeatureEnabled } = useRole();
   const [dismissed, setDismissed] = useState(true);
 
   useEffect(() => {
@@ -25,7 +25,7 @@ export default function CanvasConnectionPopup() {
     }
   }, []);
 
-  if (!rolesFeatureEnabled || !rolesLoaded) return null;
+  if (!rolesFeatureEnabled || !rolesLoaded || statusError) return null;
   if (canvasConnected && !tokenInvalid) return null;
   if (dismissed) return null;
 

@@ -48,7 +48,7 @@ const TAB_KEYS = TABS.map((t) => t.key);
 export default function ProfileTabs({ userName, baseUrl, integrations, driverProviders }) {
   const searchParams = useSearchParams();
   const { can, rolesLoaded, rolesFeatureEnabled } = useRole();
-  const canUseAnyAI = !rolesFeatureEnabled || !rolesLoaded || can('useAI') || can('useMessageAI');
+  const canUseAnyAI = !rolesFeatureEnabled || (rolesLoaded && (can('useAI') || can('useMessageAI')));
   const visibleTabs = canUseAnyAI ? TABS : TABS.filter((t) => t.key !== 'ia' && t.key !== 'prompts');
   const initialTab = TAB_KEYS.includes(searchParams.get('tab')) ? searchParams.get('tab') : 'geral';
   const [rawTab, setTab] = useState(initialTab);

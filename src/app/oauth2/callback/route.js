@@ -1,13 +1,12 @@
 import { NextResponse } from 'next/server';
 import { exchangeCodeForToken } from '@/lib/canvasOAuth';
 import { createClient, getSelf, listSelfEnrollments } from '@/lib/canvasClient';
-import { mergeRolesMetadata } from '@/lib/courseRoles';
+import { buildRolesPatch } from '@/lib/courseRoles';
 import { deriveGranularRolesFromEnrollments } from '@/lib/roles/resolveRoles';
 import { findLinkedAccount } from '@/lib/canvasAccountLink';
 import { createSupabaseAdminClient } from '@/lib/supabaseAdminClient';
 import { createSupabaseServerClient } from '@/lib/supabaseServerClient';
 import { getAppBaseUrl } from '@/lib/appUrl';
-import { getCanvasIntegrationMeta } from '@/lib/canvasIntegration';
 import { invalidateUserCanvasCache } from '@/lib/canvasServerCache';
 
 /**
@@ -46,17 +45,12 @@ import { invalidateUserCanvasCache } from '@/lib/canvasServerCache';
  * vínculo, cada e-mail continua sendo uma conta Supabase separada.
  */
 async function upsertCanvasIntegration(admin, { userId, token, profile, rolesInfo, canvasBaseUrl }) {
-  // `rolesInfo` é null quando a consulta de matrículas falhou: nesse caso os
-  // papéis já gravados são preservados (mergeRolesMetadata), nunca zerados.
-  let existing = null;
-  if (!rolesInfo) {
-    try {
-      existing = (await getCanvasIntegrationMeta(userId))?.metadata ?? null;
-    } catch (err) {
-      console.error('Falha ao ler papéis já gravados do Canvas:', err.message);
-    }
-  }
-  const rolesMetadata = mergeRolesMetadata(existing, rolesInfo);
+  // `rolesInfo` é null quando a consulta de matrículas falhou: nesse caso
+  // enviamos só `base_url` e deixamos o `jsonb ||` atômico da migration 18
+  // preservar os papéis já gravados sem corrida nem risco de zerá-los.
+  const metadataPayload = rolesInfo
+    ? { base_url: canvasBaseUrl, ...buildRolesPatch(rolesInfo) }
+    : { base_url: canvasBaseUrl };
 
   const { error } = await admin.rpc('upsert_integration_tokens', {
     p_user_id: userId,
@@ -67,14 +61,7 @@ async function upsertCanvasIntegration(admin, { userId, token, profile, rolesInf
     p_display_name: token.user.name,
     p_avatar_url: profile?.avatar_url ?? null,
     p_access_token_expires_at: new Date(Date.now() + token.expires_in * 1000).toISOString(),
-    p_metadata: {
-      base_url: canvasBaseUrl,
-      roles: rolesMetadata.roles ?? [],
-      primary_role: rolesMetadata.primary_role ?? null,
-      roles_checked_at: rolesMetadata.roles_checked_at ?? null,
-      granular_roles: rolesMetadata.granular_roles ?? [],
-      roles_by_course: rolesMetadata.roles_by_course ?? {},
-    },
+    p_metadata: metadataPayload,
   });
   if (error) console.error('Falha ao gravar a integração Canvas:', error.message);
   // Novo login/token: descarta leituras em cache do usuário (cursos etc.).

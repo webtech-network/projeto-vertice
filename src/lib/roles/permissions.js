@@ -102,7 +102,7 @@ export function isValidRole(role) {
 export function isRolesFeatureEnabled() {
   const raw =
     typeof window === 'undefined'
-      ? (process.env.ROLES_ENABLED ?? process.env.NEXT_PUBLIC_ROLES_ENABLED)
+      ? (process.env.ROLES_ENABLED || process.env.NEXT_PUBLIC_ROLES_ENABLED)
       : process.env.NEXT_PUBLIC_ROLES_ENABLED;
   return raw === 'true';
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ExternalLink, FileText, MessageSquarePlus } from 'lucide-react';
 import SortIcon from './SortIcon';
 
@@ -40,6 +40,10 @@ export default function CourseFiles({ courseId, files, baseUrl, onMessage }) {
   const [sort, setSort] = useState({ key: 'date', direction: 'desc' });
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState(PAGE_SIZE); // renderiza em lotes, como MessageList
+
+  useEffect(() => {
+    setShown(PAGE_SIZE);
+  }, [courseId, query, sort.key, sort.direction]);
 
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();

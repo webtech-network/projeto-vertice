@@ -39,13 +39,14 @@ export default function RoleFilterDropdown({ selected, counts, onChange }) {
   }, [open]);
 
   const available = COURSE_ROLES.filter((role) => (counts[role] ?? 0) > 0);
+  const availableKey = available.join(',');
 
   // Seleção guardada de um papel que o usuário não tem mais não pode esconder cursos.
   const staleSelection = available.length > 0 && selected.some((r) => !available.includes(r));
   useEffect(() => {
     if (staleSelection) onChange(selected.filter((r) => available.includes(r)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [staleSelection]);
+  }, [staleSelection, availableKey, selected]);
 
   if (available.length === 0) return null;
 

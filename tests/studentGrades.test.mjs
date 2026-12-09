@@ -78,3 +78,53 @@ test('computeCourseGradeSummary supports simulating both pending and already-gra
   assert.equal(summary.percentageOnGraded, 80);
   assert.equal(summary.status, 'exact_100');
 });
+
+test('selectSmart100Points never lets omit_from_final_grade beat valid assignments', () => {
+  const items = [
+    { id: 1, points_possible: 50, omit_from_final_grade: false },
+    { id: 2, points_possible: 50, omit_from_final_grade: true },
+    { id: 3, points_possible: 100, omit_from_final_grade: false },
+  ];
+  const res = selectSmart100Points(items, 100);
+  assert.deepEqual(res.selectedIds, [3]);
+  assert.equal(res.exactMatch, true);
+
+  // Mesmo quando total <= 100, exclui omit_from_final_grade se houver itens válidos
+  const under = selectSmart100Points(
+    [
+      { id: 10, points_possible: 40, omit_from_final_grade: false },
+      { id: 11, points_possible: 20, omit_from_final_grade: true },
+    ],
+    100,
+  );
+  assert.deepEqual(under.selectedIds, [10]);
+  assert.equal(under.totalPossible, 40);
+});
+
+test('computeCourseGradeSummary ignores excused assignments and avoids false hasSimulation on unchanged graded score', () => {
+  const items = [
+    { id: 1, points_possible: 50, submission: { score: 40 } },
+    { id: 2, points_possible: 50, submission: { excused: true, score: 10 } },
+  ];
+  const summary = computeCourseGradeSummary(items, [1, 2], { 1: 40, 2: 50 }, 100);
+  assert.equal(summary.selectedCount, 1);
+  assert.equal(summary.excusedCount, 1);
+  assert.equal(summary.selectedPossiblePoints, 50);
+  assert.equal(summary.earnedPoints, 40);
+  assert.equal(summary.pendingPossiblePoints, 0);
+  assert.equal(summary.hasSimulation, false);
+  assert.equal(summary.maxPossiblePoints, 40);
+});
+
+test('computeCourseGradeSummary preserves bonus score > points_possible and handles empty selection safely', () => {
+  const items = [{ id: 1, points_possible: 10, submission: { score: 12 } }];
+  const withBonus = computeCourseGradeSummary(items, [1], { 1: 12 }, 100);
+  assert.equal(withBonus.earnedPoints, 12);
+  assert.equal(withBonus.simulatedEarnedPoints, 12);
+  assert.equal(withBonus.hasSimulation, false);
+
+  const empty = computeCourseGradeSummary(items, [], {}, 100);
+  assert.equal(empty.selectedCount, 0);
+  assert.equal(empty.percentageOnGraded, null);
+  assert.equal(empty.simulatedPercentage, null);
+});

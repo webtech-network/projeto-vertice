@@ -148,11 +148,15 @@ export default function CourseWorkspaceTabs({
   const tab = rolesLoaded && !isTabAllowed ? defaultTab : currentTab;
   const canSeeStudents = rolesFeatureEnabled ? rolesLoaded && can('viewStudents') : rolesLoaded && !isStudentView;
   const canViewMessages = rolesFeatureEnabled ? rolesLoaded && can('viewMessages') : true;
-  const canBroadcastCourseMessage = rolesFeatureEnabled ? can('editQuizzes') : !isStudentView;
-  const canViewStudentAnalytics = rolesFeatureEnabled ? can('viewStudentAnalytics') : !isStudentView;
   const canSendMessage = rolesFeatureEnabled ? can('sendMessages') : true;
+  const canBroadcastCourseMessage = rolesFeatureEnabled
+    ? canSendMessage && (role === 'teacher' || role === 'ta')
+    : !isStudentView;
+  const canMessageTeacher = studentView && canSendMessage && canViewMessages;
+  const canViewStudentAnalytics = rolesFeatureEnabled ? can('viewStudentAnalytics') : !isStudentView;
   const canUseMessageAI = rolesFeatureEnabled ? can('useMessageAI') : true;
   const canSuggestReply = rolesFeatureEnabled ? can('useAI') : true;
+  const canViewGrades = rolesFeatureEnabled ? can('viewGrades') : true;
 
   // The open tab must survive a trip to a drill-down page and back (see
   // BackButton.jsx): inline (CourseBrowser) the parent keeps it via
@@ -174,8 +178,8 @@ export default function CourseWorkspaceTabs({
   const [composeDraft, setComposeDraft] = useState(null); // { subject, recipients, token } | null
 
   const assignmentsQuery = useCourseAssignmentsQuery(courseId, {
-    enabled: tab === 'atividades',
-    withSubmission: studentView,
+    enabled: tab === 'atividades' && (!rolesFeatureEnabled || rolesLoaded),
+    withSubmission: studentView && canViewGrades,
   });
   const assignments = {
     data: assignmentsQuery.data ?? [],
@@ -234,20 +238,35 @@ export default function CourseWorkspaceTabs({
     setTab('mensagens');
   }
 
+  function handleTabKeyDown(e, key, idx) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const delta = e.key === 'ArrowRight' ? 1 : -1;
+    const nextIdx = (idx + delta + visibleTabs.length) % visibleTabs.length;
+    const target = visibleTabs[nextIdx];
+    if (!target) return;
+    if (e.altKey) {
+      reorderTabs(key, target.key);
+    } else {
+      setTab(target.key);
+    }
+  }
+
   return (
     <div className="course-workspace-tabs">
       <div className="course-workspace-tabs-header">
         <div className="tab-folder" role="tablist" aria-label="Seções do curso">
-          {visibleTabs.map(({ key, label, Icon }) => (
+          {visibleTabs.map(({ key, label, Icon }, idx) => (
             <button
               key={key}
               type="button"
               role="tab"
               draggable
               aria-selected={tab === key}
-              title="Clique para abrir ou arraste para reordenar"
+              title="Clique para abrir, arraste ou use Alt+Setas para reordenar"
               className={`tab-folder-btn${tab === key ? ' active' : ''}${draggedKey === key ? ' is-dragging' : ''}${dragOverKey === key ? ' is-drag-over' : ''}`}
               onClick={() => setTab(key)}
+              onKeyDown={(e) => handleTabKeyDown(e, key, idx)}
               onDragStart={(e) => {
                 setDraggedKey(key);
                 e.dataTransfer.effectAllowed = 'move';
@@ -289,11 +308,17 @@ export default function CourseWorkspaceTabs({
       </div>
 
       <div className="tab-folder-panel" role="tabpanel">
+        {rolesFeatureEnabled && !rolesLoaded && rawTab === null ? (
+          <p className="lede">Carregando curso…</p>
+        ) : null}
+
         {tab === 'notas-aluno' && (
-          <StudentCourseGradesPanel courseId={courseId} courseCode={courseCode} />
+          <StudentCourseGradesPanel key={courseId} courseId={courseId} courseCode={courseCode} />
         )}
 
-        {tab === 'notas' && <CourseNoteEditor courseId={courseId} courseCode={courseCode} />}
+        {tab === 'notas' && (!rolesFeatureEnabled || rolesLoaded || rawTab === 'notas') && (
+          <CourseNoteEditor courseId={courseId} courseCode={courseCode} />
+        )}
 
         {tab === 'atividades' &&
           (assignments.loading && assignments.data.length === 0 ? (
@@ -305,7 +330,7 @@ export default function CourseWorkspaceTabs({
               focusNearest={focusNearest}
               baseUrl={session.baseUrl}
               currentUserId={session.currentUserId}
-              onMessage={handleMessageAboutAssignment}
+              onMessage={canMessageTeacher ? handleMessageAboutAssignment : undefined}
               onOpenGrades={canSeeStudentGrades ? () => setTab('notas-aluno') : undefined}
             />
           ))}
@@ -322,13 +347,13 @@ export default function CourseWorkspaceTabs({
               courseId={courseId}
               files={files.data}
               baseUrl={session.baseUrl}
-              onMessage={studentView ? (file) => handleMessageAboutAssignment({ name: file.display_name }) : undefined}
+              onMessage={canMessageTeacher ? (file) => handleMessageAboutAssignment({ name: file.display_name }) : undefined}
             />
           ))}
 
         {tab === 'mensagens' && (
           <>
-            {(canBroadcastCourseMessage || studentView) && (
+            {(canBroadcastCourseMessage || canMessageTeacher) && (
               <ComposeMessage
                 key={composeDraft?.token ?? 0}
                 courseId={courseId}
@@ -346,6 +371,7 @@ export default function CourseWorkspaceTabs({
                   currentUserId: session.currentUserId,
                   baseUrl: session.baseUrl,
                   integrations: session.integrations,
+                  courseId,
                   canUseMessageAI,
                   canSuggestReply,
                 }}
@@ -363,6 +389,7 @@ export default function CourseWorkspaceTabs({
                 currentUserId={session.currentUserId}
                 baseUrl={session.baseUrl}
                 integrations={session.integrations}
+                courseId={courseId}
                 focusLatest={focusLatestMessage}
                 canUseMessageAI={canUseMessageAI}
                 canSuggestReply={canSuggestReply}
@@ -375,6 +402,7 @@ export default function CourseWorkspaceTabs({
                   currentUserId: session.currentUserId,
                   baseUrl: session.baseUrl,
                   integrations: session.integrations,
+                  courseId,
                   canUseMessageAI,
                   canSuggestReply,
                 }}
