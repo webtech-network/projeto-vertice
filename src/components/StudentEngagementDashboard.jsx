@@ -424,7 +424,7 @@ export default function StudentEngagementDashboard({
               onClick={() => onOpenStudentGrades(student.id)}
             >
               <GraduationCap size={16} strokeWidth={1.8} aria-hidden="true" />
-              Ver ficha de notas
+              Ver notas do aluno
             </button>
           )}
           <button type="button" className="btn btn-secondary" onClick={handleAnalyzeWithAI} disabled={analysis.loading}>

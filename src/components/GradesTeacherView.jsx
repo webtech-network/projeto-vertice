@@ -1,10 +1,19 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { FileDown } from 'lucide-react';
+import { FileDown, X } from 'lucide-react';
 import SortIcon from './SortIcon';
 import { SitBadge, DistBar, HeatCell, BarsHead, CmpRow, groupColor } from './GradesParts';
-import { APROV_PCT, countBySituation, fmt, itemMeanPct, mean, median, pct } from '@/lib/grades/consolidate';
+import {
+  APROV_PCT,
+  computeClassHighlights,
+  countBySituation,
+  fmt,
+  itemMeanPct,
+  mean,
+  median,
+  pct,
+} from '@/lib/grades/consolidate';
 
 const SUBTABS = [
   { key: 'alunos', label: 'Alunos' },
@@ -18,17 +27,41 @@ export default function GradesTeacherView({ c, pdfBusy, onPdf, focusStudent = nu
   const [sub, setSub] = useState(() => (focusStudent?.studentId != null ? 'aluno' : 'alunos'));
   const [onlyActive, setOnlyActive] = useState(true);
   const [selected, setSelected] = useState(() => focusStudent?.studentId ?? c.students[0]?.id ?? null);
+  const [studentFilter, setStudentFilter] = useState(() =>
+    focusStudent?.studentId != null ? String(focusStudent.studentId) : '',
+  );
+  const [search, setSearch] = useState('');
+  const [sitFilter, setSitFilter] = useState('all'); // all | good | warn | crit
+  const [groupFilter, setGroupFilter] = useState('');
+  const [onlyMissing, setOnlyMissing] = useState(false);
 
   useEffect(() => {
     if (focusStudent?.studentId == null) return;
     setSelected(focusStudent.studentId);
+    setStudentFilter(String(focusStudent.studentId));
     setSub('aluno');
   }, [focusStudent?.studentId, focusStudent?.token]);
 
+  const byName = useMemo(() => [...c.students].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')), [c.students]);
   const pool = useMemo(() => c.students.filter((s) => !onlyActive || s.active), [c.students, onlyActive]);
   const totals = pool.map((s) => s.total);
   const cnt = countBySituation(pool);
   const inactive = c.students.filter((s) => !s.active);
+  const highlights = useMemo(() => computeClassHighlights(c, pool, 3), [c, pool]);
+
+  const filteredStudents = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return c.students.filter((s) => {
+      if (studentFilter && String(s.id) !== studentFilter) return false;
+      if (sitFilter !== 'all' && s.sit !== sitFilter) return false;
+      if (onlyMissing && s.missing.length === 0) return false;
+      if (term && !s.name.toLowerCase().includes(term)) return false;
+      return true;
+    });
+  }, [c.students, studentFilter, sitFilter, onlyMissing, search]);
+
+  const hasActiveFilters = Boolean(studentFilter || search.trim() || sitFilter !== 'all' || groupFilter || onlyMissing);
+  const filteredStudentObj = studentFilter ? c.students.find((s) => String(s.id) === studentFilter) : null;
 
   const pendingByGroup = Object.fromEntries(
     c.groups.map((g) => [g.id, c.items.filter((i) => i.pending && i.group === g.id).reduce((a, i) => a + i.max, 0)]),
@@ -50,7 +83,27 @@ export default function GradesTeacherView({ c, pdfBusy, onPdf, focusStudent = nu
 
   function openStudent(id) {
     setSelected(id);
+    setStudentFilter(String(id));
     setSub('aluno');
+  }
+
+  function handleStudentFilterChange(val) {
+    setStudentFilter(val);
+    if (val) {
+      setSelected(Number(val));
+      setSub('aluno');
+    } else if (sub === 'aluno') {
+      setSub('alunos');
+    }
+  }
+
+  function clearFilters() {
+    setStudentFilter('');
+    setSearch('');
+    setSitFilter('all');
+    setGroupFilter('');
+    setOnlyMissing(false);
+    if (sub === 'aluno') setSub('alunos');
   }
 
   return (
@@ -98,6 +151,83 @@ export default function GradesTeacherView({ c, pdfBusy, onPdf, focusStudent = nu
         )}
       </div>
 
+      <div className="browser-controls gr-filters" aria-label="Filtros da ficha de notas">
+        <select
+          className="group-select"
+          aria-label="Filtrar por aluno"
+          value={studentFilter}
+          onChange={(e) => handleStudentFilterChange(e.target.value)}
+        >
+          <option value="">Todos os alunos (visão da turma)</option>
+          {byName.map((s) => (
+            <option key={s.id} value={String(s.id)}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+        {!studentFilter && (
+          <>
+            <input
+              type="search"
+              className="search-input"
+              placeholder="Buscar aluno pelo nome…"
+              aria-label="Buscar aluno pelo nome"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <select
+              className="group-select"
+              aria-label="Filtrar por situação"
+              value={sitFilter}
+              onChange={(e) => setSitFilter(e.target.value)}
+            >
+              <option value="all">Todas as situações</option>
+              <option value="good">✓ Já atingiram 60 %</option>
+              {c.pendingMax > 0 && <option value="warn">! Dependem dos pendentes</option>}
+              <option value="crit">✕ Não alcançam 60 %</option>
+            </select>
+            {c.groups.length > 1 && (
+              <select
+                className="group-select"
+                aria-label="Filtrar por grupo de atividades"
+                value={groupFilter}
+                onChange={(e) => setGroupFilter(e.target.value)}
+              >
+                <option value="">Todos os grupos</option>
+                {c.groups.map((g) => (
+                  <option key={g.id} value={String(g.id)}>
+                    {g.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            <label className="gr-filter-check">
+              <input type="checkbox" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} />
+              Só com atividades sem nota
+            </label>
+          </>
+        )}
+        {hasActiveFilters && (
+          <button type="button" className="btn btn-secondary btn-sm" onClick={clearFilters}>
+            <X size={14} strokeWidth={2} aria-hidden="true" />
+            Limpar filtros
+          </button>
+        )}
+      </div>
+
+      {filteredStudentObj ? (
+        <div className="gr-filter-banner" role="status">
+          <span>
+            Filtro ativo: exibindo notas detalhadas de <strong>{filteredStudentObj.name}</strong>.
+          </span>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleStudentFilterChange('')}>
+            Voltar para visão da turma
+          </button>
+        </div>
+      ) : (
+        <ClassHighlights c={c} highlights={highlights} onOpen={openStudent} />
+      )}
+
       <div className="gr-subtabs" role="tablist" aria-label="Visões das notas">
         {SUBTABS.map((t) => (
           <button key={t.key} type="button" role="tab" aria-selected={sub === t.key} onClick={() => setSub(t.key)}>
@@ -106,19 +236,121 @@ export default function GradesTeacherView({ c, pdfBusy, onPdf, focusStudent = nu
         ))}
       </div>
 
-      {sub === 'alunos' && <StudentsTable c={c} onOpen={openStudent} />}
-      {sub === 'atividades' && <ActivitiesView c={c} pool={pool} />}
-      {sub === 'aluno' && <StudentAnalysis c={c} pool={pool} selected={selected} onSelect={setSelected} />}
+      {sub === 'alunos' && (
+        <StudentsTable c={c} students={filteredStudents} groupFilter={groupFilter} onOpen={openStudent} />
+      )}
+      {sub === 'atividades' && (
+        <ActivitiesView c={c} pool={pool} students={filteredStudents} groupFilter={groupFilter} />
+      )}
+      {sub === 'aluno' && (
+        <StudentAnalysis
+          c={c}
+          pool={pool}
+          selected={selected}
+          onSelect={(id) => {
+            setSelected(id);
+            setStudentFilter(String(id));
+          }}
+        />
+      )}
     </div>
   );
 }
 
-function StudentsTable({ c, onOpen }) {
+function ClassHighlights({ c, highlights, onOpen }) {
+  const { topStudents, bottomStudents, mostMissing, lowestActivity, highestActivity } = highlights;
+  if (topStudents.length === 0 && !lowestActivity) return null;
+
+  return (
+    <div className="gr-highlights" aria-label="Destaques da turma">
+      <div className="gr-card gr-hl-card">
+        <h4>Maiores notas</h4>
+        <ul className="gr-hl-list">
+          {topStudents.map((s) => (
+            <li key={s.id}>
+              <button type="button" className="gr-hl-link" onClick={() => onOpen(s.id)}>
+                <span>{s.name}</span>
+                <strong>
+                  {fmt(s.total, 1)} / {fmt(c.releasedMax)}
+                </strong>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="gr-card gr-hl-card">
+        <h4>Menores notas (atenção)</h4>
+        <ul className="gr-hl-list">
+          {bottomStudents.map((s) => (
+            <li key={s.id}>
+              <button type="button" className="gr-hl-link" onClick={() => onOpen(s.id)}>
+                <span>{s.name}</span>
+                <strong>
+                  {fmt(s.total, 1)} / {fmt(c.releasedMax)}
+                </strong>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {lowestActivity && highestActivity && (
+        <div className="gr-card gr-hl-card">
+          <h4>Médias por atividade</h4>
+          <ul className="gr-hl-list">
+            <li className="gr-hl-stat">
+              <span className="gr-hl-tag crit">Menor média</span>
+              <span className="gr-hl-title" title={lowestActivity.item.name}>
+                {lowestActivity.item.name}
+              </span>
+              <strong>
+                {fmt(lowestActivity.meanPts, 1)} / {fmt(lowestActivity.item.max)} ({pct(lowestActivity.meanPct)})
+              </strong>
+            </li>
+            {highestActivity.item.id !== lowestActivity.item.id && (
+              <li className="gr-hl-stat">
+                <span className="gr-hl-tag good">Maior média</span>
+                <span className="gr-hl-title" title={highestActivity.item.name}>
+                  {highestActivity.item.name}
+                </span>
+                <strong>
+                  {fmt(highestActivity.meanPts, 1)} / {fmt(highestActivity.item.max)} ({pct(highestActivity.meanPct)})
+                </strong>
+              </li>
+            )}
+          </ul>
+        </div>
+      )}
+
+      {mostMissing.length > 0 && (
+        <div className="gr-card gr-hl-card">
+          <h4>Mais atividades sem nota</h4>
+          <ul className="gr-hl-list">
+            {mostMissing.map((s) => (
+              <li key={s.id}>
+                <button type="button" className="gr-hl-link" onClick={() => onOpen(s.id)}>
+                  <span>{s.name}</span>
+                  <strong>
+                    {s.missing.length} {s.missing.length === 1 ? 'atividade' : 'atividades'}
+                  </strong>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StudentsTable({ c, students, groupFilter, onOpen }) {
   const [sort, setSort] = useState({ key: 'total', dir: -1 });
+  const visibleGroups = groupFilter ? c.groups.filter((g) => String(g.id) === groupFilter) : c.groups;
   const cols = [
     { key: 'name', label: 'Aluno' },
     { key: 'bar', label: `Composição (0–${fmt(c.totalMax)})` },
-    ...c.groups.map((g) => ({ key: `g${g.id}`, label: `${g.name} /${fmt(c.groupMax[g.id])}`, num: true })),
+    ...visibleGroups.map((g) => ({ key: `g${g.id}`, label: `${g.name} /${fmt(c.groupMax[g.id])}`, num: true })),
     { key: 'total', label: `Total /${fmt(c.releasedMax)}`, num: true },
     { key: 'max', label: 'Máx. possível', num: true },
     { key: 'sit', label: 'Situação' },
@@ -135,7 +367,7 @@ function StudentsTable({ c, onOpen }) {
           : k.startsWith('g')
             ? s.byGroup[k.slice(1)]
             : s[k];
-  const rows = [...c.students].sort((a, b) => {
+  const rows = [...students].sort((a, b) => {
     const x = val(a, sort.key);
     const y = val(b, sort.key);
     return (typeof x === 'string' ? x.localeCompare(y, 'pt-BR') : x - y) * sort.dir;
@@ -192,7 +424,14 @@ function StudentsTable({ c, onOpen }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((s) => (
+            {rows.length === 0 ? (
+              <tr>
+                <td colSpan={cols.length} className="gr-note" style={{ textAlign: 'center', padding: '1rem' }}>
+                  Nenhum aluno corresponde aos filtros selecionados.
+                </td>
+              </tr>
+            ) : (
+              rows.map((s) => (
               <tr
                 key={s.id}
                 className={`gr-row${s.active ? '' : ' gr-inativo'}`}
@@ -226,7 +465,7 @@ function StudentsTable({ c, onOpen }) {
                     <div className="gr-thr" style={{ left: `${thr}%` }} title={`${fmt(c.aprov)} pontos`} />
                   </div>
                 </td>
-                {c.groups.map((g) => (
+                {visibleGroups.map((g) => (
                   <td key={g.id} className="gr-num">
                     {fmt(s.byGroup[g.id])}
                   </td>
@@ -242,7 +481,8 @@ function StudentsTable({ c, onOpen }) {
                   {s.missing.length || '—'}
                 </td>
               </tr>
-            ))}
+              ))
+            )}
           </tbody>
         </table>
       </div>
@@ -250,10 +490,12 @@ function StudentsTable({ c, onOpen }) {
   );
 }
 
-function ActivitiesView({ c, pool }) {
-  const grp = c.groups.filter((g) => c.released.some((i) => i.group === g.id));
+function ActivitiesView({ c, pool, students, groupFilter }) {
+  const grp = c.groups.filter(
+    (g) => (!groupFilter || String(g.id) === groupFilter) && c.released.some((i) => i.group === g.id),
+  );
   const order = grp.flatMap((g) => c.released.filter((i) => i.group === g.id));
-  const sorted = [...c.students].sort((a, b) => b.total - a.total);
+  const sorted = [...students].sort((a, b) => b.total - a.total);
 
   return (
     <>

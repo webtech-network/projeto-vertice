@@ -6496,3 +6496,20 @@ tr.is-expanded .quiz-review-title {
 .gr-note { font-size: 0.78rem; color: var(--ink-soft); }
 @media (max-width: 640px) { .gr-kpi-v { font-size: 1.4rem; } .gr-big { font-size: 2.1rem; } .gr-bars .r { grid-template-columns: 90px 64px 44px 1fr 44px; gap: 0.4rem; } }
 @media (forced-colors: active) { .gr-seg, .gr-fill, .gr-cell { forced-color-adjust: none; } }
+
+.gr-filters { margin: 0; align-items: center; }
+.gr-filter-check { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--ink-soft); cursor: pointer; white-space: nowrap; }
+.gr-filter-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.65rem 0.9rem; border-radius: var(--radius); border: 1px solid var(--brand-fg); background: var(--paper-raised); font-size: 0.88rem; }
+.gr-highlights { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.75rem; }
+.gr-hl-card { padding: 0.85rem 1rem; }
+.gr-hl-card h4 { margin: 0 0 0.55rem; font-size: 0.85rem; color: var(--ink-soft); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+.gr-hl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.gr-hl-link { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.35rem 0.45rem; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--ink); font: inherit; font-size: 0.86rem; text-align: left; cursor: pointer; }
+.gr-hl-link:hover { background: var(--paper); border-color: var(--line); }
+.gr-hl-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr-hl-link strong { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 0.82rem; }
+.gr-hl-stat { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.3rem 0.45rem; font-size: 0.84rem; }
+.gr-hl-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr-hl-tag { font-size: 0.72rem; font-weight: 600; }
+.gr-hl-tag.crit { color: var(--err); }
+.gr-hl-tag.good { color: var(--ok); }

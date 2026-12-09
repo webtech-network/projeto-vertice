@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isGradable, pickScope, buildGradesPayload } from '../src/lib/grades/payload.js';
-import { consolidate, itemMeanPct, countBySituation, APROV_PCT } from '../src/lib/grades/consolidate.js';
+import { consolidate, itemMeanPct, countBySituation, computeClassHighlights, APROV_PCT } from '../src/lib/grades/consolidate.js';
 
 test('isGradable filtra não publicadas, sem pontos e omitidas da nota final', () => {
   assert.equal(isGradable({ published: true, points_possible: 10, omit_from_final_grade: false }), true);
@@ -111,4 +111,10 @@ test('consolidate calcula totais, situação (60%), ativos e médias', () => {
   const activePool = c.students.filter((s) => s.active);
   assert.deepEqual(countBySituation(activePool), { good: 1, warn: 1, crit: 1 });
   assert.ok(Math.abs(itemMeanPct(c.items[0], activePool) - ((100 + 50 + (10 / 60) * 100) / 3)) < 0.001);
+
+  const hl = computeClassHighlights(c, activePool, 2);
+  assert.deepEqual(hl.topStudents.map((s) => s.name), ['Aprovada', 'Depende']);
+  assert.deepEqual(hl.bottomStudents.map((s) => s.name), ['Critico', 'Depende']);
+  assert.equal(hl.lowestActivity?.item.id, 1);
+  assert.equal(hl.highestActivity?.item.id, 1);
 });

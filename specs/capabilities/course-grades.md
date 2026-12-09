@@ -46,14 +46,27 @@ updated: 2026-12-09
 Barra de topo: botão **Gerar PDF**. Painel "Distribuição dos pontos" (por grupo, pendentes
 hachurados) e KPIs (média, mediana, contagem por situação). Opção "Calcular estatísticas só com
 alunos ativos" (padrão ligado; **inativo** = matrícula `inactive` no Canvas **ou** nota > 0 em
-menos da metade das atividades lançadas). Sub-abas:
+menos da metade das atividades lançadas).
+
+Barra de filtros unificada: seletor de **aluno** ("Todos os alunos" ou aluno específico —
+preenchido automaticamente ao vir do botão **Ver notas** em **Situação do Aluno** / aba **Alunos**,
+com chip de filtro ativo e botão "Limpar filtros"), busca por nome, filtro por **situação**,
+filtro por **grupo de atividades** e toggle "Só com atividades sem nota".
+
+Quando **nenhum aluno específico** está selecionado, exibe um painel de **Destaques da turma** com
+nomes clicáveis (abrir análise individual): maiores notas (top 3), menores notas / atenção
+prioritária (3 menores), atividades com menor e maior média da turma, e alunos com mais atividades
+sem nota.
+
+Sub-abas (mantendo todos os dados consolidados originais):
 
 1. **Alunos** — tabela ordenável: composição empilhada com marca de 60 %, pontos por grupo, total,
-   máximo possível, situação, nº sem nota; clicar abre a análise do aluno.
+   máximo possível, situação, nº sem nota; clicar abre a análise do aluno (e aplica o filtro de aluno).
 2. **Atividades** — mapa de calor aluno × atividade (% da nota máxima; sem nota = hachurado) e
-   média da turma por atividade (valor, média em pontos, %, marca de 60 %).
-3. **Análise do aluno** — seletor de aluno; total, falta para 60, máximo, posição; barras
-   aluno × turma por grupo e por atividade.
+   média da turma por atividade (valor, média em pontos, %, marca de 60 %), respeitando os filtros
+   de busca, situação e grupo.
+3. **Análise do aluno** — seletor de aluno sincronizado com o filtro global; total, falta para 60,
+   máximo, posição; barras aluno × turma por grupo e por atividade.
 
 *Fora de escopo (específico do protótipo DIW):* "Provas por questão" (aproveitamento por
 questão/tema vem de banco de questões e ajuste manual, sem equivalente genérico na API).

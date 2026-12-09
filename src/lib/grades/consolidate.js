@@ -74,6 +74,44 @@ export function countBySituation(pool) {
   return c;
 }
 
+/**
+ * Destaques da turma para a visão geral (quando nenhum aluno específico está filtrado):
+ * maiores notas, menores notas, alunos com mais atividades sem nota e atividades
+ * com menor e maior média da turma.
+ */
+export function computeClassHighlights(c, pool, limit = 3) {
+  const safePool = Array.isArray(pool) ? pool : [];
+  const byDesc = [...safePool].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'pt-BR'));
+  const byAsc = [...safePool].sort((a, b) => a.total - b.total || a.name.localeCompare(b.name, 'pt-BR'));
+
+  const topStudents = byDesc.slice(0, limit);
+  const bottomStudents = byAsc.slice(0, limit);
+  const mostMissing = [...safePool]
+    .filter((s) => s.missing.length > 0)
+    .sort((a, b) => b.missing.length - a.missing.length || a.total - b.total)
+    .slice(0, limit);
+
+  const released = Array.isArray(c?.released) ? c.released : [];
+  const activityMeans = safePool.length
+    ? released
+        .map((item) => {
+          const meanPct = itemMeanPct(item, safePool);
+          const meanPts = meanPct == null ? null : (meanPct * item.max) / 100;
+          return { item, meanPct, meanPts };
+        })
+        .filter((x) => x.meanPct != null)
+        .sort((a, b) => a.meanPct - b.meanPct)
+    : [];
+
+  return {
+    topStudents,
+    bottomStudents,
+    mostMissing,
+    lowestActivity: activityMeans[0] ?? null,
+    highestActivity: activityMeans.length > 0 ? activityMeans[activityMeans.length - 1] : null,
+  };
+}
+
 // pt-BR, até 2 casas.
 export const fmt = (v, d = 2) =>
   v == null ? '—' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: d });
