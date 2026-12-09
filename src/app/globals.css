@@ -1006,29 +1006,33 @@ a {
   border: 1px solid var(--line);
   border-bottom: none;
   border-radius: var(--radius) var(--radius) 0 0;
-  background: var(--paper-raised);
+  background: color-mix(in srgb, var(--brand-bg-strong) 38%, var(--paper-raised));
   color: var(--ink-soft);
   font: inherit;
   font-weight: 600;
   font-size: 0.92rem;
   cursor: pointer;
   transform: translateY(1px);
-  transition: background 0.12s ease, color 0.12s ease;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
   white-space: nowrap;
   flex-shrink: 0;
 }
 .tab-folder-btn:hover {
+  background: color-mix(in srgb, var(--brand-bg-strong) 65%, var(--paper-raised));
   color: var(--ink);
 }
 .tab-folder-btn.active {
-  background: var(--paper);
-  color: var(--ink);
+  background: var(--paper-raised);
+  color: var(--brand-fg);
+  border-color: var(--line);
+  box-shadow: inset 0 3px 0 var(--brand-fg);
   transform: translateY(0);
 }
 .tab-folder-panel {
   border: 1px solid var(--line);
   border-radius: 0 var(--radius) var(--radius) var(--radius);
-  background: var(--paper);
+  background: var(--paper-raised);
+  box-shadow: var(--shadow);
   padding: 1.25rem;
 }
 .tab-folder-description {
@@ -6435,11 +6439,11 @@ tr.is-expanded .quiz-review-title {
 .gr { display: flex; flex-direction: column; gap: 1rem; }
 .gr-top { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: flex-start; justify-content: space-between; }
 .gr-top p { margin: 0; color: var(--ink-soft); font-size: 0.9rem; }
-.gr-card { background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.1rem; }
+.gr-card { background: color-mix(in srgb, var(--paper) 38%, var(--paper-raised)); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.1rem; }
 .gr-card h3 { margin: 0 0 0.2rem; font-size: 1rem; }
 .gr-sub { color: var(--ink-soft); font-size: 0.85rem; margin: 0 0 0.8rem; }
 .gr-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.75rem; }
-.gr-kpi { background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem 0.9rem; }
+.gr-kpi { background: color-mix(in srgb, var(--brand-bg-strong) 22%, var(--paper-raised)); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem 0.9rem; }
 .gr-kpi-l { color: var(--ink-soft); font-size: 0.78rem; }
 .gr-kpi-v { font-size: 1.7rem; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .gr-kpi-h { color: var(--ink-soft); font-size: 0.78rem; opacity: 0.85; }
@@ -6451,9 +6455,10 @@ tr.is-expanded .quiz-review-title {
 .gr-pend { background-image: repeating-linear-gradient(45deg, var(--hatch) 0 3px, transparent 3px 7px) !important; }
 .gr-toolbar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; color: var(--ink-soft); font-size: 0.85rem; }
 .gr-toolbar label { display: inline-flex; gap: 0.4rem; align-items: center; cursor: pointer; }
-.gr-subtabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--line); overflow-x: auto; }
-.gr-subtabs button { appearance: none; border: 0; background: none; font: inherit; font-weight: 600; color: var(--ink-soft); padding: 0.55rem 0.9rem; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
-.gr-subtabs button[aria-selected='true'] { color: var(--ink); border-bottom-color: var(--brand-fg); }
+.gr-subtabs { display: inline-flex; gap: 0.25rem; padding: 0.28rem; border: 1px solid var(--line); border-radius: var(--radius); background: color-mix(in srgb, var(--brand-bg-strong) 34%, var(--paper-raised)); overflow-x: auto; max-width: 100%; align-self: flex-start; }
+.gr-subtabs button { appearance: none; border: 1px solid transparent; border-radius: calc(var(--radius) - 3px); background: transparent; font: inherit; font-size: 0.88rem; font-weight: 600; color: var(--ink-soft); padding: 0.45rem 0.95rem; cursor: pointer; white-space: nowrap; transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease; }
+.gr-subtabs button:hover { color: var(--ink); background: color-mix(in srgb, var(--paper-raised) 60%, transparent); }
+.gr-subtabs button[aria-selected='true'] { color: var(--brand-fg); background: var(--paper-raised); border-color: var(--line); box-shadow: 0 1px 3px rgba(28, 35, 51, 0.1); }
 .gr-num { text-align: right; font-variant-numeric: tabular-nums; }
 .gr-row { cursor: pointer; }
 .gr-row:hover td { background: var(--paper); }
@@ -6499,13 +6504,13 @@ tr.is-expanded .quiz-review-title {
 
 .gr-filters { margin: 0; align-items: center; }
 .gr-filter-check { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--ink-soft); cursor: pointer; white-space: nowrap; }
-.gr-filter-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.65rem 0.9rem; border-radius: var(--radius); border: 1px solid var(--brand-fg); background: var(--paper-raised); font-size: 0.88rem; }
+.gr-filter-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.65rem 0.9rem; border-radius: var(--radius); border: 1px solid color-mix(in srgb, var(--brand-fg) 45%, var(--line)); background: color-mix(in srgb, var(--brand-bg-strong) 40%, var(--paper-raised)); font-size: 0.88rem; }
 .gr-highlights { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.75rem; }
 .gr-hl-card { padding: 0.85rem 1rem; }
-.gr-hl-card h4 { margin: 0 0 0.55rem; font-size: 0.85rem; color: var(--ink-soft); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+.gr-hl-card h4 { margin: 0 0 0.55rem; font-size: 0.85rem; color: var(--brand-fg); font-weight: 650; text-transform: uppercase; letter-spacing: 0.03em; }
 .gr-hl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
-.gr-hl-link { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.35rem 0.45rem; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--ink); font: inherit; font-size: 0.86rem; text-align: left; cursor: pointer; }
-.gr-hl-link:hover { background: var(--paper); border-color: var(--line); }
+.gr-hl-link { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.35rem 0.45rem; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--ink); font: inherit; font-size: 0.86rem; text-align: left; cursor: pointer; transition: background 0.12s ease, border-color 0.12s ease; }
+.gr-hl-link:hover { background: color-mix(in srgb, var(--brand-bg-strong) 45%, var(--paper-raised)); border-color: var(--line); }
 .gr-hl-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gr-hl-link strong { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 0.82rem; }
 .gr-hl-stat { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.3rem 0.45rem; font-size: 0.84rem; }
