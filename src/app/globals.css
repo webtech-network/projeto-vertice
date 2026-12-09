@@ -4836,16 +4836,19 @@ tr.is-focused-row > td {
   width: 0;
   min-width: 100%;
 }
-/* Abas do curso expandido: a linha do curso usa --paper-raised, então abas e
-   painel ficam um tom mais escuros (bem suave) para destacar o conteúdo do
-   fundo da linha. A aba ativa e o painel compartilham o mesmo tom; as
-   inativas ficam um pouco mais claras, ainda distintas da linha. */
+/* Abas do curso expandido: a linha do curso usa --paper-raised, então o painel
+   e a aba ativa usam --paper puro (sem misturar --ink, que lavava o fundo no
+   modo escuro para cinza), deixando os cartões internos (--paper-raised) em
+   destaque limpo acima do fundo. */
 .course-note-row .tab-folder-btn {
-  background: color-mix(in srgb, var(--paper-raised) 94%, var(--ink));
+  background: color-mix(in srgb, var(--brand-bg-strong) 26%, var(--paper));
+}
+.course-note-row .tab-folder-btn:hover {
+  background: color-mix(in srgb, var(--brand-bg-strong) 48%, var(--paper));
 }
 .course-note-row .tab-folder-btn.active,
 .course-note-row .tab-folder-panel {
-  background: color-mix(in srgb, var(--paper) 92%, var(--ink));
+  background: var(--paper);
 }
 .course-note-editor {
   background: var(--paper);
@@ -6439,11 +6442,11 @@ tr.is-expanded .quiz-review-title {
 .gr { display: flex; flex-direction: column; gap: 1rem; }
 .gr-top { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: flex-start; justify-content: space-between; }
 .gr-top p { margin: 0; color: var(--ink-soft); font-size: 0.9rem; }
-.gr-card { background: color-mix(in srgb, var(--paper) 38%, var(--paper-raised)); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.1rem; }
+.gr-card { background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.1rem; }
 .gr-card h3 { margin: 0 0 0.2rem; font-size: 1rem; }
 .gr-sub { color: var(--ink-soft); font-size: 0.85rem; margin: 0 0 0.8rem; }
 .gr-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.75rem; }
-.gr-kpi { background: color-mix(in srgb, var(--brand-bg-strong) 22%, var(--paper-raised)); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem 0.9rem; }
+.gr-kpi { background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem 0.9rem; }
 .gr-kpi-l { color: var(--ink-soft); font-size: 0.78rem; }
 .gr-kpi-v { font-size: 1.7rem; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .gr-kpi-h { color: var(--ink-soft); font-size: 0.78rem; opacity: 0.85; }
