@@ -25,6 +25,9 @@ create table public.workspaces (
 );
 
 create index workspaces_user_id_idx on public.workspaces (user_id);
+create unique index workspaces_unique_active_name_idx
+  on public.workspaces (user_id, lower(trim(name)))
+  where deleted_at is null;
 
 -- =====================================================================
 -- projects
@@ -163,7 +166,7 @@ begin
   ) values (
     p_user_id, p_provider, p_provider_user_id, p_display_name, p_avatar_url,
     v_access_vault_id, v_refresh_vault_id,
-    p_access_token_expires_at, p_scopes, p_metadata, now()
+    p_access_token_expires_at, p_scopes, coalesce(p_metadata, '{}'::jsonb), now()
   )
   on conflict (user_id, provider) do update set
     provider_user_id = excluded.provider_user_id,
@@ -173,12 +176,31 @@ begin
     refresh_token_vault_id = coalesce(excluded.refresh_token_vault_id, public.integrations.refresh_token_vault_id),
     access_token_expires_at = excluded.access_token_expires_at,
     scopes = excluded.scopes,
-    metadata = excluded.metadata,
+    -- Mescla (jsonb ||) em vez de substituir: refresh de token e revalidação de
+    -- papéis gravam chaves diferentes do mesmo metadata e não podem se apagar.
+    metadata = coalesce(public.integrations.metadata, '{}'::jsonb) || coalesce(excluded.metadata, '{}'::jsonb),
     updated_at = now()
   returning id into v_id;
 
   return v_id;
 end;
+$$;
+
+-- Atualiza só algumas chaves do metadata, de forma atômica (um único UPDATE):
+-- evita o ler-modificar-gravar do metadata inteiro entre requisições concorrentes.
+create or replace function public.merge_integration_metadata(
+  p_user_id uuid,
+  p_provider text,
+  p_patch jsonb
+) returns void
+language sql
+security definer
+set search_path = public
+as $$
+  update public.integrations
+     set metadata = coalesce(metadata, '{}'::jsonb) || coalesce(p_patch, '{}'::jsonb),
+         updated_at = now()
+   where user_id = p_user_id and provider = p_provider;
 $$;
 
 create or replace function public.get_integration_tokens(
@@ -253,6 +275,8 @@ revoke all on function public.delete_integration_tokens from public, anon, authe
 grant execute on function public.upsert_integration_tokens to service_role;
 grant execute on function public.get_integration_tokens to service_role;
 grant execute on function public.delete_integration_tokens to service_role;
+revoke all on function public.merge_integration_metadata from public, anon, authenticated;
+grant execute on function public.merge_integration_metadata to service_role;
 
 -- =====================================================================
 -- ai_integrations — integrações de IA cadastradas pelo usuário: múltiplas
@@ -593,8 +617,20 @@ create table public.ui_preferences (
   active_workspace_ids uuid[] not null default '{}',
   theme text not null default 'system' check (theme in ('light', 'dark', 'system')),
   sidebar_collapsed boolean not null default false,
+  active_view_mode text check (active_view_mode in ('teacher', 'ta', 'student', 'designer', 'observer')),
+  active_role_by_course jsonb not null default '{}'::jsonb,
+  student_grade_selections jsonb not null default '{}'::jsonb,
+  course_tabs_order text[] not null default '{}',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
+);
+
+create table public.user_course_roles (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  canvas_course_id text not null,
+  role text not null check (role in ('student', 'teacher', 'ta', 'designer', 'observer')),
+  synced_at timestamptz not null default now(),
+  primary key (user_id, canvas_course_id, role)
 );
 
 -- ---------------------------------------------------------------------

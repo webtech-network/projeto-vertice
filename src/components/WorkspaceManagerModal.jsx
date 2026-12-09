@@ -93,7 +93,15 @@ export default function WorkspaceManagerModal({ onClose }) {
         </div>
       </Modal>
 
-      {creating && <WorkspaceFormModal onClose={() => setCreating(false)} />}
+      {creating && (
+        <WorkspaceFormModal
+          onClose={() => setCreating(false)}
+          onCreated={(created) => {
+            setCreating(false);
+            setEditingWorkspace(created);
+          }}
+        />
+      )}
       {editingWorkspace && <WorkspaceEditModal workspace={editingWorkspace} onClose={() => setEditingWorkspace(null)} />}
     </>
   );

@@ -1,18 +1,13 @@
 import { NextResponse } from 'next/server';
-import { createSupabaseServerClient } from '@/lib/supabaseServerClient';
+import { requireRole } from '@/lib/roles/guard';
 import { getProvider } from '@/lib/aiProviders';
 import { getAiIntegration } from '@/lib/aiIntegrations';
-import { IMPROVE_SYSTEM_PROMPT } from '@/lib/aiProviders/improvePrompt';
+import { getImproveSystemPrompt } from '@/lib/aiProviders/improvePrompt';
 import { resolvePrompt } from '@/lib/promptResolution';
 
 export async function POST(request, { params }) {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
-  }
+  const { user, roles, error } = await requireRole(request, { action: 'useMessageAI', requireCanvas: false });
+  if (error) return error;
 
   const { id } = await params;
   const config = await getAiIntegration(user.id, id);
@@ -22,12 +17,16 @@ export async function POST(request, { params }) {
   const provider = getProvider(config.provider);
 
   const body = await request.json().catch(() => null);
-  const { text, customPromptText, customPromptMode } = body || {};
+  const { text, customPromptText, customPromptMode, roleContext } = body || {};
   if (!text || typeof text !== 'string' || !text.trim()) {
     return NextResponse.json({ error: 'Texto da mensagem é obrigatório.' }, { status: 400 });
   }
 
-  const capabilityPrompt = resolvePrompt(IMPROVE_SYSTEM_PROMPT, customPromptText, customPromptMode);
+  const hasTeacherRole = roles.includes('teacher') || roles.includes('ta');
+  const effectiveRoleContext = !hasTeacherRole || roleContext === 'student' ? 'student' : 'teacher';
+  const defaultPrompt = getImproveSystemPrompt(effectiveRoleContext);
+
+  const capabilityPrompt = resolvePrompt(defaultPrompt, customPromptText, customPromptMode);
   const systemPrompt = resolvePrompt(capabilityPrompt, config.systemPrompt, config.systemPromptMode);
 
   try {

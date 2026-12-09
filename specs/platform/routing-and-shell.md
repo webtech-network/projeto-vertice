@@ -71,7 +71,7 @@ updated: 2026-11-09
 - Páginas de primeiro nível da Sidebar (Dashboard, Cursos, Tarefas, Mensagens, Tutorial) e
   `/perfil` **não** têm botão voltar.
 - **Questões** saiu da Sidebar: a geração com IA é feita na aba "Gerar questões com IA" de
-  Questões da atividade (`quizzes/[id]/import`). A rota `/questoes` continua existindo, mas
+  Questões da atividade (`quizzes/[id]/import`). A rota `/questoes` continua existindo (protegida por `TeacherOnlyGuard`), mas
   sem entrada na navegação.
 
 ## Invariantes e gotchas

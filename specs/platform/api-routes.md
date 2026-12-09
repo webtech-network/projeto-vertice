@@ -2,7 +2,7 @@
 title: Rotas de API e runtime de servidor
 status: implemented
 domain: backend
-updated: 2026-11-19
+updated: 2026-12-09
 ---
 
 # Rotas de API e runtime de servidor
@@ -14,7 +14,8 @@ updated: 2026-11-19
 ## Mapa de rotas (Route Handlers)
 
 - **`/api/canvas/**`** — proxy do Canvas LMS (integração opcional): cursos, atividades,
-  import, mensagens/conversas, correção de rubrica, favorito, status, disconnect,
+  `grades` (consolidação de notas por curso), `student-grades` (notas do aluno), `recipients` (destinatários permitidos),
+  import, mensagens/conversas (incluindo `messages/archived`), correção de rubrica, favorito, status, disconnect,
   analytics/students, courses/[courseId]/files (arquivos do curso, por envio), students/[userId]/message, assignment-analytics, peer-reviews
   (POST/DELETE de uma revisão) e group-categories/[categoryId]/groups.
 - **`/api/ai/**`** — IA: `integrations` (CRUD), `integrations/[id]` (models,
@@ -26,7 +27,10 @@ updated: 2026-11-19
   — download da skill. **`/api/health`** — healthcheck.
 
 Todas ficam atrás do gate do `src/proxy.js` ([routing-and-shell.md](routing-and-shell.md));
-a rota revalida a sessão via `getSupabaseUser()` quando precisa do usuário.
+a rota revalida a sessão via `getSupabaseUser()` quando precisa do usuário. Todas as rotas
+de negócio que tocam Canvas/IA (`/api/canvas/**`, `/api/dashboard/summary` e `/api/ai/**`
+de execução) aplicam também `requireRole()` de `src/lib/roles/guard.js`
+([ADR-0028](../decisions/0028-roles-granulares-e-guardas-api.md)), validando o papel do curso sem fallback global quando `courseId` é informado. Com `ROLES_ENABLED=false`, o guard continua aplicando a matriz com o papel legado real (`metadata.roles`), nunca concedendo `teacher` a quem não é docente.
 
 ## Runtime de servidor
 

@@ -1,8 +1,10 @@
 import { ChevronsDown, ChevronsUp, RefreshCw, ExternalLink, Archive, Sparkles } from 'lucide-react';
-import { requireCanvasIntegration } from '@/lib/canvasIntegration';
+import { getSupabaseUser } from '@/lib/supabaseServerClient';
+import { getCanvasIntegrationMeta } from '@/lib/canvasIntegration';
 import { getConfiguredIntegrations } from '@/lib/aiIntegrations';
 import CanvasNotConnected from '@/components/CanvasNotConnected';
 import MessageBrowser from '@/components/MessageBrowser';
+import RoleGuard from '@/components/RoleGuard';
 import InfoHint from '@/components/InfoHint';
 
 // No Canvas data is fetched here anymore — MessageBrowser fetches it
@@ -10,11 +12,14 @@ import InfoHint from '@/components/InfoHint';
 // revalidate cache, so navigating to /mensagens paints instantly instead of
 // blocking on a Canvas round-trip inside this Server Component render.
 export default async function MensagensPage() {
-  const { user, canvas } = await requireCanvasIntegration();
+  const { user } = await getSupabaseUser();
   if (!user) return null;
-  if (!canvas) return <CanvasNotConnected />;
 
-  const configuredIntegrations = await getConfiguredIntegrations(user.id);
+  const [canvas, configuredIntegrations] = await Promise.all([
+    getCanvasIntegrationMeta(user.id),
+    getConfiguredIntegrations(user.id),
+  ]);
+  if (!canvas) return <CanvasNotConnected />;
 
   return (
     <main className="page">
@@ -54,11 +59,20 @@ export default async function MensagensPage() {
         </InfoHint>
       </div>
 
-      <MessageBrowser
-        currentUserId={canvas.providerUserId ? Number(canvas.providerUserId) : null}
-        baseUrl={canvas.baseUrl}
-        integrations={configuredIntegrations}
-      />
+      <RoleGuard
+        action="viewMessages"
+        fallback={
+          <p className="lede">
+            Seu papel atual no Canvas não possui acesso à aba de Mensagens.
+          </p>
+        }
+      >
+        <MessageBrowser
+          currentUserId={canvas.providerUserId ? Number(canvas.providerUserId) : null}
+          baseUrl={canvas.baseUrl}
+          integrations={configuredIntegrations}
+        />
+      </RoleGuard>
     </main>
   );
 }

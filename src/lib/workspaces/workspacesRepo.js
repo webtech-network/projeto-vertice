@@ -52,21 +52,65 @@ export async function getWorkspace(id) {
   return data ? toApp(data) : null;
 }
 
+export function hasWorkspaceWithName(workspaces, name, excludeId = null) {
+  const normalized = String(name || '').trim().toLowerCase();
+  if (!normalized) return false;
+  if (normalized === BASE_WORKSPACE.name.toLowerCase()) return true;
+  return workspaces.some(
+    (w) => !w.deletedAt && w.id !== excludeId && w.name.trim().toLowerCase() === normalized,
+  );
+}
+
+async function assertUniqueWorkspaceName(name, excludeId = null) {
+  const existing = await listWorkspaces();
+  if (hasWorkspaceWithName(existing, name, excludeId)) {
+    throw new Error(DUPLICATE_NAME_MESSAGE);
+  }
+}
+
+const DUPLICATE_NAME_MESSAGE = 'Já existe um workspace com esse nome.';
+
+// A checagem acima é só no cliente (ler e depois gravar); o índice único do
+// banco é quem garante. Traduz a violação (23505) para a mesma mensagem.
+function friendlyWorkspaceError(error) {
+  if (error?.code === '23505') return new Error(DUPLICATE_NAME_MESSAGE);
+  return error;
+}
+
 export async function createWorkspace({ name, color = null }) {
+  const trimmedName = String(name ?? '').trim();
+  if (!trimmedName) {
+    throw new Error('Informe um nome para o workspace.');
+  }
+  await assertUniqueWorkspaceName(trimmedName);
   const supabase = createSupabaseBrowserClient();
-  const { data, error } = await supabase.from('workspaces').insert({ name, color }).select().single();
-  if (error) throw error;
+  const { data, error } = await supabase.from('workspaces').insert({ name: trimmedName, color }).select().single();
+  if (error) throw friendlyWorkspaceError(error);
   return toApp(data);
 }
 
 export async function updateWorkspace(id, patch) {
   assertNotBase(id);
-  const supabase = createSupabaseBrowserClient();
   const row = {};
-  if ('name' in patch) row.name = patch.name;
+  if ('name' in patch) {
+    const trimmedName = String(patch.name ?? '').trim();
+    if (!trimmedName) {
+      throw new Error('Informe um nome para o workspace.');
+    }
+    await assertUniqueWorkspaceName(trimmedName, id);
+    row.name = trimmedName;
+  }
   if ('color' in patch) row.color = patch.color;
+  if ('deletedAt' in patch) row.deleted_at = patch.deletedAt ? new Date(patch.deletedAt).toISOString() : null;
+  const supabase = createSupabaseBrowserClient();
+  // Restaurar (deletedAt: null) sem trocar o nome também precisa de nome livre:
+  // outro ambiente ativo pode ter reaproveitado o nome enquanto este estava excluído.
+  if ('deletedAt' in patch && !patch.deletedAt && !('name' in patch)) {
+    const current = await getWorkspace(id);
+    if (current) await assertUniqueWorkspaceName(current.name, id);
+  }
   const { data, error } = await supabase.from('workspaces').update(row).eq('id', id).select().maybeSingle();
-  if (error) throw error;
+  if (error) throw friendlyWorkspaceError(error);
   return data ? toApp(data) : null;
 }
 

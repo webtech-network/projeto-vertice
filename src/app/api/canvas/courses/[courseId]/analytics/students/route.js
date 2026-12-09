@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireCanvasIntegration } from '@/lib/canvasIntegration';
+import { requireRole } from '@/lib/roles/guard';
 import { getStudentSummaries } from '@/lib/canvasClient';
 
 const UNAVAILABLE_ERROR =
@@ -14,13 +14,9 @@ const UNAVAILABLE_ERROR =
 // hard failure, same pattern as the Conversations-API-scope check on the
 // Mensagens tab.
 export async function GET(request, { params }) {
-  const { user, canvas } = await requireCanvasIntegration();
-  if (!user) return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
-  if (!canvas) {
-    return NextResponse.json({ error: 'Canvas não conectado. Conecte sua conta em /perfil.' }, { status: 409 });
-  }
-
   const { courseId } = await params;
+  const { canvas, error } = await requireRole(request, { action: 'viewStudentAnalytics', courseId });
+  if (error) return error;
 
   try {
     const summaries = await getStudentSummaries(canvas.client, courseId);

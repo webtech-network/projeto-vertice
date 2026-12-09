@@ -52,3 +52,9 @@ export function studentGradesUrl(baseUrl, courseId, studentId) {
 export function speedGraderUrl(baseUrl, courseId, assignmentId) {
   return `${baseUrl}/courses/${courseId}/gradebook/speed_grader?assignment_id=${assignmentId}`;
 }
+
+// "Detalhes do envio" de uma atividade no Canvas — a página do próprio aluno,
+// onde ele vê a nota e adiciona comentários na entrega.
+export function submissionCommentsUrl(baseUrl, courseId, assignmentId, userId) {
+  return `${baseUrl}/courses/${courseId}/assignments/${assignmentId}/submissions/${userId}`;
+}

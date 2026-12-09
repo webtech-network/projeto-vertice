@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireCanvasIntegration } from '@/lib/canvasIntegration';
+import { requireRole } from '@/lib/roles/guard';
 import { getStudentAssignmentAnalytics } from '@/lib/canvasClient';
 
 const UNAVAILABLE_ERROR =
@@ -9,13 +9,9 @@ const UNAVAILABLE_ERROR =
 // lazily, only for the one student whose dashboard row is expanded (unlike
 // .../analytics/students, this isn't shared across students).
 export async function GET(request, { params }) {
-  const { user, canvas } = await requireCanvasIntegration();
-  if (!user) return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
-  if (!canvas) {
-    return NextResponse.json({ error: 'Canvas não conectado. Conecte sua conta em /perfil.' }, { status: 409 });
-  }
-
   const { courseId, userId } = await params;
+  const { canvas, error } = await requireRole(request, { action: 'viewStudentAnalytics', courseId });
+  if (error) return error;
 
   try {
     const assignments = await getStudentAssignmentAnalytics(canvas.client, courseId, userId);

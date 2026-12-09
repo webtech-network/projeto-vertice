@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Shuffle } from 'lucide-react';
-import { requireCanvasIntegration } from '@/lib/canvasIntegration';
+import { requireRole } from '@/lib/roles/guard';
 import {
   getCourse,
   getAssignment,
@@ -16,6 +16,7 @@ import BackButton from '@/components/BackButton';
 import ContextBanner from '@/components/ContextBanner';
 import InfoHint from '@/components/InfoHint';
 import PeerReviewGrader from '@/components/PeerReviewGrader';
+import TeacherOnlyGuard from '@/components/TeacherOnlyGuard';
 
 // Only what SubmissionPreview.jsx needs — same fields RubricGrader.jsx keeps.
 function previewFields(submission) {
@@ -37,9 +38,10 @@ function previewFields(submission) {
 // See specs/capabilities/peer-review-grading.md.
 export default async function PeerGradingPage({ params }) {
   const { courseId, assignmentId } = await params;
-  const { user, canvas } = await requireCanvasIntegration();
+  const { user, canvas, error } = await requireRole(null, { action: 'editQuizzes', courseId });
   if (!user) return null;
   if (!canvas) return <CanvasNotConnected />;
+  if (error) return <TeacherOnlyGuard courseId={courseId} />;
 
   const client = canvas.client;
 
@@ -103,7 +105,8 @@ export default async function PeerGradingPage({ params }) {
   }
 
   return (
-    <main className="page">
+    <TeacherOnlyGuard courseId={courseId}>
+      <main className="page">
       <BackButton
         fallbackHref={`/courses/${courseId}?tab=atividades`}
         backTo={['/courses', `/courses/${courseId}`]}
@@ -148,6 +151,7 @@ export default async function PeerGradingPage({ params }) {
         ]}
       />
       {content}
-    </main>
+      </main>
+    </TeacherOnlyGuard>
   );
 }

@@ -1,8 +1,11 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { useDashboardSummaryQuery, cacheStatus } from '@/lib/query/canvasQueries';
+import { useViewRole } from './ViewRoleProvider';
 import DashboardStats from './DashboardStats';
 import DueDateCalendar from './DueDateCalendar';
+import CalendarDaySummary from './CalendarDaySummary';
 import RecentDeadlines from './RecentDeadlines';
 import DashboardDoingTasks from './DashboardDoingTasks';
 import DashboardShortcuts from './DashboardShortcuts';
@@ -24,15 +27,29 @@ const EMPTY_SUMMARY = {
 // passou da faixa `live`. Primeira visita (sem cache algum) mostra o estado de
 // carregamento em vez de números vazios; erro só aparece se não há cache.
 export default function DashboardPanel() {
-  const query = useDashboardSummaryQuery();
+  const { viewRole, isTeacherView, isStudentView, rolesLoaded, canvasConnected } = useViewRole();
+  // Inicializa `selectedDate` no cliente para evitar hydration mismatch entre UTC (SSR) e fuso local (BRT).
+  const [selectedDate, setSelectedDate] = useState(null);
+  const [selectedDayItems, setSelectedDayItems] = useState([]);
+
+  useEffect(() => {
+    setSelectedDate((prev) => prev ?? new Date());
+  }, []);
+
+  const query = useDashboardSummaryQuery(viewRole, { enabled: rolesLoaded && canvasConnected });
   const { hasData, stale, initialLoading } = cacheStatus(query);
   const summary = query.data ?? EMPTY_SUMMARY;
   const error = query.error?.message;
-  const showLoading = initialLoading;
+  const showLoading = !rolesLoaded || (canvasConnected && (initialLoading || (query.isPending && !hasData)));
   const hasCache = hasData;
 
   return (
     <div className="dashboard-panel">
+      {showLoading && !hasCache && (
+        <p className="lede" role="status">
+          Carregando dados do painel…
+        </p>
+      )}
       {error && !hasCache && (
         <p className="alert alert-error" role="alert">
           {error}
@@ -47,6 +64,7 @@ export default function DashboardPanel() {
         todo={summary.todo}
         loading={showLoading}
         stale={stale}
+        viewRole={viewRole}
       />
 
       <div className="dashboard-grid">
@@ -54,17 +72,30 @@ export default function DashboardPanel() {
         <DashboardShortcuts />
       </div>
 
-      <div className="dashboard-grid">
-        <DueDateCalendar items={summary.calendar?.items} loading={showLoading} />
-        <RecentDeadlines items={summary.recent?.items} loading={showLoading} />
+      <div className="dashboard-grid dashboard-calendar-grid">
+        <DueDateCalendar
+          items={summary.calendar?.items}
+          loading={showLoading}
+          selectedDate={selectedDate}
+          onSelectDate={setSelectedDate}
+          onSelectedItemsChange={setSelectedDayItems}
+        />
+        <CalendarDaySummary
+          date={selectedDate}
+          items={selectedDayItems}
+          loading={showLoading}
+          isStudentView={isStudentView}
+        />
       </div>
 
-      {/* Pendências (pendencias.md): "a corrigir" só aparece para quem tem curso como
-          professor; "a fazer" (aluno) sempre, com estado vazio explícito. */}
-      {(showLoading || summary.courses?.total !== 0) && (
-        <PendingGradingList items={summary.grading?.items} loading={showLoading} />
-      )}
-      <PendingTodoList items={summary.todo?.items} loading={showLoading} />
+      {/* Pendências (pendencias.md + ADR-0027) lado a lado com Atividades recentes */}
+      <div className="dashboard-grid">
+        {isTeacherView && (showLoading || summary.courses?.total !== 0) && (
+          <PendingGradingList items={summary.grading?.items} loading={showLoading} />
+        )}
+        {isStudentView && <PendingTodoList items={summary.todo?.items} loading={showLoading} />}
+        <RecentDeadlines items={summary.recent?.items} loading={showLoading} isStudentView={isStudentView} />
+      </div>
     </div>
   );
 }

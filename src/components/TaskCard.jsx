@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
-import { CSS } from '@dnd-kit/utilities';
 import { Flag, Zap, CalendarDays, GraduationCap } from 'lucide-react';
 import { useTasks } from './TasksProvider';
 import TaskContextMenu from './TaskContextMenu';
@@ -33,7 +32,7 @@ function withSeparators(nodes) {
 // what each icon means. Status/classification/due date share one
 // `metaSegments` builder below (separators, per-density icon size and
 // label visibility) so both densities stay in sync automatically.
-export default function TaskCard({ task, onSelect }) {
+export default function TaskCard({ task, onSelect, isOverlay = false }) {
   const { projects, cardDensity } = useTasks();
   // Desktop right-click affordance (see TaskContextMenu.jsx) — local state
   // per card instance is enough since only the card that was actually
@@ -52,9 +51,10 @@ export default function TaskCard({ task, onSelect }) {
     ? `/courses/${canvasCourseId}${task.canvasReferences?.assignmentId ? '?tab=atividades' : ''}`
     : null;
 
-  const { attributes, listeners, setNodeRef: setDragRef, transform, isDragging } = useDraggable({
+  const { attributes, listeners, setNodeRef: setDragRef, isDragging } = useDraggable({
     id: task.id,
     data: { task },
+    disabled: isOverlay,
   });
   // A card is also its own drop target — same id as the draggable above,
   // dnd-kit keeps draggable/droppable ids in separate namespaces (this is
@@ -63,16 +63,16 @@ export default function TaskCard({ task, onSelect }) {
   // handleDragEnd tell "dropped onto this specific card" (reorder within the
   // same column/quadrant — see comparePriority's tie-break) apart from
   // "dropped onto the column/quadrant background" (status/priority change).
-  const { setNodeRef: setDropRef, isOver } = useDroppable({ id: task.id, data: { task } });
+  const { setNodeRef: setDropRef, isOver } = useDroppable({ id: task.id, data: { task }, disabled: isOverlay });
   const setRefs = (node) => {
+    if (isOverlay) return;
     setDragRef(node);
     setDropRef(node);
   };
 
-  const style = {
-    ...projectCardStyle(project),
-    ...(transform ? { transform: CSS.Translate.toString(transform), zIndex: 10 } : undefined),
-  };
+  // Quando o DragOverlay está ativo, o card original fica parado como placeholder
+  // enquanto o clone no DragOverlay flutua acima de todas as colunas/divisórias.
+  const style = projectCardStyle(project);
 
   const condensed = cardDensity === 'condensed';
   const iconSize = condensed ? 14 : 13;
@@ -127,6 +127,7 @@ export default function TaskCard({ task, onSelect }) {
       // Stops the click from also bubbling to the card's own onClick (which
       // opens the task detail modal) — this link should navigate instead.
       onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
     >
       <GraduationCap size={iconSize} strokeWidth={1.8} />
       {!condensed && ' Curso'}
@@ -135,12 +136,32 @@ export default function TaskCard({ task, onSelect }) {
 
   const metaSegments = withSeparators([priorityRankSeg, statusSeg, classificationSeg, dueSeg, courseSeg]);
 
+  const dragAttrs = isOverlay
+    ? undefined
+    : {
+        ...attributes,
+        // Evita role="button" englobando <Link> (violação WAI-ARIA); mantém foco/arraste acessível.
+        role: 'group',
+        'aria-label': task.title,
+      };
+
   return (
     <div
       ref={setRefs}
       style={style}
-      className={`kanban-card${isDragging ? ' is-dragging' : ''}${condensed ? ' kanban-card--condensed' : ''}${isOver ? ' kanban-card--drop-over' : ''}`}
-      onClick={() => onSelect(task)}
+      className={`kanban-card${isDragging ? ' is-dragging' : ''}${isOverlay ? ' is-overlay' : ''}${condensed ? ' kanban-card--condensed' : ''}${isOver ? ' kanban-card--drop-over' : ''}`}
+      {...(isOverlay ? undefined : listeners)}
+      {...dragAttrs}
+      onClick={() => {
+        if (!isOverlay) onSelect(task);
+      }}
+      onKeyDown={(e) => {
+        if (isOverlay || e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onSelect(task);
+        }
+      }}
       onContextMenu={(e) => {
         e.preventDefault();
         setContextMenu({ x: e.clientX, y: e.clientY });
@@ -149,15 +170,12 @@ export default function TaskCard({ task, onSelect }) {
       {condensed ? (
         <>
           <div className="kanban-card-condensed-text">
-            {/* Drag activation is scoped to the title text (not the whole
-                card) — on touch, dragging from anywhere else on the card
-                fought with tapping to open it or scrolling the column. `title`
-                is a native tooltip — condensed is the only density that
+            {/* `title` is a native tooltip — condensed is the only density that
                 truncates with an ellipsis (see .kanban-card--condensed
                 .kanban-card-title/.kanban-card-project in globals.css), so
                 this is the only place the full text needs to be recoverable
                 on hover. */}
-            <div className="kanban-card-title" title={task.title} {...listeners} {...attributes}>
+            <div className="kanban-card-title" title={task.title}>
               {task.title}
             </div>
             <div className="kanban-card-project" title={project ? project.name : 'Sem projeto'}>
@@ -179,7 +197,7 @@ export default function TaskCard({ task, onSelect }) {
         </>
       ) : (
         <>
-          <div className="kanban-card-title" {...listeners} {...attributes}>
+          <div className="kanban-card-title">
             {task.title}
           </div>
           {project && <div className="kanban-card-project">{project.name}</div>}

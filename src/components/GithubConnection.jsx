@@ -82,7 +82,7 @@ export default function GithubConnection() {
       {connection ? (
         <div className="github-connection-status">
           {/* eslint-disable-next-line @next/next/no-img-element -- external GitHub-hosted avatar, not a local asset */}
-          <img src={connection.avatarUrl} alt="" className="github-avatar" width={40} height={40} />
+          <img src={connection.avatarUrl} alt="" className="github-avatar" width={40} height={40} loading="lazy" decoding="async" />
           <div>
             <span className="card-title">{connection.name || connection.login}</span>
             <span className="card-meta">

@@ -39,9 +39,12 @@ Legenda: `canvas` · `ai` · `data` · `frontend` (domínios de produto) · `bac
 | [login-and-landing.md](capabilities/login-and-landing.md) | frontend | implemented | Tela de login × capa; `/sobre` como página institucional |
 | [dashboard.md](capabilities/dashboard.md) | frontend | implemented | Home = painel de widgets (stats, tarefas, atalhos, calendário, pendências) |
 | [course-browser.md](capabilities/course-browser.md) | canvas | implemented | Cursos favoritos, filtro por papel (dropdown), pendências, status |
+| [course-roles.md](capabilities/course-roles.md) | canvas | implemented | Papel só na visão do curso: selo com ícone do papel no Topbar em `/courses/[id]` ou curso expandido em `/courses` |
 | [pendencias.md](capabilities/pendencias.md) | canvas | implemented | Pendências: a corrigir (professor) e a fazer (aluno) |
 | [course-workspace.md](capabilities/course-workspace.md) | canvas | implemented | Página do curso + `CourseWorkspaceTabs` (notas/atividades/mensagens/alunos/arquivos) |
+| [course-grades.md](capabilities/course-grades.md) | canvas | implemented | Aba Notas (professor): consolidação da turma, análise individual e PDF |
 | [atividades.md](capabilities/atividades.md) | canvas | implemented | Lista de atividades do curso → importar questões / corrigir rubrica |
+| [student-grades.md](capabilities/student-grades.md) | canvas | implemented | Notas do aluno por curso (quizzes < 100 pts, seleção inteligente de 100 pts) |
 | [quiz-import.md](capabilities/quiz-import.md) | canvas | implemented | Importação de questões num quiz via Canvas API |
 | [rubric-grading.md](capabilities/rubric-grading.md) | canvas | implemented | Correção com rubrica (envia `rubric_assessment` estruturado) |
 | [peer-review-distribution.md](capabilities/peer-review-distribution.md) | canvas | implemented | Distribui avaliação por pares só entre grupos diferentes, com carga equilibrada |
@@ -62,7 +65,7 @@ Legenda: `canvas` · `ai` · `data` · `frontend` (domínios de produto) · `bac
 
 ## Decisions (ADRs)
 
-Veja [decisions/README.md](decisions/README.md) — 23 ADRs cobrindo as decisões "intencionais,
+Veja [decisions/README.md](decisions/README.md) — 29 ADRs cobrindo as decisões "intencionais,
 não é bug" que antes viviam no `CLAUDE.md`.
 
 ## Agents (orquestração)

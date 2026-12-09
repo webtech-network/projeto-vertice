@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Plus, Settings2, Check } from 'lucide-react';
 import { useWorkspaceScope } from './WorkspaceScopeProvider';
 import WorkspaceFormModal from './WorkspaceFormModal';
+import WorkspaceEditModal from './WorkspaceEditModal';
 import WorkspaceManagerModal from './WorkspaceManagerModal';
 
 // Global workspace filter selector — same click-outside/Escape-to-close
@@ -16,6 +17,7 @@ export default function WorkspaceSwitcher() {
   const { workspaces, activeWorkspace, activeWorkspaceIds, toggleActiveWorkspace, loading } = useWorkspaceScope();
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [editingWorkspace, setEditingWorkspace] = useState(null);
   const [managing, setManaging] = useState(false);
   const containerRef = useRef(null);
 
@@ -126,7 +128,16 @@ export default function WorkspaceSwitcher() {
         </div>
       )}
 
-      {creating && <WorkspaceFormModal onClose={() => setCreating(false)} />}
+      {creating && (
+        <WorkspaceFormModal
+          onClose={() => setCreating(false)}
+          onCreated={(created) => {
+            setCreating(false);
+            setEditingWorkspace(created);
+          }}
+        />
+      )}
+      {editingWorkspace && <WorkspaceEditModal workspace={editingWorkspace} onClose={() => setEditingWorkspace(null)} />}
       {managing && <WorkspaceManagerModal onClose={() => setManaging(false)} />}
     </div>
   );

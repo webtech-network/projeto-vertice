@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { requireCanvasIntegration } from '@/lib/canvasIntegration';
+import { requireRole } from '@/lib/roles/guard';
+import { canAny } from '@/lib/roles/permissions';
 import { listAssignments } from '@/lib/canvasClient';
 import { isRealGroupAssignment, correctedGroupNeedsGradingCount } from '@/lib/groupGrading';
 import { mapWithConcurrency } from '@/lib/concurrency';
@@ -11,17 +12,20 @@ import { mapWithConcurrency } from '@/lib/concurrency';
 // own (possibly overcounted) number if a particular assignment's submissions
 // can't be fetched.
 export async function GET(request, { params }) {
-  const { user, canvas } = await requireCanvasIntegration();
-  if (!user) return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
-  if (!canvas) {
-    return NextResponse.json({ error: 'Canvas não conectado. Conecte sua conta em /perfil.' }, { status: 409 });
-  }
-
   const { courseId } = await params;
+  const { canvas, roles, error } = await requireRole(request, { action: 'viewCourses', courseId });
+  if (error) return error;
+
   const client = canvas.client;
 
   try {
-    const rawAssignments = await listAssignments(client, courseId);
+    // Visão de aluno pede a própria entrega (nota) de cada atividade.
+    // Só libera `include=submission` para papéis com `viewGrades` no curso.
+    const wantsSubmission = new URL(request.url).searchParams.get('include') === 'submission';
+    const withSubmission = wantsSubmission && canAny(roles, 'viewGrades', { enabled: true });
+    const rawAssignments = await listAssignments(client, courseId, {
+      include: withSubmission ? ['submission'] : [],
+    });
 
     // Bounded concurrency, not one-by-one (ADR-0016).
     const assignments = await mapWithConcurrency(rawAssignments, 4, async (assignment) => {

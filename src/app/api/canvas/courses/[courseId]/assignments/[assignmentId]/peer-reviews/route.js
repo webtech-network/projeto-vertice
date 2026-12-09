@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireCanvasIntegration } from '@/lib/canvasIntegration';
+import { requireRole } from '@/lib/roles/guard';
 import { createPeerReview, deletePeerReview } from '@/lib/canvasClient';
 
 // One peer review per request — PeerReviewDistributor.jsx applies its plan
@@ -8,13 +8,9 @@ import { createPeerReview, deletePeerReview } from '@/lib/canvasClient';
 // Body: `{ submissionId, userId }` — the reviewed submission's id and the
 // reviewer's user id (Canvas's peer-review paths take the submission id).
 async function handle(request, params, action) {
-  const { user, canvas } = await requireCanvasIntegration();
-  if (!user) return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
-  if (!canvas) {
-    return NextResponse.json({ error: 'Canvas não conectado. Conecte sua conta em /perfil.' }, { status: 409 });
-  }
-
   const { courseId, assignmentId } = await params;
+  const { canvas, error } = await requireRole(request, { action: 'editQuizzes', courseId });
+  if (error) return error;
   const body = await request.json().catch(() => null);
   if (!body?.submissionId || !body?.userId) {
     return NextResponse.json({ error: 'Informe submissionId e userId.' }, { status: 400 });

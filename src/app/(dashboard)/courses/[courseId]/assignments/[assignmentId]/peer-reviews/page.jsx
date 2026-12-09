@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Scale } from 'lucide-react';
-import { requireCanvasIntegration } from '@/lib/canvasIntegration';
+import { requireRole } from '@/lib/roles/guard';
 import {
   getCourse,
   getAssignment,
@@ -14,6 +14,7 @@ import BackButton from '@/components/BackButton';
 import ContextBanner from '@/components/ContextBanner';
 import InfoHint from '@/components/InfoHint';
 import PeerReviewDistributor from '@/components/PeerReviewDistributor';
+import TeacherOnlyGuard from '@/components/TeacherOnlyGuard';
 
 // Only students who actually turned something in take part (as reviewers and
 // reviewees) — `attempt`/`submitted_at`, not workflow_state alone, since a
@@ -24,9 +25,10 @@ function isDelivered(submission) {
 
 export default async function PeerReviewsPage({ params }) {
   const { courseId, assignmentId } = await params;
-  const { user, canvas } = await requireCanvasIntegration();
+  const { user, canvas, error } = await requireRole(null, { action: 'editQuizzes', courseId });
   if (!user) return null;
   if (!canvas) return <CanvasNotConnected />;
+  if (error) return <TeacherOnlyGuard courseId={courseId} />;
 
   const client = canvas.client;
 
@@ -99,7 +101,8 @@ export default async function PeerReviewsPage({ params }) {
   }
 
   return (
-    <main className="page">
+    <TeacherOnlyGuard courseId={courseId}>
+      <main className="page">
       <BackButton
         fallbackHref={`/courses/${courseId}?tab=atividades`}
         backTo={['/courses', `/courses/${courseId}`]}
@@ -142,6 +145,7 @@ export default async function PeerReviewsPage({ params }) {
         ]}
       />
       {content}
-    </main>
+      </main>
+    </TeacherOnlyGuard>
   );
 }

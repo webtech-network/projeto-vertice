@@ -79,24 +79,35 @@ export function createClient({ baseUrl, token, onUnauthorized }) {
   return instance;
 }
 
-async function fetchAllPages(client, url, params) {
+// `meta` (opcional) recebe `hasMore: true` se parou em `maxPages` com mais páginas disponíveis.
+async function fetchAllPages(client, url, params, { maxPages = Infinity, meta } = {}) {
   let results = [];
   let nextUrl = url;
   let nextParams = params;
+  let pages = 0;
 
-  while (nextUrl) {
+  while (nextUrl && pages < maxPages) {
     const response = await client.get(nextUrl, nextParams ? { params: nextParams } : undefined);
     results = results.concat(response.data);
+    pages += 1;
     nextParams = undefined; // subsequent Link-header URLs already encode the original query params
     nextUrl = parseLinkHeader(response.headers.link).next || null;
   }
 
+  if (meta) meta.hasMore = Boolean(nextUrl);
   return results;
 }
 
 export async function getSelf(client) {
   const response = await client.get('/users/self');
   return response.data;
+}
+
+export async function listSelfEnrollments(client) {
+  return fetchAllPages(client, '/users/self/enrollments', {
+    per_page: 100,
+    'state[]': ['active'],
+  });
 }
 
 export async function getCourse(client, courseId) {
@@ -124,16 +135,56 @@ export async function listCourses(client, { enrollmentType = 'teacher', enrollme
   });
 }
 
+const ENROLLMENT_TYPE_TO_ROLE = {
+  teacher: 'teacher',
+  teacherenrollment: 'teacher',
+  ta: 'ta',
+  taenrollment: 'ta',
+  designer: 'designer',
+  designerenrollment: 'designer',
+  student: 'student',
+  studentenrollment: 'student',
+  observer: 'observer',
+  observerenrollment: 'observer',
+};
+
+function extractCourseRoles(enrollments) {
+  if (!Array.isArray(enrollments) || enrollments.length === 0) return [];
+  const found = new Set();
+  for (const enrollment of enrollments) {
+    if (enrollment?.enrollment_state && enrollment.enrollment_state !== 'active') continue;
+    const raw = String(enrollment?.type || enrollment?.role || '').toLowerCase();
+    const mapped = ENROLLMENT_TYPE_TO_ROLE[raw];
+    if (mapped) found.add(mapped);
+  }
+  return COURSE_ROLES.filter((role) => found.has(role));
+}
+
 /**
  * Lists the user's active courses under every Canvas role (teacher, ta,
- * designer, student, observer), merged and deduped by id. Each course gets
- * `user_roles` (all roles held) and `user_role` (the main one, by the
- * COURSE_ROLES precedence). Only the teacher fetch is allowed to fail the
- * caller; the other roles are best-effort and fall back to `[]`, reported in
- * `roleErrors` (the roles whose fetch failed) so the UI can warn instead of
- * silently hiding that role's courses.
+ * designer, student, observer). Uses a single `/courses` call (without
+ * `enrollment_type`) and derives `user_roles`/`user_role` from each course's
+ * `enrollments` array (ordered by COURSE_ROLES precedence), avoiding 5x
+ * redundant paginated Canvas requests. Falls back to per-role fetches only if
+ * Canvas omits `enrollments` on the returned courses.
  */
 export async function listUserCoursesDetailed(client) {
+  const allCourses = await listCourses(client, { enrollmentType: null, enrollmentState: 'active' });
+
+  // Cada curso precisa ter ao menos um papel reconhecido a partir de `enrollments`;
+  // curso sem `enrollments` ou só com tipos não mapeados cairia sem papel e sumiria
+  // dos filtros, então qualquer um assim aciona o fallback por papel abaixo.
+  const withRoles = allCourses.map((c) => {
+    const user_roles = extractCourseRoles(c.enrollments);
+    return { ...c, user_roles, user_role: user_roles[0] ?? null };
+  });
+  if (withRoles.every((c) => c.user_roles.length > 0)) {
+    // `roleErrors` fica vazio de propósito: é uma única chamada, e se ela falhar
+    // o erro propaga para o chamador (não há falha parcial por papel).
+    return { courses: withRoles, roleErrors: [] };
+  }
+
+  // Fallback defensivo caso alguma instância/escopo do Canvas omita `enrollments`.
   const roleErrors = [];
   const lists = await Promise.all(
     COURSE_ROLES.map((role) =>
@@ -154,7 +205,6 @@ export async function listUserCoursesDetailed(client) {
       else byId.set(c.id, { ...c, user_roles: [role] });
     }
   });
-  // lists follow COURSE_ROLES order, so user_roles[0] is already the main role.
   const courses = [...byId.values()].map((c) => ({ ...c, user_role: c.user_roles[0] }));
   return { courses, roleErrors };
 }
@@ -185,8 +235,63 @@ export async function listMissingSubmissions(client) {
  * flow needs. Don't confuse it with `is_quiz_assignment`, which flags New
  * Quizzes (LTI) assignments that this app's import endpoint cannot target.
  */
-export async function listAssignments(client, courseId) {
-  return fetchAllPages(client, `/courses/${courseId}/assignments`, { per_page: 100 });
+export async function listAssignments(client, courseId, { include } = {}) {
+  const params = { per_page: 100 };
+  if (Array.isArray(include) && include.length > 0) {
+    params['include[]'] = include;
+  }
+  return fetchAllPages(client, `/courses/${courseId}/assignments`, params);
+}
+
+/**
+ * Destinatários que o Canvas permite ao usuário atual numa conversa do curso
+ * (`/search/recipients`): `role` 'teachers' (professores e tutores) ou
+ * 'students' (colegas). Já vem filtrado pelas permissões do usuário.
+ */
+export async function listCourseRecipients(client, courseId, role, { maxPages = 10 } = {}) {
+  const users = await fetchAllPages(
+    client,
+    '/search/recipients',
+    {
+      per_page: 100,
+      type: 'user',
+      context: `course_${courseId}_${role}`,
+    },
+    { maxPages },
+  );
+  return users.map((u) => ({ id: String(u.id), name: u.full_name || u.name }));
+}
+
+/**
+ * Papel do usuário logado num curso, para a aba Notas: 'teacher' (Teacher/Ta —
+ * precedência), 'student' ou 'other' (observer/designer/sem matrícula). Decidido
+ * aqui, no servidor, a partir das matrículas do próprio usuário.
+ */
+export async function getMyCourseRole(client, courseId) {
+  const enrollments = await fetchAllPages(client, `/courses/${courseId}/enrollments`, {
+    per_page: 100,
+    user_id: 'self',
+    'state[]': ['active'],
+  });
+  const types = new Set(enrollments.map((e) => e.type));
+  if (types.has('TeacherEnrollment') || types.has('TaEnrollment')) return 'teacher';
+  if (types.has('StudentEnrollment')) return 'student';
+  return 'other';
+}
+
+export async function listAssignmentGroups(client, courseId) {
+  return fetchAllPages(client, `/courses/${courseId}/assignment_groups`, { per_page: 100 });
+}
+
+/**
+ * Submissões do curso em lista plana (`score`, `excused`, `workflow_state`).
+ * `studentIds`: ['all'] (professor) ou ['self'] (aluno).
+ */
+export async function listCourseSubmissions(client, courseId, { studentIds = ['self'] } = {}) {
+  return fetchAllPages(client, `/courses/${courseId}/students/submissions`, {
+    per_page: 100,
+    'student_ids[]': studentIds,
+  });
 }
 
 /**
@@ -326,12 +431,17 @@ export async function createQuestion(client, courseId, quizId, payload) {
  * "messages for this course". Excludes archived conversations by default,
  * same as the default (no `scope`) Inbox view in Canvas's own UI.
  */
-export async function listConversations(client, { filter, scope } = {}) {
-  return fetchAllPages(client, '/conversations', {
-    per_page: 100,
-    ...(scope ? { scope } : {}),
-    ...(filter && filter.length ? { 'filter[]': filter } : {}),
-  });
+export async function listConversations(client, { filter, scope, maxPages, meta } = {}) {
+  return fetchAllPages(
+    client,
+    '/conversations',
+    {
+      per_page: 100,
+      ...(scope ? { scope } : {}),
+      ...(filter && filter.length ? { 'filter[]': filter } : {}),
+    },
+    { maxPages, meta },
+  );
 }
 
 /**
@@ -457,5 +567,23 @@ export async function getStudentSummaries(client, courseId) {
  */
 export async function getStudentAssignmentAnalytics(client, courseId, studentId) {
   const response = await client.get(`/courses/${courseId}/analytics/users/${studentId}/assignments`);
+  return response.data;
+}
+
+// Favorita/desfavorita (`starred` do Canvas) — vale para qualquer papel; o
+// estado fica no próprio Canvas, então aparece igual na Caixa de Entrada de lá.
+export async function setConversationStarred(client, conversationId, starred) {
+  const response = await client.put(`/conversations/${conversationId}`, {
+    conversation: { starred: Boolean(starred) },
+  });
+  return response.data;
+}
+
+// Desarquiva: volta a conversa para a Caixa de Entrada como 'unread' ou 'read'
+// (o Canvas perde o estado original ao arquivar; quem chama informa).
+export async function unarchiveConversation(client, conversationId, workflowState = 'unread') {
+  const response = await client.put(`/conversations/${conversationId}`, {
+    conversation: { workflow_state: workflowState === 'read' ? 'read' : 'unread' },
+  });
   return response.data;
 }

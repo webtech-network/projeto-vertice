@@ -12,8 +12,9 @@ const ROLE_ICONS = {
   observer: Eye,
 };
 
-// Filtro de papel do painel de cursos — dropdown multisseleção, sempre
-// visível (inclusive para quem tem um papel só). Cada clique liga/desliga um
+// Filtro de papel do painel de cursos — dropdown multisseleção. Só lista os
+// papéis que o usuário realmente tem em algum curso; com um papel só, vira um
+// rótulo fixo (sem menu). Cada clique liga/desliga um
 // papel e o menu continua aberto; "Todos" limpa a seleção (vazio = todos os
 // papéis). Mesmo popover/click-outside/Escape de WorkspaceSwitcher.jsx, cujas
 // classes reaproveita para manter o visual idêntico.
@@ -36,6 +37,31 @@ export default function RoleFilterDropdown({ selected, counts, onChange }) {
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [open]);
+
+  const available = COURSE_ROLES.filter((role) => (counts[role] ?? 0) > 0);
+  const availableKey = available.join(',');
+
+  // Seleção guardada de um papel que o usuário não tem mais não pode esconder cursos.
+  const staleSelection = available.length > 0 && selected.some((r) => !available.includes(r));
+  useEffect(() => {
+    if (staleSelection) onChange(selected.filter((r) => available.includes(r)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [staleSelection, availableKey, selected]);
+
+  if (available.length === 0) return null;
+
+  if (available.length === 1) {
+    const only = available[0];
+    const OnlyIcon = ROLE_ICONS[only];
+    return (
+      <div className="workspace-switcher role-filter">
+        <div className="workspace-switcher-trigger role-static" title="Seu papel nos cursos">
+          <OnlyIcon size={14} strokeWidth={1.8} aria-hidden="true" />
+          <span className="workspace-switcher-label">{COURSE_ROLE_LABELS[only]}</span>
+        </div>
+      </div>
+    );
+  }
 
   const allActive = selected.length === 0;
   const label = allActive
@@ -74,12 +100,12 @@ export default function RoleFilterDropdown({ selected, counts, onChange }) {
                 aria-checked={allActive}
                 onClick={() => onChange([])}
               >
+                <Check size={14} strokeWidth={2.2} className="role-check" aria-hidden="true" />
                 <Users size={14} strokeWidth={1.8} aria-hidden="true" />
                 Todos
-                {allActive && <Check size={14} strokeWidth={2.2} />}
               </button>
             </li>
-            {COURSE_ROLES.map((role) => {
+            {available.map((role) => {
               const Icon = ROLE_ICONS[role];
               const active = selected.includes(role);
               return (
@@ -91,9 +117,9 @@ export default function RoleFilterDropdown({ selected, counts, onChange }) {
                     aria-checked={active}
                     onClick={() => toggle(role)}
                   >
+                    <Check size={14} strokeWidth={2.2} className="role-check" aria-hidden="true" />
                     <Icon size={14} strokeWidth={1.8} aria-hidden="true" />
                     {COURSE_ROLE_LABELS[role]} ({counts[role] ?? 0})
-                    {active && <Check size={14} strokeWidth={2.2} />}
                   </button>
                 </li>
               );

@@ -2,7 +2,7 @@
 title: Tarefas (Kanban/Eisenhower/Tabela)
 status: implemented
 domain: data
-updated: 2026-11-09
+updated: 2026-11-28
 ---
 # Tarefas
 
@@ -17,6 +17,9 @@ updated: 2026-11-09
   (`urgent` × `important`), **Tabela**. Drag-and-drop (`@dnd-kit`) entre colunas/quadrantes.
 - Card clica → `TaskDetailModal` (editar detalhes; pickers de curso/atividade/aluno do Canvas
   via fetchers cached de `src/lib/tasks/canvasResolution.js`). `TaskContextMenu` p/ ações rápidas.
+  Cada coluna do Kanban também exibe um card fixo no rodapé ("Nova tarefa"; no hover da coluna,
+  avisa que basta dar duplo clique na área livre da coluna) — tanto o clique no card quanto o
+  duplo clique no corpo da coluna abrem o `TaskDetailModal` já com o estágio pré-selecionado.
 - Busca: campo ao lado de "Nova tarefa" (1ª linha da barra; linha própria em ≤640px) filtra por
   título, descrição e tags — sem acento/maiúsculas, todos os termos precisam casar. Vive em
   `filters.search` (mesmo `applyFilters`, vale nas 3 visões), **não** acende o indicador do

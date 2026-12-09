@@ -58,3 +58,10 @@ end $$;
 -- rotas server-side do Next.js. Isso é o que garante que os tokens/chaves
 -- não vazem nem por engano via REST/Realtime, mesmo antes de considerar a
 -- cifra do Vault.
+
+-- user_course_roles: cache relacional opcional de papéis por curso (ADR-0028);
+-- leitura restrita ao próprio usuário, escrita exclusiva via service_role.
+alter table public.user_course_roles enable row level security;
+create policy "user_course_roles_select_own"
+  on public.user_course_roles for select
+  using (auth.uid() = user_id);

@@ -14,6 +14,7 @@ import TarefasPreferences from './TarefasPreferences';
 import PasskeyManager from './PasskeyManager';
 import { useUnsavedChangesGuard } from '@/lib/useUnsavedChangesGuard';
 import { PASSKEYS_ENABLED } from '@/lib/passkeys';
+import { useRole } from './ViewRoleProvider';
 
 const TABS = [
   { key: 'geral', label: 'Geral', Icon: User },
@@ -46,8 +47,12 @@ const TAB_KEYS = TABS.map((t) => t.key);
 // populate the "Provedor" <select> when creating a new integration.
 export default function ProfileTabs({ userName, baseUrl, integrations, driverProviders }) {
   const searchParams = useSearchParams();
+  const { can, rolesLoaded, rolesFeatureEnabled } = useRole();
+  const canUseAnyAI = !rolesFeatureEnabled || (rolesLoaded && (can('useAI') || can('useMessageAI')));
+  const visibleTabs = canUseAnyAI ? TABS : TABS.filter((t) => t.key !== 'ia' && t.key !== 'prompts');
   const initialTab = TAB_KEYS.includes(searchParams.get('tab')) ? searchParams.get('tab') : 'geral';
-  const [tab, setTab] = useState(initialTab);
+  const [rawTab, setTab] = useState(initialTab);
+  const tab = visibleTabs.some((t) => t.key === rawTab) ? rawTab : 'geral';
   // Combines the dirty signal from every settings form on this page (API
   // keys, shortcuts, custom prompts) — each reports in via its own
   // onDirtyChange prop, unregistering on unmount (e.g. switching tabs), so
@@ -68,7 +73,7 @@ export default function ProfileTabs({ userName, baseUrl, integrations, driverPro
 
       <div className="profile-layout">
         <nav className="profile-sidebar" role="tablist" aria-label="Seções do perfil">
-          {TABS.map(({ key, label, Icon }) => (
+          {visibleTabs.map(({ key, label, Icon }) => (
             <button
               key={key}
               type="button"

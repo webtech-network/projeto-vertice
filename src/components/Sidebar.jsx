@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   LayoutDashboard,
   GraduationCap,
@@ -16,12 +17,20 @@ import SidebarMenu from './SidebarMenu';
 import { useMobileNav } from './MobileNavProvider';
 import { getSidebarCollapsed, setSidebarCollapsed } from '@/lib/sidebarPreference';
 import { ensureUiPreferencesSynced } from './UiPreferencesSync';
+import { useRole, useViewRole } from './ViewRoleProvider';
+import {
+  canvasKeys,
+  fetchCourses,
+  fetchDashboardSummary,
+  fetchMessagesInbox,
+} from '@/lib/query/canvasQueries';
+import { STALE } from '@/lib/query/queryClient';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Dashboard', Icon: LayoutDashboard, exact: true },
-  { href: '/courses', label: 'Cursos', Icon: GraduationCap },
+  { href: '/courses', label: 'Cursos', Icon: GraduationCap, requiredAction: 'viewCourses', requiresCanvas: true },
   { href: '/tarefas', label: 'Tarefas', Icon: KanbanSquare },
-  { href: '/mensagens', label: 'Mensagens', Icon: Mail },
+  { href: '/mensagens', label: 'Mensagens', Icon: Mail, requiredAction: 'viewMessages', requiresCanvas: true },
   { href: '/tutorial', label: 'Tutorial', Icon: BookOpen },
 ];
 
@@ -38,7 +47,40 @@ const NAV_ITEMS = [
 // hydration never mismatches.
 export default function Sidebar() {
   const pathname = usePathname();
+  const queryClient = useQueryClient();
+  const { viewRole, rolesLoaded } = useViewRole();
+  const { can, canvasConnected, rolesFeatureEnabled } = useRole();
   const [collapsed, setCollapsed] = useState(false);
+
+  const visibleNavItems = NAV_ITEMS.filter((item) => {
+    if (!rolesFeatureEnabled) return true;
+    if (item.requiresCanvas && (!rolesLoaded || !canvasConnected)) return false;
+    if (item.requiredAction && (!rolesLoaded || !can(item.requiredAction))) return false;
+    return true;
+  });
+
+  function prefetchRoute(href) {
+    if (!rolesLoaded || !canvasConnected) return;
+    if (href === '/') {
+      queryClient.prefetchQuery({
+        queryKey: canvasKeys.dashboardSummary(viewRole),
+        queryFn: () => fetchDashboardSummary(viewRole),
+        staleTime: STALE.live,
+      });
+    } else if (href === '/courses') {
+      queryClient.prefetchQuery({
+        queryKey: canvasKeys.courses,
+        queryFn: fetchCourses,
+        staleTime: STALE.volatile,
+      });
+    } else if (href === '/mensagens') {
+      queryClient.prefetchQuery({
+        queryKey: canvasKeys.messagesInbox,
+        queryFn: fetchMessagesInbox,
+        staleTime: STALE.live,
+      });
+    }
+  }
   // Mobile drawer open/closed — shared with Topbar.jsx's hamburger button
   // via MobileNavProvider. Unrelated to `collapsed` above, which is a
   // desktop-only icons-only/icons+labels preference; below the 640px
@@ -103,7 +145,7 @@ export default function Sidebar() {
           {collapsed ? <PanelLeftOpen size={22} strokeWidth={1.8} /> : <PanelLeftClose size={22} strokeWidth={1.8} />}
         </button>
         <nav className="sidebar-nav">
-          {NAV_ITEMS.map(({ href, label, Icon, exact }) => {
+          {visibleNavItems.map(({ href, label, Icon, exact }) => {
             const active = exact ? pathname === href : pathname.startsWith(href);
             return (
               <Link
@@ -111,6 +153,8 @@ export default function Sidebar() {
                 href={href}
                 title={label}
                 className={`nav-icon-btn${active ? ' active' : ''}`}
+                onMouseEnter={() => prefetchRoute(href)}
+                onFocus={() => prefetchRoute(href)}
               >
                 <Icon size={20} strokeWidth={1.8} />
                 <span className="nav-icon-label">{label}</span>

@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { CAPABILITIES, getCustomPrompt, saveCustomPrompt, clearCustomPrompt, toApp as promptToApp } from '@/lib/customPrompts';
+import { CAPABILITIES, getCapabilitiesForRole, getCustomPrompt, saveCustomPrompt, clearCustomPrompt, toApp as promptToApp } from '@/lib/customPrompts';
 import { resolvePrompt } from '@/lib/promptResolution';
 import { useRealtimeTable } from '@/lib/realtime/useRealtimeTable';
+import { useRole } from './ViewRoleProvider';
 
 function CapabilityEditor({ capability, onDirtyChange }) {
   const { key, label, defaultPrompt } = capability;
@@ -194,7 +195,12 @@ function CapabilityEditor({ capability, onDirtyChange }) {
 }
 
 export default function PromptCustomizer({ onDirtyChange }) {
+  const { role, can, rolesFeatureEnabled } = useRole();
   const [dirtyMap, setDirtyMap] = useState({});
+
+  const visibleCapabilities = rolesFeatureEnabled
+    ? getCapabilitiesForRole({ can, isStudent: role === 'student' })
+    : CAPABILITIES;
 
   function handleCapabilityDirty(key, isDirty) {
     setDirtyMap((prev) => (prev[key] === isDirty ? prev : { ...prev, [key]: isDirty }));
@@ -214,13 +220,17 @@ export default function PromptCustomizer({ onDirtyChange }) {
         Cada funcionalidade de IA usa um prompt padrão (a "skill" embutida no app). Você pode complementar esse
         prompt com instruções adicionais, ou substituí-lo totalmente.
       </p>
-      {CAPABILITIES.map((capability) => (
-        <CapabilityEditor
-          key={capability.key}
-          capability={capability}
-          onDirtyChange={(isDirty) => handleCapabilityDirty(capability.key, isDirty)}
-        />
-      ))}
+      {visibleCapabilities.length === 0 ? (
+        <p className="lede">Seu papel atual no Canvas não possui funcionalidades de IA habilitadas.</p>
+      ) : (
+        visibleCapabilities.map((capability) => (
+          <CapabilityEditor
+            key={capability.key}
+            capability={capability}
+            onDirtyChange={(isDirty) => handleCapabilityDirty(capability.key, isDirty)}
+          />
+        ))
+      )}
     </div>
   );
 }

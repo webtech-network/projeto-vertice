@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { createSupabaseAdminClient } from '@/lib/supabaseAdminClient';
 import { getSupabaseUser } from '@/lib/supabaseServerClient';
 import { createClient as createCanvasClient } from '@/lib/canvasClient';
@@ -28,6 +29,7 @@ export async function getCanvasIntegration(userId) {
     refreshToken: row.refresh_token,
     expiresAt: row.access_token_expires_at ? new Date(row.access_token_expires_at).getTime() : null,
     baseUrl: row.metadata.base_url,
+    metadata: row.metadata,
     providerUserId: row.provider_user_id,
     displayName: row.display_name,
     avatarUrl: row.avatar_url,
@@ -72,6 +74,8 @@ async function refreshAndPersist(userId, integration) {
     p_display_name: integration.displayName,
     p_avatar_url: integration.avatarUrl,
     p_access_token_expires_at: new Date(Date.now() + refreshed.expires_in * 1000).toISOString(),
+    // Só `base_url`: o banco MESCLA o metadata (jsonb ||), então os papéis
+    // gravados em paralelo pelo guard não são apagados.
     p_metadata: { base_url: integration.baseUrl },
   });
   // Falha ao persistir não invalida o token novo — ele vale para esta
@@ -124,6 +128,7 @@ export async function getCanvasClientForUser(userId) {
   return {
     client,
     baseUrl: integration.baseUrl,
+    metadata: integration.metadata,
     providerUserId: integration.providerUserId,
     displayName: integration.displayName,
     avatarUrl: integration.avatarUrl,
@@ -143,5 +148,40 @@ export async function requireCanvasIntegration() {
   const { user } = await getSupabaseUser();
   if (!user) return { user: null, canvas: null };
   const canvas = await getCanvasClientForUser(user.id);
+  return { user, canvas };
+}
+
+/**
+ * Leitura leve de metadados da integração Canvas (sem RPC do Vault nem
+ * decriptação de token) para Server Components que só precisam saber se o
+ * Canvas está conectado ou ler `baseUrl`/`providerUserId`/`metadata`.
+ */
+export async function getCanvasIntegrationMeta(userId) {
+  const admin = createSupabaseAdminClient();
+  const { data, error } = await admin
+    .from('integrations')
+    .select('provider_user_id, display_name, avatar_url, metadata')
+    .eq('user_id', userId)
+    .eq('provider', 'canvas')
+    .maybeSingle();
+  if (error) throw error;
+  if (!data?.metadata?.base_url) return null;
+  return {
+    baseUrl: data.metadata.base_url,
+    metadata: data.metadata,
+    providerUserId: data.provider_user_id,
+    displayName: data.display_name,
+    avatarUrl: data.avatar_url,
+  };
+}
+
+// Versão memoizada por requisição (React cache) para Server Components
+// (layout + pages) não repetirem a mesma leitura leve ao Postgres no mesmo render.
+export const getCanvasIntegrationMetaCached = cache(getCanvasIntegrationMeta);
+
+export async function requireCanvasIntegrationMeta() {
+  const { user } = await getSupabaseUser();
+  if (!user) return { user: null, canvas: null };
+  const canvas = await getCanvasIntegrationMeta(user.id);
   return { user, canvas };
 }
