@@ -12,6 +12,7 @@ import {
   BookOpen,
   PanelLeftClose,
   PanelLeftOpen,
+  ShieldCheck,
 } from 'lucide-react';
 import SidebarMenu from './SidebarMenu';
 import { useMobileNav } from './MobileNavProvider';
@@ -45,7 +46,7 @@ const NAV_ITEMS = [
 // persists across reloads via localStorage; read only after mount so the
 // server-rendered (expanded) markup matches the client's first paint and
 // hydration never mismatches.
-export default function Sidebar() {
+export default function Sidebar({ isAdmin = false }) {
   const pathname = usePathname();
   const queryClient = useQueryClient();
   const { viewRole, rolesLoaded } = useViewRole();
@@ -162,6 +163,19 @@ export default function Sidebar() {
             );
           })}
         </nav>
+        {/* Separado dos itens comuns; a autorização é do servidor (requireAdmin). */}
+        {isAdmin && (
+          <nav className="sidebar-nav sidebar-nav-admin" aria-label="Administração">
+            <Link
+              href="/admin"
+              title="Administração"
+              className={`nav-icon-btn${pathname.startsWith('/admin') ? ' active' : ''}`}
+            >
+              <ShieldCheck size={20} strokeWidth={1.8} />
+              <span className="nav-icon-label">Administração</span>
+            </Link>
+          </nav>
+        )}
         <SidebarMenu />
       </aside>
     </>

@@ -12,7 +12,7 @@ import { createSupabaseBrowserClient } from '@/lib/supabaseBrowserClient';
  */
 export default function CanvasSessionPage() {
   const router = useRouter();
-  const [errored, setErrored] = useState(false);
+  const [errored, setErrored] = useState(null);
 
   useEffect(() => {
     const hash = new URLSearchParams(window.location.hash.slice(1));
@@ -20,7 +20,7 @@ export default function CanvasSessionPage() {
     const refreshToken = hash.get('refresh_token');
 
     if (!accessToken || !refreshToken) {
-      setErrored(true);
+      setErrored(hash.get('error_code') === 'user_banned' ? 'bloqueado' : 'oauth_falhou');
       return;
     }
 
@@ -28,7 +28,7 @@ export default function CanvasSessionPage() {
     supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken }).then(({ error }) => {
       if (error) {
         console.error('Falha ao materializar a sessão do Canvas:', error.message);
-        setErrored(true);
+        setErrored(error.code === 'user_banned' ? 'bloqueado' : 'oauth_falhou');
         return;
       }
       router.replace('/');
@@ -36,7 +36,7 @@ export default function CanvasSessionPage() {
   }, [router]);
 
   if (errored) {
-    router.replace('/login?error=oauth_falhou');
+    router.replace(`/login?error=${errored}`);
     return null;
   }
 

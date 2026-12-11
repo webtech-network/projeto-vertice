@@ -11,11 +11,13 @@ import { getSupabaseUser } from '@/lib/supabaseServerClient';
 import { getCanvasIntegrationMetaCached } from '@/lib/canvasIntegration';
 import { rolesAreStale } from '@/lib/courseRoles';
 import { isRolesFeatureEnabled } from '@/lib/roles/permissions';
+import { getAdminContext } from '@/lib/admin/guard';
 
 export default async function DashboardLayout({ children }) {
   // Memoizado por requisição (mesma chamada do Topbar). O id escopa o cache
   // local de consultas — ver QueryProvider.jsx / ADR-0015.
   const { user } = await getSupabaseUser();
+  const { isAdmin } = await getAdminContext();
 
   let initialStatus = null;
   if (user) {
@@ -71,7 +73,7 @@ export default async function DashboardLayout({ children }) {
             <UiPreferencesSync />
             <CanvasConnectionPopup />
             <div className="dashboard-shell">
-              <Sidebar />
+              <Sidebar isAdmin={isAdmin} />
               <div className="dashboard-main">
                 <Topbar />
                 <div className="dashboard-content">{children}</div>

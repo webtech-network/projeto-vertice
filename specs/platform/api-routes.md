@@ -23,6 +23,8 @@ updated: 2026-12-09
 - **`/api/auth/**`** — `login` (magic-link do Canvas → sessão Supabase) e `logout`.
 - **`/api/github/**` e `/api/google/**`** — OAuth de conexões (login, disconnect,
   pending-connection; google também `refresh`).
+- **`/api/admin/**`** — só administradores (`requireAdmin`: 401/403; escritas conferem `Origin`;
+  `Cache-Control: no-store`): `users`, `settings/email` (+ `/test`), `messages`.
 - **`/api/dashboard/summary`** — agregados do painel. **`/api/skills/enade-it-questions`**
   — download da skill. **`/api/health`** — healthcheck.
 

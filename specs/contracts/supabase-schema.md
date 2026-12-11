@@ -39,6 +39,14 @@ nem `student_engagement_snapshots`.
 2. **com DELETE físico**: `shortcuts`, `custom_prompts`, `course_notes`, `course_workspace_links`.
 3. **RLS ON, zero policies** (`service_role` only): `integrations`, `ai_integrations`.
 
+## Administração (migração `19_administration.sql`, [ADR-0030](../decisions/0030-administracao-contas-e-bloqueio.md))
+
+- `app_accounts` (papel/situação; sem linha = usuário ativo), `app_settings` (senha SMTP no Vault),
+  `broadcast_messages`, `broadcast_recipients`, `admin_log` (só inclusão): RLS ON, `service_role` only.
+- RPCs `admin_*` (`SECURITY DEFINER`, só `service_role`).
+- Toda tabela de usuário leva a policy **restritiva** `"conta ativa"` (`account_is_active()`);
+  tabela nova precisa recebê-la.
+
 ## Vault (secrets) e RPCs
 
 - Tokens do Canvas e chaves de IA vivem no **Supabase Vault** (pgsodium); nas tabelas só o

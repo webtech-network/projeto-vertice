@@ -71,6 +71,16 @@ docker compose exec -T db psql -U supabase_admin -d postgres < volumes/db/manual
 docker compose exec -T db psql -U postgres -d postgres -c "notify pgrst, 'reload schema'"
 ```
 
+`volumes/db/manual/19_administration.sql` cria a seção de Administração (contas, configuração de
+e-mail e comunicados — ver [ADR-0030](../specs/decisions/0030-administracao-contas-e-bloqueio.md)).
+**Aplicar antes do deploy**, como `supabase_admin`; depois defina `ADMIN_EMAIL` no `.env` do app.
+É idempotente: rode de novo se aplicar depois outra migração que crie tabela de usuário.
+
+```sh
+docker compose exec -T db psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 < volumes/db/manual/19_administration.sql
+docker compose exec -T db psql -U postgres -d postgres -c "notify pgrst, 'reload schema'"
+```
+
 ## Provedores OAuth (Google/GitHub)
 
 Preencha `GOOGLE_*`/`GITHUB_*` no `.env` e marque os respectivos

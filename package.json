@@ -21,6 +21,12 @@
     "@supabase/supabase-js": "^2.58.0",
     "@tanstack/react-query": "^5.107.1",
     "@tanstack/react-query-persist-client": "^5.107.1",
+    "@tiptap/extension-image": "^3.35.2",
+    "@tiptap/extension-text-align": "^3.35.2",
+    "@tiptap/extension-text-style": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
     "adm-zip": "^0.6.0",
     "ajv": "^8.20.0",
     "axios": "^1.6.8",
@@ -31,7 +37,14 @@
     "jspdf": "^4.2.1",
     "lucide-react": "^1.28.0",
     "next": "^16.2.0",
+    "nodemailer": "^10.6.6",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "sanitize-html": "^2.18.2"
+  },
+  "overrides": {
+    "sanitize-html": {
+      "htmlparser2": "^10.1.0"
+    }
   }
 }

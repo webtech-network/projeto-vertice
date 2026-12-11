@@ -25,7 +25,7 @@ updated: 2026-11-09
 - `src/proxy.js` (Next 16 renomeou `middleware` → `proxy`) é o gate de sessão. Matcher
   cobre `/`, `/courses/:path*`, `/api/canvas/:path*`, `/questoes/:path*`, `/api/ai/:path*`,
   `/perfil/:path*`, `/github/:path*`, `/google/:path*`, `/api/github/:path*`,
-  `/api/google/:path*`. **Nunca** `/api/auth/*` nem os callbacks OAuth.
+  `/api/google/:path*`, `/admin/:path*`, `/api/admin/:path*`. **Nunca** `/api/auth/*` nem os callbacks OAuth.
 - Usa `createServerClient` (`@supabase/ssr`) + `supabase.auth.getUser()`. Não-autenticado
   em rota protegida → `/login`.
 - O antigo refresh proativo de token **do Canvas** dentro do proxy foi removido: refresh
