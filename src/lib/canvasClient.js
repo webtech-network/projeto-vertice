@@ -103,6 +103,12 @@ export async function getSelf(client) {
   return response.data;
 }
 
+/** Perfil próprio: diferente de `/users/self`, traz `primary_email`. */
+export async function getSelfProfile(client) {
+  const response = await client.get('/users/self/profile');
+  return response.data;
+}
+
 export async function listSelfEnrollments(client) {
   return fetchAllPages(client, '/users/self/enrollments', {
     per_page: 100,

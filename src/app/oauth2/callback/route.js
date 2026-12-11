@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { exchangeCodeForToken } from '@/lib/canvasOAuth';
-import { createClient, getSelf, listSelfEnrollments } from '@/lib/canvasClient';
+import { createClient, getSelfProfile, listSelfEnrollments } from '@/lib/canvasClient';
 import { buildRolesPatch } from '@/lib/courseRoles';
 import { deriveGranularRolesFromEnrollments } from '@/lib/roles/resolveRoles';
-import { findLinkedAccount } from '@/lib/canvasAccountLink';
+import { resolveCanvasLogin, syntheticEmail } from '@/lib/canvasAccountLink';
 import { createSupabaseAdminClient } from '@/lib/supabaseAdminClient';
 import { createSupabaseServerClient } from '@/lib/supabaseServerClient';
 import { getAppBaseUrl } from '@/lib/appUrl';
@@ -114,7 +114,7 @@ export async function GET(request) {
   try {
     const client = createClient({ baseUrl: canvasBaseUrl, token: token.access_token });
     const [profileResult, enrollmentsResult] = await Promise.allSettled([
-      getSelf(client),
+      getSelfProfile(client),
       listSelfEnrollments(client),
     ]);
     if (profileResult.status === 'fulfilled') {
@@ -149,30 +149,22 @@ export async function GET(request) {
     return clearOAuthCookies(NextResponse.redirect(new URL('/perfil?tab=plataformas&canvas=connected', baseUrl)));
   }
 
-  // Conta que já conectou este usuário do Canvas (ADR-0026). Se a busca
-  // falhar, o login segue pelo e-mail em vez de ser bloqueado.
-  let linkedAccount = null;
+  // Conta vinculada, conta própria ou e-mail do Canvas (ADR-0026/0031). Se a
+  // busca falhar, o login segue pelo e-mail em vez de ser bloqueado.
+  const canvasEmail = profile?.primary_email?.trim().toLowerCase() || null;
+  let login = { email: canvasEmail || syntheticEmail(token.user.id, canvasBaseUrl), linked: false };
   try {
-    linkedAccount = await findLinkedAccount(admin, { canvasUserId: token.user.id, canvasBaseUrl });
+    login = await resolveCanvasLogin(admin, { canvasUserId: token.user.id, canvasBaseUrl, canvasEmail });
   } catch (err) {
-    console.error('Falha ao buscar a conta vinculada ao Canvas:', err.message);
+    console.error('Falha ao buscar a conta do Canvas:', err.message);
   }
-
-  // Sem vínculo: e-mail real do Canvas quando disponível; sintético e
-  // determinístico (mesmo id do Canvas + mesma instituição = mesmo e-mail
-  // sempre) quando não — o mesmo usuário do Canvas sempre mapeia pro mesmo
-  // usuário Supabase entre logins, mesmo sem e-mail exposto pela API.
-  const email =
-    linkedAccount?.email ||
-    profile?.primary_email ||
-    profile?.email ||
-    `canvas-${token.user.id}@${new URL(canvasBaseUrl).hostname}.vertice.invalid`;
+  const { email, linked } = login;
 
   const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({
     type: 'magiclink',
     email,
-    // Numa conta vinculada, o nome vindo do Google/GitHub não é sobrescrito.
-    options: linkedAccount ? undefined : { data: { full_name: token.user.name } },
+    // Numa conta existente, o nome já gravado não é sobrescrito.
+    options: linked ? undefined : { data: { full_name: token.user.name } },
   });
 
   // O SDK tipa esses campos dentro de `properties`; a API REST crua

@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { getSupabaseUser } from '@/lib/supabaseServerClient';
 import { getDisplayName } from '@/lib/supabaseUserDisplay';
 import { listAiIntegrations, listDriverProviders } from '@/lib/aiIntegrations';
+import { isDeliverableEmail } from '@/lib/admin/rules';
 import ProfileTabs from '@/components/ProfileTabs';
 
 export default async function PerfilPage() {
@@ -30,6 +31,7 @@ export default async function PerfilPage() {
             "Conta" só mostra o campo em branco, não quebra. */}
         <ProfileTabs
           userName={getDisplayName(user)}
+          email={isDeliverableEmail(user.email) ? user.email : null}
           baseUrl={null}
           integrations={integrations}
           driverProviders={driverProviders}

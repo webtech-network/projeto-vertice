@@ -108,3 +108,5 @@ inteiro; 404/403 = conta sem Analytics), `getStudentAssignmentAnalytics(courseId
   [messages.md](../capabilities/messages.md) · [student-engagement.md](../capabilities/student-engagement.md) ·
   [peer-review-distribution.md](../capabilities/peer-review-distribution.md) ·
   [peer-review-grading.md](../capabilities/peer-review-grading.md)
+
+- **E-mail no login** ([ADR-0031](../decisions/0031-email-da-conta-canvas.md)): `getSelfProfile` → `GET /users/self/profile` (`primary_email`); `/users/self` não o traz. Com "Enforce Scopes", incluir `url:GET|/api/v1/users/:user_id/profile`.

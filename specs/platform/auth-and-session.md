@@ -37,9 +37,10 @@ qualquer caminho devolve `user_banned` e vai para `/login?error=bloqueado`.
 
 - **Vínculo entre provedores só pelo Canvas**: o login pelo Canvas entra na conta
   Google/GitHub que já conectou o mesmo ID do Canvas em `/perfil`
-  ([ADR-0026](../decisions/0026-login-canvas-pela-conta-vinculada.md)). Sem esse vínculo, usa o
-  e-mail (real ou sintético `canvas-<id>@<host>.vertice.invalid`) e pode criar conta separada.
-  Não há outra ligação automática, nem migração de dados entre contas.
+  ([ADR-0026](../decisions/0026-login-canvas-pela-conta-vinculada.md)). Sem esse vínculo, reencontra a
+  conta própria do Canvas ou usa o e-mail (de `/users/self/profile`, ou sintético
+  `canvas-<id>@<host>.vertice.invalid`) e pode criar conta separada
+  ([ADR-0031](../decisions/0031-email-da-conta-canvas.md)). Não há migração de dados entre contas.
 - `oauth_state` é um cookie httpOnly com `maxAge: 300`; o callback exige `state === cookie`.
 - O `avatarUrl` do `UserMenu` vem do perfil do Canvas (buscado uma vez no OAuth).
 
