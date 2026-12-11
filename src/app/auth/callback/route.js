@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabaseServerClient';
 import { getAppBaseUrl } from '@/lib/appUrl';
+import { createSupabaseAdminClient } from '@/lib/supabaseAdminClient';
+import { changeAccountEmail } from '@/lib/account/changeEmail';
 
 /**
  * Callback universal do `supabase.auth.signInWithOAuth()` — cobre Google e
@@ -38,6 +40,11 @@ export async function GET(request) {
   const blocked = () => NextResponse.redirect(new URL('/login?error=bloqueado', baseUrl));
   if (url.searchParams.get('error_code') === 'user_banned') return blocked();
 
+  if (!code && url.searchParams.get('link') === 'google') {
+    // Ex.: o Google escolhido já está ligado a outra conta.
+    return NextResponse.redirect(new URL('/perfil?tab=geral&email=em_uso', baseUrl));
+  }
+
   if (!code) {
     return NextResponse.redirect(new URL('/login?error=oauth_falhou', baseUrl));
   }
@@ -50,6 +57,18 @@ export async function GET(request) {
   if (error || !data?.session || !data?.user) {
     console.error('Falha ao trocar o código OAuth por sessão Supabase:', error?.message);
     return NextResponse.redirect(new URL('/login?error=oauth_falhou', baseUrl));
+  }
+
+  if (url.searchParams.get('link') === 'google') {
+    // Identidade lida do GoTrue (verificada pelo Google), nunca do cliente.
+    const { data: fresh } = await supabase.auth.getUser();
+    const google = fresh?.user?.identities?.find((identity) => identity.provider === 'google');
+    const email = google?.identity_data?.email?.toLowerCase();
+    const result =
+      email && google.identity_data.email_verified
+        ? await changeAccountEmail(createSupabaseAdminClient(), fresh.user, email)
+        : 'erro';
+    return NextResponse.redirect(new URL(`/perfil?tab=geral&email=${result}`, baseUrl));
   }
 
   return NextResponse.redirect(new URL('/', baseUrl));

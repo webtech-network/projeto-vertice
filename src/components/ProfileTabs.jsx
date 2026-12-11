@@ -12,6 +12,7 @@ import GoogleConnection from './GoogleConnection';
 import ThemeToggle from './ThemeToggle';
 import TarefasPreferences from './TarefasPreferences';
 import PasskeyManager from './PasskeyManager';
+import AccountEmail from './AccountEmail';
 import { useUnsavedChangesGuard } from '@/lib/useUnsavedChangesGuard';
 import { PASSKEYS_ENABLED } from '@/lib/passkeys';
 import { useRole } from './ViewRoleProvider';
@@ -45,7 +46,7 @@ const TAB_KEYS = TABS.map((t) => t.key);
 // `hasApiKey` boolean per entry. `driverProviders` is listDriverProviders()'s
 // output (id/label/defaultModel for the 4 built-in drivers), used only to
 // populate the "Provedor" <select> when creating a new integration.
-export default function ProfileTabs({ userName, baseUrl, integrations, driverProviders }) {
+export default function ProfileTabs({ userName, email, baseUrl, integrations, driverProviders }) {
   const searchParams = useSearchParams();
   const { can, rolesLoaded, rolesFeatureEnabled } = useRole();
   const canUseAnyAI = !rolesFeatureEnabled || (rolesLoaded && (can('useAI') || can('useMessageAI')));
@@ -102,6 +103,8 @@ export default function ProfileTabs({ userName, baseUrl, integrations, driverPro
                 <dd>{baseUrl}</dd>
               </div>
             </dl>
+
+            <AccountEmail email={email} />
 
             <div className="preferences-section">
               <h3>Aparência</h3>

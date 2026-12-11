@@ -1,3 +1,5 @@
+import Link from 'next/link';
+import { isDeliverableEmail } from '@/lib/admin/rules';
 import Sidebar from '@/components/Sidebar';
 import Topbar from '@/components/Topbar';
 import { MobileNavProvider } from '@/components/MobileNavProvider';
@@ -76,7 +78,14 @@ export default async function DashboardLayout({ children }) {
               <Sidebar isAdmin={isAdmin} />
               <div className="dashboard-main">
                 <Topbar />
-                <div className="dashboard-content">{children}</div>
+                <div className="dashboard-content">
+                  {user && !isDeliverableEmail(user.email) && (
+                    <p className="alert alert-warning" role="status">
+                      Sua conta não tem um e-mail válido. <Link href="/perfil?tab=geral">Informar meu e-mail</Link>
+                    </p>
+                  )}
+                  {children}
+                </div>
               </div>
             </div>
           </MobileNavProvider>

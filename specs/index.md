@@ -63,6 +63,7 @@ Legenda: `canvas` · `ai` · `data` · `frontend` (domínios de produto) · `bac
 | [cli.md](capabilities/cli.md) | cli | implemented | CLI de importação de questões (token fixo do `.env`) |
 | [administracao.md](capabilities/administracao.md) | frontend | implemented | Seção de admin: contas, bloqueio, papéis e sessões |
 | [admin-email.md](capabilities/admin-email.md) | backend | implemented | Configuração SMTP e e-mail de teste |
+| [account-email.md](capabilities/account-email.md) | frontend | implemented | Corrigir o e-mail da conta (link de confirmação ou Google) |
 | [admin-mensagens.md](capabilities/admin-mensagens.md) | backend | implemented | Comunicados por e-mail: editor, envio e histórico |
 | [tutorial-sobre.md](capabilities/tutorial-sobre.md) | frontend | implemented | Tutorial e página Sobre (conteúdo estático) |
 
