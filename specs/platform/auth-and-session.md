@@ -28,6 +28,11 @@ updated: 2026-11-26
 - O gate é o [proxy](routing-and-shell.md); Server Components e rotas de API revalidam via
   `getSupabaseUser()`/`requireCanvasIntegration()`.
 
+## Conta bloqueada
+
+O administrador bloqueia contas ([administracao.md](../capabilities/administracao.md)): o login em
+qualquer caminho devolve `user_banned` e vai para `/login?error=bloqueado`.
+
 ## Invariantes e gotchas
 
 - **Vínculo entre provedores só pelo Canvas**: o login pelo Canvas entra na conta

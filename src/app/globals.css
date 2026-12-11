@@ -6581,3 +6581,55 @@ tr.is-expanded .quiz-review-title {
 .gr-name-link:hover { text-decoration: underline; }
 .data-table th.gr-num .th-sort-btn { width: 100%; justify-content: flex-end; text-align: right; }
 .data-table td.gr-num, .data-table th.gr-num { text-align: right; }
+
+/* ---- Administração (/admin) ------------------------------------------- */
+.sidebar-nav-admin { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--sidebar-border); }
+.admin-page .tab-folder-panel[hidden] { display: none; }
+.admin-tablist { flex-wrap: wrap; }
+.admin-page section + section { margin-top: 2.5rem; }
+.admin-toolbar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; margin-bottom: 1rem; }
+.admin-toolbar label, .admin-field { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.88rem; font-weight: 600; }
+.admin-total { margin: 0 0 0 auto; color: var(--ink-soft); font-size: 0.9rem; }
+.admin-page :is(input:not([type='radio'], [type='checkbox'], [type='color']), select),
+.admin-dialog input:not([type='radio'], [type='checkbox']) {
+  font: inherit; font-weight: 400; color: var(--ink); background: var(--paper-raised);
+  border: 1px solid var(--line); border-radius: 8px; padding: 0.5rem 0.7rem; max-width: 100%;
+}
+.admin-page input[aria-invalid='true'] { border-color: var(--err); }
+.admin-field { margin-bottom: 1rem; }
+.admin-field-error { color: var(--err); font-weight: 400; }
+.admin-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); column-gap: 1rem; }
+.admin-form .admin-form-actions { grid-column: 1 / -1; }
+.admin-form-actions, .admin-row-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.admin-form-actions { margin: 0.5rem 0; }
+.admin-section-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.data-table th.admin-th { padding: 0.65rem 0.85rem; }
+.admin-badge-ativo { background: var(--ok-bg); color: var(--ok); }
+.admin-badge-bloqueado { background: var(--err-bg); color: var(--err); }
+.admin-dialog {
+  width: min(560px, calc(100vw - 2rem)); max-height: 85vh; padding: 0; border: 0;
+  border-radius: var(--radius); background: var(--paper-raised); color: var(--ink); box-shadow: var(--shadow);
+}
+.admin-dialog.is-wide { width: min(720px, calc(100vw - 2rem)); }
+.admin-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+.admin-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; margin-top: 1.25rem; }
+.admin-diff dt { font-weight: 600; margin-top: 0.5rem; }
+.admin-diff dd { margin: 0; overflow-wrap: anywhere; }
+.admin-fieldset { border: 1px solid var(--line); border-radius: var(--radius); margin: 0 0 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.admin-fieldset label, .admin-recipients label { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.admin-recipients { list-style: none; margin: 0.5rem 0; padding: 0; max-height: 14rem; overflow-y: auto; overflow-wrap: anywhere; font-size: 0.9rem; }
+.admin-recipients li { padding: 0.2rem 0; }
+.admin-editor { border: 1px solid var(--line); border-radius: var(--radius); font-weight: 400; }
+.admin-editor-toolbar, .admin-editor-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; padding: 0.4rem; border-bottom: 1px solid var(--line); }
+.admin-editor-panel { gap: 0.6rem; }
+.admin-editor-color { display: inline-flex; align-items: center; gap: 0.2rem; color: var(--ink-soft); }
+.admin-editor-color input { width: 1.5rem; height: 1.5rem; padding: 0; border: 0; background: none; cursor: pointer; }
+.admin-editor-content { min-height: 14rem; padding: 0.9rem 1.1rem; overflow-wrap: anywhere; }
+.admin-editor-content img { max-width: 100%; height: auto; }
+.admin-editor-content blockquote { border-left: 3px solid var(--line); margin-left: 0; padding-left: 0.9rem; }
+.admin-preview { width: 100%; height: 26rem; border: 1px solid var(--line); border-radius: var(--radius); background: #eef3f9; }
+.admin-history { border-bottom: 1px solid var(--line); padding: 0.75rem 0; }
+.admin-history summary { cursor: pointer; display: list-item; }
+.admin-history summary > * { margin-right: 0.6rem; }
+.admin-history .card-meta { white-space: normal; overflow-wrap: anywhere; }
+.admin-page .card-meta, .admin-fieldset { white-space: normal; min-width: 0; }

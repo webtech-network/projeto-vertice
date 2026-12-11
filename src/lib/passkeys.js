@@ -6,6 +6,8 @@
  * supabaseBrowserClient.js — e essa flag do client precisa nascer do mesmo
  * NEXT_PUBLIC_PASSKEYS_ENABLED lido aqui, senão os dois lados divergem.
  */
+import { BLOCKED_MESSAGE } from './admin/rules';
+
 export const PASSKEYS_ENABLED = process.env.NEXT_PUBLIC_PASSKEYS_ENABLED === 'true';
 
 // WebAuthn é a API do navegador que a ceremony do supabase-js chama por
@@ -24,6 +26,7 @@ export function isPasskeySupported() {
 // lib/webauthn.errors.js para o catálogo completo de nomes possíveis.
 export function describePasskeyError(error) {
   if (!error) return 'Ocorreu um erro inesperado com a passkey.';
+  if (error.code === 'user_banned') return BLOCKED_MESSAGE;
   if (error.name === 'NotAllowedError') {
     return 'Operação cancelada ou tempo esgotado antes de confirmar a passkey.';
   }

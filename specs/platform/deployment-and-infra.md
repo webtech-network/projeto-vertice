@@ -34,6 +34,9 @@ updated: 2026-11-26
   `_SCOPES` p/ Canvas, GitHub e Google. Modelos de IA (`OPENAI_MODEL`, `GEMINI_MODEL`,
   `CLAUDE_MODEL`) e `NEXT_PUBLIC_PASSKEYS_ENABLED`.
 
+- `ADMIN_EMAIL`: primeiro administrador. A migração `manual/19_administration.sql` roda **antes**
+  do deploy. O envio de e-mail exige saída nas portas SMTP (587/465).
+
 ## Healthcheck e análise
 
 - `/api/health` (healthcheck). Google Analytics configurado no `layout` para o domínio do

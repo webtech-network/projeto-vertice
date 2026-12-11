@@ -187,6 +187,13 @@ export async function GET(request) {
     return clearOAuthCookies(NextResponse.redirect(new URL('/login?error=oauth_falhou', baseUrl)));
   }
 
+  // Conta bloqueada não entra nem tem a integração atualizada. Se a consulta
+  // falhar, o GoTrue ainda recusa a sessão (banned_until).
+  const account = await admin.rpc('admin_get_account', { p_user_id: supabaseUserId }).maybeSingle();
+  if (account.data?.status === 'bloqueado') {
+    return clearOAuthCookies(NextResponse.redirect(new URL('/login?error=bloqueado', baseUrl)));
+  }
+
   // Grava a integração já aqui — o `id` do usuário Supabase já é conhecido,
   // não precisa esperar o passo client-side de /auth/canvas-session.
   await upsertCanvasIntegration(admin, { userId: supabaseUserId, token, profile, rolesInfo, canvasBaseUrl });
