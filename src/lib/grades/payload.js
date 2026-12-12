@@ -1,6 +1,8 @@
 // Monta o payload da aba Notas a partir das respostas cruas do Canvas
 // (specs/capabilities/course-grades.md, ADR-0029). Puro e sem I/O: a rota
 // busca, esta função decide escopo, pendências e o que cada papel pode ver.
+// Pesos e regras de descarte dos grupos: ADR-0032.
+import { normalizeRules } from './gradeRules.js';
 
 // Atividade que conta para a consolidação: publicada, com pontos, na nota final.
 export function isGradable(a) {
@@ -19,17 +21,37 @@ function shortName(name) {
   return n.length > 16 ? `${n.slice(0, 15).trimEnd()}…` : n;
 }
 
+// Nota final do Canvas (0–100) da matrícula de aluno, quando exposta.
+function finalScoreOf(u) {
+  const e = (u.enrollments || []).find((x) => x.grades && x.grades.final_score != null);
+  return e ? Number(e.grades.final_score) : null;
+}
+
 const scoreOf = (sub) => (sub && !sub.excused && sub.score != null ? Number(sub.score) : null);
 
 /**
  * @param {{role:'teacher'|'student', assignments:any[], groups:any[], submissions:any[],
  *   students?:any[], self?:{id:number,name:string}, now?:number}} input
  */
-export function buildGradesPayload({ role, assignments, groups, submissions, students = [], self, now = Date.now() }) {
+export function buildGradesPayload({
+  role,
+  assignments,
+  groups,
+  submissions,
+  students = [],
+  self,
+  weightedCourse = false,
+  now = Date.now(),
+}) {
   const { scope, list } = pickScope(assignments);
   const bySub = new Map(); // `${user}:${assignment}` -> score
   const gradedAnywhere = new Set();
+  const excusedBy = new Map(); // user -> Set(assignment)
   for (const s of submissions) {
+    if (s.excused) {
+      if (!excusedBy.has(s.user_id)) excusedBy.set(s.user_id, new Set());
+      excusedBy.get(s.user_id).add(s.assignment_id);
+    }
     const v = scoreOf(s);
     bySub.set(`${s.user_id}:${s.assignment_id}`, v);
     if (v != null) gradedAnywhere.add(s.assignment_id);
@@ -39,7 +61,16 @@ export function buildGradesPayload({ role, assignments, groups, submissions, stu
   const outGroups = [...groups]
     .filter((g) => usedGroupIds.has(g.id))
     .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
-    .map((g, i) => ({ id: g.id, name: g.name, colorIndex: i % 8 }));
+    .map((g, i) => ({
+      id: g.id,
+      name: g.name,
+      colorIndex: i % 8,
+      weight: Number(g.group_weight) || 0,
+      rules: normalizeRules(g.rules),
+    }));
+  const weighted = Boolean(weightedCourse) && outGroups.reduce((a, g) => a + g.weight, 0) > 0;
+  const hasRules = outGroups.some((g) => g.rules);
+  const grading = { mode: weighted || hasRules ? 'canvas' : 'points', weighted, hasRules };
 
   const people =
     role === 'teacher'
@@ -47,6 +78,7 @@ export function buildGradesPayload({ role, assignments, groups, submissions, stu
           id: u.id,
           name: u.name,
           state: u.enrollments?.[0]?.enrollment_state || 'active',
+          canvasFinal: finalScoreOf(u),
         }))
       : self?.id != null
         ? [{ id: self.id, name: self.name || 'Aluno', state: 'active' }]
@@ -82,9 +114,11 @@ export function buildGradesPayload({ role, assignments, groups, submissions, stu
       id: p.id,
       name: p.name,
       state: p.state,
+      canvasFinal: p.canvasFinal ?? null,
+      excused: items.filter((i) => excusedBy.get(p.id)?.has(i.id)).map((i) => i.id),
       scores: Object.fromEntries(items.map((i) => [String(i.id), bySub.get(`${p.id}:${i.id}`) ?? null])),
     }))
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 
-  return { role, scope, groups: outGroups, items, students: outStudents, generated: new Date(now).toISOString() };
+  return { role, scope, grading, groups: outGroups, items, students: outStudents, generated: new Date(now).toISOString() };
 }

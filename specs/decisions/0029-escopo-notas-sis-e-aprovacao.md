@@ -22,6 +22,8 @@ e usava 60 pontos como corte. Em outros cursos nada está marcado para o SIS, ou
   `APROV_PCT`. Não é configurável por enquanto.
 - Pontos somados, não os pesos de grupo do Canvas (o protótipo fazia assim e o professor confere
   contra o SIS por pontos).
+  **Refinado pela [ADR-0032](0032-pesos-e-descartes-nas-notas.md)**: cursos com pesos de grupo ou
+  regras de descarte passam a usar o cálculo do Canvas.
 - O aluno só recebe as próprias notas: estatísticas de turma existem apenas na visão do professor.
 
 ## Consequências

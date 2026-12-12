@@ -122,6 +122,10 @@ export async function generateGradesPdf(c, { courseName = '', onlyActive = true 
     c.scope === 'sis'
       ? 'Somente tarefas marcadas para sincronização com o SIS.'
       : 'Todas as tarefas publicadas (nenhuma marcada para o SIS).';
+  const canvasNote =
+    c.grading?.mode === 'canvas'
+      ? ' Nota calculada como no Canvas (escala 0–100, pesos dos grupos e tarefas descartadas por regra).'
+      : '';
   const aprovNote = `Aprovação: ${fmt(c.aprov)} de ${fmt(c.totalMax)} pontos (${APROV_PCT}%). Tarefas pendentes não entram no total.`;
   const sorted = [...c.students].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'pt-BR'));
   const pool = onlyActive ? c.students.filter((s) => s.active) : c.students;
@@ -201,7 +205,7 @@ export async function generateGradesPdf(c, { courseName = '', onlyActive = true 
       s: 9,
     });
     y += 8;
-    para(`${scopeNote} ${aprovNote}`, M, y, CW, { s: 8, c: FAINT });
+    para(`${scopeNote}${canvasNote} ${aprovNote}`, M, y, CW, { s: 8, c: FAINT });
   }
 
 
@@ -422,7 +426,7 @@ export async function generateGradesPdf(c, { courseName = '', onlyActive = true 
         yb,
         hw,
         i.short,
-        `${v == null ? 'sem nota' : fmt(v)} / ${fmt(i.max)}`,
+        `${v == null ? 'sem nota' : fmt(v)} / ${fmt(i.max)}${s.dropped?.has(i.id) ? ' (descartada)' : ''}`,
         teacher ? fmt(avgPts) : fmt(i.max),
         v == null ? null : (v / i.max) * 100,
         tp,

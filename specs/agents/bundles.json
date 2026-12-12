@@ -42,13 +42,14 @@
     },
     {
       "id": "canvas-grading",
-      "keywords": ["rubrica", "corrigir", "correção", "grade", "nota", "notas", "consolidação de notas", "boletim", "rubric", "submission", "grupo", "group_grading", "aluno"],
+      "keywords": ["rubrica", "corrigir", "correção", "grade", "nota", "notas", "consolidação de notas", "peso", "pesos", "descarte", "descartar", "menor nota", "boletim", "rubric", "submission", "grupo", "group_grading", "aluno"],
       "files": [
         "platform/canvas-integration.md",
         "contracts/canvas-api.md",
         "capabilities/rubric-grading.md",
         "capabilities/course-grades.md",
-        "capabilities/student-engagement.md"
+        "capabilities/student-engagement.md",
+        "decisions/0032-pesos-e-descartes-nas-notas.md"
       ],
       "note": "Correção com rubrica, notas e situação dos alunos"
     },

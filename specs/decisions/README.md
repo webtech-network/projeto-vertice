@@ -40,3 +40,4 @@ frontmatter (`accepted` ou `superseded`). Se uma decisão for revertida, marcar
 | [0027](0027-sistema-de-roles-e-visao-ativa.md) | Sistema de roles e visão ativa (Professor vs. Aluno) a partir de `/users/self/enrollments` |
 | [0028](0028-roles-granulares-e-guardas-api.md) | Roles granulares (5 papéis), matriz centralizada, guardas `requireRole` em APIs e `ROLES_ENABLED` |
 | [0029](0029-escopo-notas-sis-e-aprovacao.md) | Consolidação de notas: escopo SIS (com fallback), aprovação = 60 % dos pontos |
+| [0032](0032-pesos-e-descartes-nas-notas.md) | Notas: pesos de grupo e regras de descarte do Canvas (modo `canvas`, escala 0–100), refina a 0029 |

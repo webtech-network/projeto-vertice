@@ -16,6 +16,17 @@ updated: 2026-12-09
 
 ## Comportamento
 
+- **Pesos e regras de descarte do Canvas** ([ADR-0032](../decisions/0032-pesos-e-descartes-nas-notas.md)):
+  a rota lê `group_weight` e `rules` (`drop_lowest`, `drop_highest`, `never_drop`) de cada grupo e
+  `apply_assignment_group_weights` do curso. Sem peso efetivo e sem regra, vale o modo `points`
+  (soma de pontos, corte de 60 % do total). Com peso efetivo ou alguma regra, vale o modo `canvas`:
+  a nota segue o cálculo do Canvas na **escala 0–100** (corte = 60 pontos), com **dispensadas fora do
+  grupo**, **sem nota = zero** e descarte por aluno (`src/lib/grades/gradeRules.js`). A
+  "Distribuição de Pontos" mostra os **pesos** dos grupos, a legenda indica peso e regra de cada grupo
+  (ex.: "peso 40 % · descarta a menor nota") e as tarefas **descartadas** de cada aluno aparecem
+  marcadas na análise individual. A rota devolve `canvasFinal` (nota final do Canvas por aluno) e a
+  tela mostra a **conferência**: quantos alunos divergem em mais de 0,5 ponto (só com `scope = all`).
+
 - **Papel e autorização** são decididos **no servidor** (`requireRole` com `action: 'viewGrades'`
   e validação de `courseId` numérico): com `ROLES_ENABLED=true`, usa os papéis **ativos** já
   resolvidos por `requireRole` (`teacher`/`ta` → visão da turma; `student` → apenas próprias notas;

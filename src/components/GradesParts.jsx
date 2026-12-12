@@ -1,6 +1,7 @@
 'use client';
 
 import { SIT, fmt, pct, heatStep, normalCurveData } from '@/lib/grades/consolidate';
+import { ruleLabel } from '@/lib/grades/gradeRules';
 
 // Peças visuais compartilhadas das visões de professor e aluno da aba Notas.
 // Cor nunca sozinha: situação sempre com ícone + texto.
@@ -12,7 +13,16 @@ export function GroupMark({ group }) {
   return <i className="gr-sw" style={{ background: groupColor(group) }} aria-hidden="true" />;
 }
 
-export function GroupLegend({ groups }) {
+// Peso e regra de descarte do grupo, para a legenda (modo `canvas`, ADR-0032).
+function ruleText(g) {
+  const parts = [];
+  if (g.weight > 0) parts.push(`peso ${g.weight}%`);
+  const r = ruleLabel(g.rules);
+  if (r) parts.push(r);
+  return parts.join(' · ');
+}
+
+export function GroupLegend({ groups, showRules = false }) {
   if (!groups?.length) return null;
   return (
     <div className="gr-legend gr-legend-groups" aria-label="Grupos de tarefas">
@@ -21,6 +31,7 @@ export function GroupLegend({ groups }) {
         <span key={g.id}>
           <GroupMark group={g} />
           {g.name}
+          {showRules && ruleText(g) && <small className="gr-rule"> ({ruleText(g)})</small>}
         </span>
       ))}
     </div>
@@ -66,7 +77,7 @@ export function DistBar({ groups, groupMax, pendingByGroup }) {
   );
 }
 
-export function HeatCell({ p, tip, text }) {
+export function HeatCell({ p, tip, text, dropped = false }) {
   if (p == null) {
     return (
       <div className="gr-cell null" title={tip}>
@@ -79,7 +90,11 @@ export function HeatCell({ p, tip, text }) {
     <div
       className="gr-cell"
       title={tip}
-      style={{ background: `var(--heat-${k + 1})`, color: k >= 4 ? 'var(--heat-fg-dark)' : 'var(--heat-fg-light)' }}
+      style={{
+        background: `var(--heat-${k + 1})`,
+        color: k >= 4 ? 'var(--heat-fg-dark)' : 'var(--heat-fg-light)',
+        ...(dropped ? { textDecoration: 'line-through', opacity: 0.55 } : null),
+      }}
     >
       {text}
     </div>
