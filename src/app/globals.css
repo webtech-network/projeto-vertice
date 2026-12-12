@@ -6633,3 +6633,5 @@ tr.is-expanded .quiz-review-title {
 .admin-history summary > * { margin-right: 0.6rem; }
 .admin-history .card-meta { white-space: normal; overflow-wrap: anywhere; }
 .admin-page .card-meta, .admin-fieldset { white-space: normal; min-width: 0; }
+.gr-rule { color: var(--ink-soft); }
+.gr-check { margin-top: 0.4rem; color: var(--warn, var(--ink)); }

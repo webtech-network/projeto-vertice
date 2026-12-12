@@ -25,6 +25,7 @@ import {
   median,
   pct,
   pendingActivities,
+  reconcileWithCanvas,
   scopeToGroup,
   studentRank,
 } from '@/lib/grades/consolidate';
@@ -36,6 +37,19 @@ const SUBTABS = [
   { key: 'atividades', label: 'Atividades' },
   { key: 'aluno', label: 'Análise individual' },
 ];
+
+// Conferência com a nota final do Canvas (ADR-0032): só aparece com divergências.
+function CanvasCheck({ c }) {
+  const r = useMemo(() => reconcileWithCanvas(c), [c]);
+  if (!r || r.mismatches.length === 0) return null;
+  const names = r.mismatches.slice(0, 5).map((d) => `${d.name} (Vértice ${fmt(d.ours)} × Canvas ${fmt(d.canvas)})`);
+  return (
+    <p className="gr-sub gr-check" role="status">
+      ⚠ {r.mismatches.length} de {r.checked} notas diferem da nota final do Canvas por mais de 0,5 ponto: {names.join('; ')}
+      {r.mismatches.length > 5 ? '…' : ''}. Notas não postadas, tarefas ocultas ou dispensas podem explicar.
+    </p>
+  );
+}
 
 // Visão do professor/tutor da aba Notas. Começa pela distribuição dos pontos por grupo de
 // tarefas e pelas estatísticas gerais (colapsável); cada sub-página (Alunos, Atividades,
@@ -115,7 +129,10 @@ export default function GradesTeacherView({
                 ? 'somente tarefas marcadas para sincronização com o SIS'
                 : 'todas as tarefas publicadas (nenhuma marcada para o SIS)'}
               . Tarefas ainda sem nota lançada para a turma são contadas como pendentes.
+              {c.grading?.mode === 'canvas' &&
+                ' A nota segue o cálculo do Canvas (escala 0–100, com pesos dos grupos e tarefas descartadas por regra).'}
             </p>
+            <CanvasCheck c={c} />
           </div>
           <div className="gr-actions">
             <button
@@ -699,7 +716,7 @@ function ActivitiesPage({ c, pool, onOpen }) {
           Percentual da nota máxima de cada tarefa. Quanto mais escuro, melhor. Células hachuradas estão sem nota. As
           notas aparecem à direita, com uma casa decimal.
         </p>
-        <GroupLegend groups={grp} />
+        <GroupLegend groups={grp} showRules={c.grading?.mode === 'canvas'} />
         <div className="data-table-wrap">
           <table className="gr-heat">
             <thead>
@@ -761,8 +778,9 @@ function ActivitiesPage({ c, pool, onOpen }) {
                     return (
                       <td key={i.id}>
                         <HeatCell
+                          dropped={s.dropped?.has(i.id)}
                           p={p}
-                          tip={`${s.name}\n${i.name}\n${v == null ? 'Sem nota' : `${fmt(v)} de ${fmt(i.max)} (${pct(p)})`}`}
+                          tip={`${s.name}\n${i.name}\n${v == null ? 'Sem nota' : `${fmt(v)} de ${fmt(i.max)} (${pct(p)})`}${s.dropped?.has(i.id) ? '\nDescartada pela regra do grupo' : ''}`}
                           text={v == null ? '—' : fmt(v)}
                         />
                       </td>
@@ -793,7 +811,7 @@ function ActivitiesPage({ c, pool, onOpen }) {
           Média em % da nota máxima (sem nota conta como zero), valor da tarefa e média obtida em pontos. A marca
           vertical indica 60%.
         </p>
-        <GroupLegend groups={grp} />
+        <GroupLegend groups={grp} showRules={c.grading?.mode === 'canvas'} />
         <div className="gr-bars">
           <BarsHead first="Tarefa" a="Valor" b="Média" chart="Média em % (marca = 60%)" last="%" />
           {order.map((i) => {

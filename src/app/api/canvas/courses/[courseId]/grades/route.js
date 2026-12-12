@@ -3,6 +3,7 @@ import { requireRole } from '@/lib/roles/guard';
 import { isRolesFeatureEnabled } from '@/lib/roles/permissions';
 import { cachedCanvasRead, invalidateUserCanvasCache } from '@/lib/canvasServerCache';
 import {
+  getCourse,
   getMyCourseRole,
   getSelf,
   listAssignments,
@@ -48,12 +49,13 @@ export async function GET(request, { params }) {
 
     const payload = await cachedCanvasRead(user.id, `courseGrades:${courseId}:${role}`, async () => {
       const isTeacher = role === 'teacher';
-      const [assignments, groups, submissions, students, self] = await Promise.all([
+      const [assignments, groups, submissions, students, self, course] = await Promise.all([
         listAssignments(client, courseId),
         listAssignmentGroups(client, courseId),
         listCourseSubmissions(client, courseId, { studentIds: [isTeacher ? 'all' : 'self'] }),
         isTeacher ? listCourseStudents(client, courseId, { include: ['enrollments'] }) : Promise.resolve([]),
         isTeacher ? Promise.resolve(null) : getSelf(client),
+        getCourse(client, courseId).catch(() => null), // só p/ apply_assignment_group_weights
       ]);
 
       return buildGradesPayload({
@@ -63,6 +65,7 @@ export async function GET(request, { params }) {
         submissions,
         students,
         self: self ? { id: self.id, name: self.name } : undefined,
+        weightedCourse: Boolean(course?.apply_assignment_group_weights),
       });
     });
 

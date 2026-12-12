@@ -27,6 +27,7 @@ export default function GradesStudentView({ c, pdfBusy, onPdf, onRefresh, refres
         <p>
           Suas notas consolidadas · {fmt(c.releasedMax)} de {fmt(c.totalMax)} pontos já lançados · aprovação com{' '}
           {fmt(c.aprov)} pts ({APROV_PCT}%)
+          {c.grading?.mode === 'canvas' && ' · nota calculada como no Canvas (pesos dos grupos e tarefas descartadas)'}
         </p>
         <div className="gr-actions">
           <button type="button" className="btn btn-secondary" onClick={onRefresh} disabled={!onRefresh || refreshing}>
@@ -119,6 +120,7 @@ export default function GradesStudentView({ c, pdfBusy, onPdf, onRefresh, refres
                       <td className="gr-num">
                         {v == null ? <span className="gr-note">{i.pending ? 'a lançar' : 'sem nota'}</span> : fmt(v)} /{' '}
                         {fmt(i.max)}
+                        {s.dropped?.has(i.id) && <span className="gr-note"> (descartada)</span>}
                       </td>
                       <td className="gr-num">{v == null ? '—' : pct((v / i.max) * 100)}</td>
                       <td>{fmtDate(i.due)}</td>

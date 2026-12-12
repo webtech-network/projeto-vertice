@@ -1,5 +1,7 @@
 // Cálculos da consolidação de notas (funções puras, usadas pela UI e pelo PDF).
-// Regras: specs/capabilities/course-grades.md e ADR-0029.
+// Regras: specs/capabilities/course-grades.md, ADR-0029 (modo `points`) e ADR-0032 (modo `canvas`:
+// pesos de grupo e regras de descarte).
+import { evaluateCourse } from './gradeRules.js';
 
 export const APROV_PCT = 60;
 
@@ -19,6 +21,78 @@ export function median(a) {
 
 /** Deriva totais, situação e atividade do payload cru da rota. */
 export function consolidate(data) {
+  return data?.grading?.mode === 'canvas' ? consolidateCanvas(data) : consolidatePoints(data);
+}
+
+/**
+ * Modo `canvas` (ADR-0032): nota na escala 0–100 do Canvas, com pesos de grupo, descarte por aluno e
+ * dispensadas fora do grupo. `total` = nota final com pendentes em zero; `max` = pendentes valendo o
+ * máximo; as contribuições por grupo são pontos dessa escala (= peso efetivo do grupo).
+ */
+function consolidateCanvas(data) {
+  const { items, groups } = data;
+  const weighted = Boolean(data.grading?.weighted);
+  const ruleGroups = groups.map((g) => ({ id: g.id, weight: Number(g.weight) || 0, rules: g.rules || null }));
+  const released = items.filter((i) => !i.pending);
+  const evalWith = (entries) => evaluateCourse({ groups: ruleGroups, entries, weighted });
+  const entry = (i, score) => ({ id: i.id, group: i.group, score, total: i.max });
+
+  // Aluno perfeito: define o teto de cada grupo (tudo / só o já lançado).
+  const perfectAll = evalWith(items.map((i) => entry(i, i.max)));
+  const perfectReleased = evalWith(items.map((i) => entry(i, i.pending ? 0 : i.max)));
+  const groupMax = perfectAll.byGroup;
+  const releasedGroupMax = perfectReleased.byGroup;
+  const totalMax = round2(perfectAll.total);
+  const releasedMax = round2(perfectReleased.total);
+  const pendingMax = Math.max(0, round2(totalMax - releasedMax));
+  const pendingByGroup = Object.fromEntries(
+    groups.map((g) => [g.id, Math.max(0, (groupMax[g.id] ?? 0) - (releasedGroupMax[g.id] ?? 0))]),
+  );
+  const aprov = APROV_PCT; // nota 0–100: corte de 60 pontos
+
+  const students = data.students.map((s) => {
+    const sc = (id) => s.scores[String(id)];
+    const excused = new Set((s.excused || []).map(Number));
+    const own = items.filter((i) => !excused.has(i.id));
+    const atual = evalWith(own.map((i) => entry(i, i.pending ? 0 : (sc(i.id) ?? 0))));
+    const melhor = evalWith(own.map((i) => entry(i, i.pending ? i.max : (sc(i.id) ?? 0))));
+    const missing = released.filter((i) => sc(i.id) == null && !excused.has(i.id)).map((i) => i.short);
+    const entregues = released.filter((i) => (sc(i.id) ?? 0) > 0).length;
+    const total = atual.total;
+    const max = melhor.total;
+    const sit = total >= aprov ? 'good' : max >= aprov ? 'warn' : 'crit';
+    return {
+      ...s,
+      sc,
+      total,
+      byGroup: atual.byGroup,
+      missing,
+      max,
+      sit,
+      entregues,
+      dropped: new Set([...atual.dropped].filter((id) => !items.find((i) => i.id === id)?.pending)),
+      excusedIds: excused,
+      active: s.state !== 'inactive' && entregues >= released.length / 2,
+    };
+  });
+
+  return {
+    ...data,
+    released,
+    pendingMax,
+    releasedMax,
+    totalMax,
+    aprov,
+    students,
+    groupMax,
+    releasedGroupMax,
+    pendingByGroup,
+  };
+}
+
+const round2 = (v) => Math.round(v * 100) / 100;
+
+function consolidatePoints(data) {
   const { items, groups } = data;
   const released = items.filter((i) => !i.pending);
   const pendingMax = items.filter((i) => i.pending).reduce((a, i) => a + i.max, 0);
@@ -48,6 +122,7 @@ export function consolidate(data) {
       max,
       sit,
       entregues,
+      dropped: new Set(),
       active: s.state !== 'inactive' && entregues >= released.length / 2,
     };
   });
@@ -154,6 +229,24 @@ export function pendingActivities(c, pool) {
     if (missing > 0) out.push({ item, kind: 'partial', missing, total: base.length });
   }
   return out.sort((a, b) => (a.kind === b.kind ? b.missing - a.missing : a.kind === 'none' ? -1 : 1));
+}
+
+/**
+ * Conferência com a nota final do Canvas (`canvasFinal`, 0–100). Só faz sentido com `scope = all`
+ * (o escopo SIS é uma regra do Vértice). Diferenças podem vir de notas não postadas, dispensas ou
+ * tarefas invisíveis ao aluno. Devolve null quando não há o que conferir.
+ */
+export function reconcileWithCanvas(c, tolerance = 0.5) {
+  if (!c || c.scope !== 'all') return null;
+  const rows = c.students.filter((s) => s.canvasFinal != null && Number.isFinite(Number(s.canvasFinal)));
+  if (rows.length === 0) return null;
+  const k = c.grading?.mode === 'canvas' ? 1 : 100 / (c.totalMax || 1);
+  const diffs = rows.map((s) => {
+    const ours = s.total * k;
+    const canvas = Number(s.canvasFinal);
+    return { id: s.id, name: s.name, ours, canvas, diff: ours - canvas };
+  });
+  return { checked: rows.length, mismatches: diffs.filter((d) => Math.abs(d.diff) > tolerance) };
 }
 
 /** Média da turma, em %, de uma atividade (sem nota = zero). */
