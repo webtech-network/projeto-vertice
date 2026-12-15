@@ -2,7 +2,6 @@
 
 import { SIT, fmt, pct, heatStep, normalCurveData } from '@/lib/grades/consolidate';
 import { ruleLabel } from '@/lib/grades/gradeRules';
-import { Columns3 } from 'lucide-react';
 import { ResizeHandle } from './GradesResize';
 
 // Peças visuais compartilhadas das visões de professor e aluno da aba Notas.
@@ -24,18 +23,58 @@ function ruleText(g) {
   return parts.join(' · ');
 }
 
-export function GroupLegend({ groups, showRules = false }) {
+/**
+ * Legenda dos grupos de tarefas. Com `onChange`, cada grupo vira um controle de visibilidade:
+ * clicar marca/desmarca (cor cheia = visível, esmaecida = oculto; `aria-pressed`) e o botão final
+ * marca/desmarca todos. `abbrs` (id → sigla) acrescenta "(SIGLA)"; `children` entra antes do botão.
+ */
+export function GroupLegend({ groups, showRules = false, hidden = null, onChange = null, abbrs = null, children = null }) {
   if (!groups?.length) return null;
+  const interactive = typeof onChange === 'function' && hidden;
+  const allShown = interactive && groups.every((g) => !hidden.has(g.id));
+  const toggle = (id) => {
+    const next = new Set(hidden);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    onChange(next);
+  };
   return (
-    <div className="gr-legend gr-legend-groups" aria-label="Grupos de tarefas">
+    <div className="gr-legend gr-legend-groups" role={interactive ? 'group' : undefined} aria-label="Grupos de tarefas">
       <span className="gr-legend-title">Grupos de tarefas:</span>
-      {groups.map((g) => (
-        <span key={g.id}>
-          <GroupMark group={g} />
-          {g.name}
-          {showRules && ruleText(g) && <small className="gr-rule"> ({ruleText(g)})</small>}
-        </span>
-      ))}
+      {groups.map((g) => {
+        const content = (
+          <>
+            <GroupMark group={g} />
+            {g.name}
+            {abbrs?.[g.id] && <b> ({abbrs[g.id]})</b>}
+            {showRules && ruleText(g) && <small className="gr-rule"> ({ruleText(g)})</small>}
+          </>
+        );
+        return interactive ? (
+          <button
+            key={g.id}
+            type="button"
+            className={`gr-chip${hidden.has(g.id) ? ' off' : ''}`}
+            aria-pressed={!hidden.has(g.id)}
+            title={hidden.has(g.id) ? 'Oculto — clique para mostrar' : 'Visível — clique para ocultar'}
+            onClick={() => toggle(g.id)}
+          >
+            {content}
+          </button>
+        ) : (
+          <span key={g.id}>{content}</span>
+        );
+      })}
+      {children}
+      {interactive && (
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          onClick={() => onChange(allShown ? new Set(groups.map((g) => g.id)) : new Set())}
+        >
+          {allShown ? 'Desmarcar todos' : 'Marcar todos'}
+        </button>
+      )}
     </div>
   );
 }
@@ -237,47 +276,5 @@ export function NormalCurve({ totals, max, aprov }) {
         distribuição normal ajustada; tracejado: média{aprov <= d.max ? '; vermelho: corte de 60 %' : ''}.
       </p>
     </div>
-  );
-}
-
-/** Seletor de grupos de tarefas visíveis (caixas de seleção num popover). */
-export function GroupPicker({ groups, hidden, onChange, label = 'Grupos visíveis' }) {
-  if (groups.length < 2) return null;
-  const shown = groups.length - groups.filter((g) => hidden.has(g.id)).length;
-  function toggle(id) {
-    const next = new Set(hidden);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    onChange(next);
-  }
-  return (
-    <details className="gr-pop">
-      <summary className="btn btn-secondary btn-sm">
-        <Columns3 size={14} strokeWidth={1.8} aria-hidden="true" />
-        {label} ({shown}/{groups.length})
-      </summary>
-      <div className="gr-pop-body" role="group" aria-label={label}>
-        {groups.map((g) => (
-          <label key={g.id} className="gr-filter-check">
-            <input type="checkbox" checked={!hidden.has(g.id)} onChange={() => toggle(g.id)} />
-            <GroupMark group={g} />
-            {g.name}
-          </label>
-        ))}
-        <div className="gr-pop-actions">
-          <button type="button" className="btn btn-secondary btn-sm" disabled={hidden.size === 0} onClick={() => onChange(new Set())}>
-            Marcar todos
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            disabled={shown === 0}
-            onClick={() => onChange(new Set(groups.map((g) => g.id)))}
-          >
-            Desmarcar todos
-          </button>
-        </div>
-      </div>
-    </details>
   );
 }

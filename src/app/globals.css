@@ -6656,10 +6656,6 @@ tr.is-expanded .quiz-review-title {
 .gr-fixed thead .th-sort-btn { white-space: normal; text-align: left; }
 .gr-fixed thead .gr-num .th-sort-btn { text-align: right; }
 .gr-opts { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin: 0 0 0.6rem; }
-.gr-pop { position: relative; }
-.gr-pop > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem; }
-.gr-pop > summary::-webkit-details-marker { display: none; }
-.gr-pop-body { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; display: grid; gap: 0.4rem; min-width: 220px; max-width: 320px; padding: 0.7rem 0.8rem; background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(28, 35, 51, 0.18); }
 .gr-heat.compact th.gr-act-head { min-width: 56px; max-width: 90px; }
 .gr-heat.compact .gr-cell { min-width: 52px; padding-right: 0.4rem; }
 @media (max-width: 640px) { .gr-bars .r { grid-template-columns: var(--gr-cols, 90px 64px 44px 1fr 44px); } }
@@ -6670,8 +6666,11 @@ tr.is-expanded .quiz-review-title {
 .gr-th-l { display: block; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .gr-th-s { display: block; font-size: 0.72em; font-weight: 500; opacity: 0.8; white-space: nowrap; }
 .gr-fixed .th-sort-btn { display: inline-flex; align-items: center; gap: 0.25rem; min-width: 0; }
-.gr-pop-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; padding-top: 0.3rem; border-top: 1px solid var(--line); }
 .gr-grid1 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .gr-grid2 > .gr-card, .gr-grid1 > .gr-card { min-width: 0; }
 .gr-bars { overflow-x: auto; padding: 4px 0; }
 .gr-bars .r { min-width: var(--gr-min, 0); }
+.gr-chip { appearance: none; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.15rem 0.55rem; font: inherit; color: var(--ink); background: color-mix(in srgb, var(--paper-raised) 80%, transparent); border: 1px solid var(--line); border-radius: 999px; cursor: pointer; transition: opacity 0.12s ease; }
+.gr-chip:hover { border-color: var(--brand-fg); }
+.gr-chip:focus-visible { outline: 2px solid var(--brand-fg); outline-offset: 2px; }
+.gr-chip.off { opacity: 0.4; }

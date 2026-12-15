@@ -90,14 +90,15 @@ Abas **Alunos, Atividades e Análise individual**, cada uma com filtros independ
    empilhada com marca de 60 %, pontos por grupo de tarefas, total, máximo, situação, nº sem nota.
    Clicar no **nome** do aluno abre a Análise individual dele. Acima da tabela: **Abreviar títulos
    dos grupos** (cabeçalhos viram a sigla de `abbreviateAll` e a legenda mostra "Nome (SIGLA)"; o nome
-   completo vai no hint) e **Grupos visíveis** (esconde colunas de grupo só na tabela — totais e barra
-   seguem somando todos; com **Marcar todos / Desmarcar todos**). Cabeçalhos em **duas linhas**: nome
+   completo vai no hint) e **visibilidade dos grupos na própria legenda** (cada nome é um botão-etiqueta na cor do grupo, `aria-pressed`: clique
+   marca/desmarca, esmaecido = oculto; botão final **Marcar todos / Desmarcar todos**; esconde colunas só na
+   tabela — totais e barra seguem somando todos). Cabeçalhos em **duas linhas**: nome
    (**quebra de linha** ao estreitar, nunca cortado) e, abaixo, a pontuação (`/ 30,0`). Ao abreviar ou
    mudar os grupos visíveis, as colunas voltam a uma largura que comporta o título inteiro (o usuário
    reajusta depois). Colunas: Aluno (nome com o máximo da largura), **Ativo** (Sim/Não, ordenável),
    composição, grupos, total, máx. possível, situação e **Notas Pendentes**. Colunas **redimensionáveis** (arrastar a alça,
    ← → no teclado, duplo clique restaura; estado local, não persiste).
-2. **Atividades** — **Grupos visíveis** e **Abreviar títulos das atividades** (sigla no cabeçalho, nome
+2. **Atividades** — **visibilidade dos grupos pelas legendas** (mesmo controle, nos dois quadros) e **Abreviar títulos das atividades** (sigla no cabeçalho, nome
    completo no hint; colunas mais estreitas) valem para o mapa e para a média por tarefa: mapa de calor aluno × tarefa (% da nota máxima; sem nota =
    hachurado; a **coluna com os nomes dos alunos fica congelada** na rolagem horizontal) e média da turma por tarefa (valor, média em pontos, %, marca de 60 %; coluna do nome com o título
    completo, hint idêntico e **colunas redimensionáveis**).

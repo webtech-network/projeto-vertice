@@ -21,7 +21,6 @@ import {
   CmpRow,
   GroupLegend,
   GroupMark,
-  GroupPicker,
   NormalCurve,
   barsStyle,
   groupColor,
@@ -598,28 +597,19 @@ function StudentsTable({ c, students, people, collapsed, setCollapsed, onOpen })
           </button>
         )}
       </div>
-      <div className="gr-legend gr-legend-groups" style={{ margin: '0.6rem 0' }}>
-        <span className="gr-legend-title">Grupos de tarefas:</span>
-        {c.groups.map((g) => (
-          <span key={g.id} style={hidden.has(g.id) ? { opacity: 0.5 } : undefined}>
-            <GroupMark group={g} />
-            {g.name}
-            {abbr && <b> ({abbrs[g.id]})</b>}
-          </span>
-        ))}
+      <GroupLegend groups={c.groups} hidden={hidden} onChange={setHidden} abbrs={abbr ? abbrs : null}>
         {c.pendingMax > 0 && (
           <span>
             <i className="gr-sw gr-pend" style={{ background: 'var(--paper)' }} />
             Pendentes ({fmt(c.pendingMax)} pts)
           </span>
         )}
-      </div>
+      </GroupLegend>
       <div className="gr-opts">
         <label className="gr-filter-check">
           <input type="checkbox" checked={abbr} onChange={(e) => setAbbr(e.target.checked)} />
           Abreviar títulos dos grupos
         </label>
-        <GroupPicker groups={c.groups} hidden={hidden} onChange={setHidden} label="Grupos visíveis" />
       </div>
       <div className="data-table-wrap">
         <table className="data-table gr-fixed" style={{ width: tableWidth }}>
@@ -798,13 +788,12 @@ function ActivitiesPage({ c, pool, onOpen }) {
           Percentual da nota máxima de cada tarefa. Quanto mais escuro, melhor. Células hachuradas estão sem nota. As
           notas aparecem à direita, com uma casa decimal.
         </p>
-        <GroupLegend groups={allGrp} showRules={c.grading?.mode === 'canvas'} />
+        <GroupLegend groups={allGrp} showRules={c.grading?.mode === 'canvas'} hidden={hidden} onChange={setHidden} />
         <div className="gr-opts">
           <label className="gr-filter-check">
             <input type="checkbox" checked={abbr} onChange={(e) => setAbbr(e.target.checked)} />
             Abreviar títulos das atividades
           </label>
-          <GroupPicker groups={allGrp} hidden={hidden} onChange={setHidden} label="Grupos visíveis" />
         </div>
         {order.length === 0 && <p className="gr-inline-note">Nenhum grupo de tarefas selecionado.</p>}
         <div className="data-table-wrap">
@@ -901,7 +890,7 @@ function ActivitiesPage({ c, pool, onOpen }) {
           Média em % da nota máxima (sem nota conta como zero), valor da tarefa e média obtida em pontos. A marca
           vertical indica 60%.
         </p>
-        <GroupLegend groups={grp} showRules={c.grading?.mode === 'canvas'} />
+        <GroupLegend groups={allGrp} showRules={c.grading?.mode === 'canvas'} hidden={hidden} onChange={setHidden} />
         <div className="gr-bars" style={barsStyle(barCols)}>
           <BarsHead first="Tarefa" a="Valor" b="Média" chart="Média em % (marca = 60%)" last="%" cols={barCols} />
           {order.map((i) => {
