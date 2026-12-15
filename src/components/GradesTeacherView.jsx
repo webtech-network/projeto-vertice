@@ -486,6 +486,7 @@ function StudentsTable({ c, students, people, collapsed, setCollapsed, onOpen })
   const visGroups = c.groups.filter((g) => !hidden.has(g.id));
   const cols = [
     { key: 'name', label: 'Aluno' },
+    { key: 'active', label: 'Ativo' },
     { key: 'bar', label: 'Composição', sub: `0–${fmt(c.totalMax)}` },
     ...visGroups.map((g) => ({
       key: `g${g.id}`,
@@ -498,17 +499,25 @@ function StudentsTable({ c, students, people, collapsed, setCollapsed, onOpen })
     { key: 'total', label: 'Total', sub: `/ ${fmt(c.releasedMax)}`, num: true },
     { key: 'max', label: 'Máx. possível', num: true },
     { key: 'sit', label: 'Situação' },
-    { key: 'missing', label: 'Sem nota', num: true },
+    { key: 'missing', label: 'Notas Pendentes', num: true },
   ];
+  // Largura inicial que comporta o título inteiro (em uma linha); o usuário ajusta depois.
+  const fit = (col) => {
+    const chars = Math.max(String(col.label).length, String(col.sub ?? '').length);
+    return Math.min(360, Math.max(84, Math.round(chars * 7.6 + (col.group ? 56 : 44))));
+  };
   const widths = useColumnWidths({
-    name: 200,
+    ...Object.fromEntries(cols.map((col) => [col.key, fit(col)])),
+    name: 260,
+    active: 76,
     bar: 170,
-    total: 100,
-    max: 120,
     sit: 170,
-    missing: 90,
-    ...Object.fromEntries(c.groups.map((g) => [`g${g.id}`, abbr ? 84 : 140])),
   });
+  // Ao abreviar ou mudar os grupos visíveis, as colunas voltam a caber os títulos por inteiro.
+  useEffect(() => {
+    widths.resetAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [abbr, hidden]);
   const tableWidth = cols.reduce((a, col) => a + widths.widthOf(col.key), 0);
   const groupKeys = new Set(visGroups.map((g) => `g${g.id}`));
   const activeSort = sort.key.startsWith('g') && !groupKeys.has(sort.key) ? { key: 'total', dir: -1 } : sort;
@@ -518,11 +527,13 @@ function StudentsTable({ c, students, people, collapsed, setCollapsed, onOpen })
       ? s.name
       : k === 'sit'
         ? sitOrd[s.sit] * 1e6 + s.total
-        : k === 'missing'
-          ? s.missing.length
-          : k.startsWith('g')
-            ? (s.byGroup[k.slice(1)] ?? 0)
-            : s[k];
+        : k === 'active'
+          ? Number(s.active)
+          : k === 'missing'
+            ? s.missing.length
+            : k.startsWith('g')
+              ? (s.byGroup[k.slice(1)] ?? 0)
+              : s[k];
   const sorted = useMemo(
     () =>
       [...students].sort((a, b) => {
@@ -697,9 +708,9 @@ function StudentsTable({ c, students, people, collapsed, setCollapsed, onOpen })
                       <td>
                         <button type="button" className="gr-name-link" onClick={() => onOpen(s.id)} title="Abrir análise individual">
                           {s.name}
-                        </button>{' '}
-                        {!s.active && <span className="gr-badge muted">inativo</span>}
+                        </button>
                       </td>
+                      <td>{s.active ? 'Sim' : <span className="gr-badge muted">Não</span>}</td>
                       <td>
                         <div className="gr-stack">
                           {c.groups.map((g) => (

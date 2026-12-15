@@ -92,7 +92,10 @@ Abas **Alunos, Atividades e Análise individual**, cada uma com filtros independ
    dos grupos** (cabeçalhos viram a sigla de `abbreviateAll` e a legenda mostra "Nome (SIGLA)"; o nome
    completo vai no hint) e **Grupos visíveis** (esconde colunas de grupo só na tabela — totais e barra
    seguem somando todos; com **Marcar todos / Desmarcar todos**). Cabeçalhos em **duas linhas**: nome
-   (com reticências ao estreitar) e, abaixo, a pontuação (`/ 30,0`), que nunca é cortada. Colunas **redimensionáveis** (arrastar a alça,
+   (**quebra de linha** ao estreitar, nunca cortado) e, abaixo, a pontuação (`/ 30,0`). Ao abreviar ou
+   mudar os grupos visíveis, as colunas voltam a uma largura que comporta o título inteiro (o usuário
+   reajusta depois). Colunas: Aluno (nome com o máximo da largura), **Ativo** (Sim/Não, ordenável),
+   composição, grupos, total, máx. possível, situação e **Notas Pendentes**. Colunas **redimensionáveis** (arrastar a alça,
    ← → no teclado, duplo clique restaura; estado local, não persiste).
 2. **Atividades** — **Grupos visíveis** e **Abreviar títulos das atividades** (sigla no cabeçalho, nome
    completo no hint; colunas mais estreitas) valem para o mapa e para a média por tarefa: mapa de calor aluno × tarefa (% da nota máxima; sem nota =

@@ -20,7 +20,8 @@ export function useColumnWidths(defaults) {
       }),
     [],
   );
-  return { widthOf, setWidth, reset };
+  const resetAll = useCallback(() => setOver({}), []);
+  return { widthOf, setWidth, reset, resetAll };
 }
 
 /**
