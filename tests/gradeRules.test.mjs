@@ -181,3 +181,20 @@ test('abbreviate: iniciais, números inteiros, palavra única e unicidade', () =
   assert.equal(abbreviate(''), '');
   assert.deepEqual(abbreviateAll(['Prova Final', 'Projeto Final', 'Prova Fixa']), ['PF', 'PF-2', 'PF-3']);
 });
+
+import { itemStats, percentile } from '../src/lib/grades/consolidate.js';
+
+test('percentile e itemStats: quartis, desvio e % ≥ 60', () => {
+  assert.equal(percentile([1, 2, 3, 4], 0.5), 2.5);
+  assert.equal(percentile([1, 2, 3, 4], 0.25), 1.75);
+  assert.equal(percentile([], 0.5), null);
+  const mk = (v) => ({ sc: () => v });
+  const pool = [mk(10), mk(6), mk(null), mk(2)];
+  const st = itemStats({ id: 1, max: 10 }, pool);
+  assert.equal(st.mean, 4.5);
+  assert.equal(st.min, 0);
+  assert.equal(st.max, 10);
+  assert.equal(st.semNota, 1);
+  assert.equal(st.aprovPct, 50);
+  assert.equal(itemStats({ id: 1, max: 10 }, []), null);
+});

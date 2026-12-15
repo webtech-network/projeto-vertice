@@ -6674,3 +6674,4 @@ tr.is-expanded .quiz-review-title {
 .gr-chip:hover { border-color: var(--brand-fg); }
 .gr-chip:focus-visible { outline: 2px solid var(--brand-fg); outline-offset: 2px; }
 .gr-chip.off { opacity: 0.4; }
+.gr-title-row { display: flex; align-items: center; gap: 0.5rem; }

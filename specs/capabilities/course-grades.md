@@ -102,6 +102,9 @@ Abas **Alunos, Atividades e Análise individual**, cada uma com filtros independ
    completo no hint; colunas mais estreitas) valem para o mapa e para a média por tarefa: mapa de calor aluno × tarefa (% da nota máxima; sem nota =
    hachurado; a **coluna com os nomes dos alunos fica congelada** na rolagem horizontal) e média da turma por tarefa (valor, média em pontos, %, marca de 60 %; coluna do nome com o título
    completo, hint idêntico e **colunas redimensionáveis**).
+   Ícone **Σ** no título dos dois quadros abre um **popup de estatísticas por tarefa** (`itemStats`, sobre os
+   alunos considerados, sem nota = zero): valor, média (pts e %), mediana, desvio-padrão populacional, mín.,
+   Q1, Q3, máx., % de alunos com ≥ 60 % e nº sem nota; uma linha por tarefa dos grupos visíveis.
 3. **Análise individual** — o **dropdown de aluno** e a opção "Quadros lado a lado" (padrão: um sobre
    o outro; as tabelas de barras **rolam dentro do quadro** ao alargar colunas); total, falta para 60, máximo, posição
    (empate padrão de competição); barras aluno × turma por grupo de tarefas e por tarefa (nome completo, colunas redimensionáveis).

@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
+  Sigma,
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
@@ -34,6 +35,7 @@ import {
   filterStudents,
   fmt,
   itemMeanPct,
+  itemStats,
   mean,
   median,
   pct,
@@ -758,7 +760,89 @@ function StudentsTable({ c, students, people, collapsed, setCollapsed, onOpen })
 /* Sub-página Atividades (sem filtros)                                  */
 /* ------------------------------------------------------------------ */
 
+function ActivityStatsButton({ onOpen }) {
+  return (
+    <button
+      type="button"
+      className="btn btn-secondary btn-icon btn-sm"
+      aria-haspopup="dialog"
+      aria-label="Estatísticas por tarefa"
+      title="Estatísticas por tarefa (desvio-padrão, mínimo, máximo…)"
+      onClick={(e) => onOpen(e.currentTarget)}
+    >
+      <Sigma size={16} strokeWidth={1.8} aria-hidden="true" />
+    </button>
+  );
+}
+
+// Quadro de estatísticas por tarefa (abre num popup): uma linha por atividade visível.
+function ActivityStatsTable({ c, items, pool }) {
+  return (
+    <div className="gr-stats-body">
+      <p className="gr-sub">
+        Notas em pontos, sobre {pool.length} {pool.length === 1 ? 'aluno' : 'alunos'} (sem nota conta zero).
+        Desvio-padrão populacional; Q1 e Q3 são o 1º e o 3º quartis; "≥ {APROV_PCT} %" é a parcela dos alunos com
+        pelo menos {APROV_PCT} % do valor da tarefa.
+      </p>
+      <div className="data-table-wrap">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Tarefa</th>
+              {['Valor', 'Média', 'Média %', 'Mediana', 'Desvio-padrão', 'Mín.', 'Q1', 'Q3', 'Máx.', `≥ ${APROV_PCT} %`, 'Sem nota'].map(
+                (h) => (
+                  <th key={h} className="gr-num">
+                    {h}
+                  </th>
+                ),
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((i) => {
+              const st = itemStats(i, pool);
+              const g = c.groups.find((x) => x.id === i.group);
+              return (
+                <tr key={i.id}>
+                  <td title={i.name}>
+                    <GroupMark group={g} /> {i.name}
+                  </td>
+                  <td className="gr-num">{fmt(i.max)}</td>
+                  {st ? (
+                    <>
+                      <td className="gr-num">{fmt(st.mean)}</td>
+                      <td className="gr-num">{pct(st.meanPct)}</td>
+                      <td className="gr-num">{fmt(st.median)}</td>
+                      <td className="gr-num">{st.sd == null ? '—' : fmt(st.sd)}</td>
+                      <td className="gr-num">{fmt(st.min)}</td>
+                      <td className="gr-num">{fmt(st.q1)}</td>
+                      <td className="gr-num">{fmt(st.q3)}</td>
+                      <td className="gr-num">{fmt(st.max)}</td>
+                      <td className="gr-num">{pct(st.aprovPct)}</td>
+                      <td className="gr-num">{st.semNota || '—'}</td>
+                    </>
+                  ) : (
+                    <td colSpan={10} className="gr-note">
+                      Sem dados
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function ActivitiesPage({ c, pool, onOpen }) {
+  const [statsOpen, setStatsOpen] = useState(false);
+  const statsReturn = useRef(null);
+  const openStats = (el) => {
+    statsReturn.current = el;
+    setStatsOpen(true);
+  };
   const [hidden, setHidden] = useState(() => new Set());
   const [abbr, setAbbr] = useState(false);
   const barCols = useColumnWidths({ c0: 260, c1: 90, c2: 70 });
@@ -782,8 +866,15 @@ function ActivitiesPage({ c, pool, onOpen }) {
 
   return (
     <>
+      {statsOpen && (
+        <GradesStatsDialog title="Estatísticas por tarefa" returnFocusRef={statsReturn} onClose={() => setStatsOpen(false)}>
+          <ActivityStatsTable c={c} items={order} pool={pool} />
+        </GradesStatsDialog>
+      )}
       <div className="gr-card">
-        <h3>Mapa de desempenho por tarefa</h3>
+        <h3 className="gr-title-row">
+          Mapa de desempenho por tarefa <ActivityStatsButton onOpen={openStats} />
+        </h3>
         <p className="gr-sub">
           Percentual da nota máxima de cada tarefa. Quanto mais escuro, melhor. Células hachuradas estão sem nota. As
           notas aparecem à direita, com uma casa decimal.
@@ -885,7 +976,9 @@ function ActivitiesPage({ c, pool, onOpen }) {
       </div>
 
       <div className="gr-card">
-        <h3>Média da turma por tarefa</h3>
+        <h3 className="gr-title-row">
+          Média da turma por tarefa <ActivityStatsButton onOpen={openStats} />
+        </h3>
         <p className="gr-sub">
           Média em % da nota máxima (sem nota conta como zero), valor da tarefa e média obtida em pontos. A marca
           vertical indica 60%.

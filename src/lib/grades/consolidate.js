@@ -261,6 +261,40 @@ export function itemMeanPct(item, pool) {
   return mean(pool.map((s) => ((s.sc(item.id) ?? 0) / item.max) * 100));
 }
 
+/** Percentil `p` (0–1) por interpolação linear (método do Excel/NumPy). Vazio → null. */
+export function percentile(values, p) {
+  if (!values.length) return null;
+  const b = [...values].sort((x, y) => x - y);
+  const idx = (b.length - 1) * Math.min(1, Math.max(0, p));
+  const lo = Math.floor(idx);
+  const hi = Math.ceil(idx);
+  return b[lo] + (b[hi] - b[lo]) * (idx - lo);
+}
+
+/**
+ * Estatísticas de uma atividade sobre `pool` (sem nota conta zero, como `itemMeanPct`), em pontos:
+ * média, mediana, desvio-padrão populacional, mínimo, máximo, quartis, % de alunos com ≥ 60 % do
+ * valor e nº de alunos sem nota. Sem alunos → null.
+ */
+export function itemStats(item, pool) {
+  if (!item || !(item.max > 0) || !Array.isArray(pool) || pool.length === 0) return null;
+  const vals = pool.map((s) => s.sc(item.id) ?? 0);
+  const m = mean(vals);
+  return {
+    n: vals.length,
+    semNota: pool.filter((s) => s.sc(item.id) == null).length,
+    mean: m,
+    meanPct: (m / item.max) * 100,
+    median: median(vals),
+    sd: stdev(vals),
+    min: Math.min(...vals),
+    max: Math.max(...vals),
+    q1: percentile(vals, 0.25),
+    q3: percentile(vals, 0.75),
+    aprovPct: (vals.filter((v) => (v / item.max) * 100 >= APROV_PCT).length / vals.length) * 100,
+  };
+}
+
 /** Posição no ranking da turma (empates recebem a mesma posição). */
 export function studentRank(students, student) {
   if (!Array.isArray(students) || !student) return 0;
