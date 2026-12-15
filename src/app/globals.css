@@ -6675,3 +6675,15 @@ tr.is-expanded .quiz-review-title {
 .gr-chip:focus-visible { outline: 2px solid var(--brand-fg); outline-offset: 2px; }
 .gr-chip.off { opacity: 0.4; }
 .gr-title-row { display: flex; align-items: center; gap: 0.5rem; }
+.gr-tstats { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.gr-tstats > li { display: grid; grid-template-columns: minmax(150px, 1.1fr) minmax(190px, 1.4fr) minmax(210px, 1.3fr); gap: 0.4rem 1rem; align-items: center; padding: 0.6rem 0.75rem; background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); }
+.gr-tstats-name { font-weight: 600; font-size: 0.88rem; overflow-wrap: anywhere; }
+.gr-tstats-flags { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.3rem; }
+.gr-box { width: 100%; height: 22px; display: block; }
+.gr-bands { display: flex; height: 16px; margin-top: 3px; border-radius: 3px; overflow: hidden; gap: 1px; font-size: 0.68rem; line-height: 16px; text-align: center; color: var(--heat-fg-light); font-variant-numeric: tabular-nums; }
+.gr-tstats-nums { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.3rem 0.8rem; font-size: 0.8rem; }
+.gr-tstats-nums dt { color: var(--ink-soft); font-size: 0.7rem; }
+.gr-tstats-nums dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.gr-tstats-nums small { color: var(--ink-soft); font-weight: 500; }
+.gr-kpi-h { color: var(--ink-soft); font-size: 0.78rem; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .gr-tstats > li { grid-template-columns: 1fr; } }

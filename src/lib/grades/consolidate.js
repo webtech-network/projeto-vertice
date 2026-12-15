@@ -292,6 +292,50 @@ export function itemStats(item, pool) {
     q1: percentile(vals, 0.25),
     q3: percentile(vals, 0.75),
     aprovPct: (vals.filter((v) => (v / item.max) * 100 >= APROV_PCT).length / vals.length) * 100,
+    // dispersão relativa ao valor da tarefa (comparável entre tarefas de pesos diferentes)
+    sdPct: ((stdev(vals) ?? 0) / item.max) * 100,
+    // alunos por faixa de aproveitamento: <20, 20–40, 40–60, 60–80, ≥80 %
+    bands: vals.reduce(
+      (acc, v) => {
+        const k = Math.min(4, Math.max(0, Math.floor(((v / item.max) * 100) / 20)));
+        acc[k] += 1;
+        return acc;
+      },
+      [0, 0, 0, 0, 0],
+    ),
+  };
+}
+
+/**
+ * Sinalizações entre as tarefas (`rows` = [{item, st}]): maiores/menores médias, maior dispersão,
+ * mais alunos abaixo de 60 % e mais sem nota. Marca `k` tarefas por critério (k = 1 até 5 tarefas,
+ * 2 até 8, senão 3); com menos de 2 tarefas não há o que comparar. Empates entram juntos.
+ */
+export function itemInsights(rows) {
+  const list = (rows || []).filter((r) => r.st);
+  const flags = new Map(); // item.id -> [{ key, label, tone }]
+  const add = (id, f) => flags.set(id, [...(flags.get(id) || []), f]);
+  const none = { flags, best: null, worst: null, spread: null, below: null, missing: null };
+  if (list.length < 2) return none;
+  const k = list.length <= 5 ? 1 : list.length <= 8 ? 2 : 3;
+  const pick = (by, dir, minValue = -Infinity) => {
+    const sorted = [...list].sort((x, y) => dir * (by(y) - by(x)) || x.item.id - y.item.id);
+    const edge = by(sorted[Math.min(k, sorted.length) - 1]);
+    return sorted.filter((r) => dir * (by(r) - edge) >= 0 && by(r) > minValue);
+  };
+  const mp = (r) => r.st.meanPct;
+  for (const r of pick(mp, 1)) add(r.item.id, { key: 'best', label: '▲ Maior média', tone: 'good' });
+  for (const r of pick(mp, -1)) add(r.item.id, { key: 'worst', label: '▼ Menor média', tone: 'crit' });
+  for (const r of pick((r) => r.st.sdPct, 1, 0)) add(r.item.id, { key: 'spread', label: '≈ Maior dispersão', tone: 'warn' });
+  for (const r of pick((r) => r.st.semNota, 1, 0)) add(r.item.id, { key: 'missing', label: '○ Mais sem nota', tone: 'muted' });
+  const top = (by, dir = 1) => [...list].sort((x, y) => dir * (by(y) - by(x)) || x.item.id - y.item.id)[0];
+  return {
+    flags,
+    best: top(mp),
+    worst: top(mp, -1),
+    spread: top((r) => r.st.sdPct),
+    below: top((r) => 100 - r.st.aprovPct),
+    missing: top((r) => r.st.semNota),
   };
 }
 

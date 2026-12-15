@@ -35,6 +35,7 @@ import {
   filterStudents,
   fmt,
   itemMeanPct,
+  itemInsights,
   itemStats,
   mean,
   median,
@@ -477,7 +478,7 @@ function StudentsPage({ c, courseId, onOpen }) {
 
 function StudentsTable({ c, students, people, collapsed, setCollapsed, onOpen }) {
   const [sort, setSort] = useState({ key: 'total', dir: -1 });
-  const [abbr, setAbbr] = useState(false);
+  const [abbr, setAbbr] = useState(true);
   const [hidden, setHidden] = useState(() => new Set());
   const abbrs = useMemo(() => {
     const list = abbreviateAll(c.groups.map((g) => g.name));
@@ -760,78 +761,157 @@ function StudentsTable({ c, students, people, collapsed, setCollapsed, onOpen })
 /* Sub-página Atividades (sem filtros)                                  */
 /* ------------------------------------------------------------------ */
 
+// Botão na linha do título, igual ao "Estatísticas gerais" do topo da aba.
 function ActivityStatsButton({ onOpen }) {
   return (
     <button
       type="button"
-      className="btn btn-secondary btn-icon btn-sm"
+      className="btn btn-secondary"
       aria-haspopup="dialog"
-      aria-label="Estatísticas por tarefa"
-      title="Estatísticas por tarefa (desvio-padrão, mínimo, máximo…)"
       onClick={(e) => onOpen(e.currentTarget)}
+      title="Abrir as estatísticas por tarefa (dispersão, mínimo, máximo, quartis…)"
     >
       <Sigma size={16} strokeWidth={1.8} aria-hidden="true" />
+      Estatísticas das tarefas
     </button>
   );
 }
 
-// Quadro de estatísticas por tarefa (abre num popup): uma linha por atividade visível.
-function ActivityStatsTable({ c, items, pool }) {
+const BAND_LABELS = ['< 20 %', '20–40 %', '40–60 %', '60–80 %', '≥ 80 %'];
+const SORTS = {
+  order: 'Ordem das tarefas',
+  worst: 'Menor média primeiro',
+  best: 'Maior média primeiro',
+  spread: 'Maior dispersão primeiro',
+  below: 'Mais abaixo de 60 %',
+  missing: 'Mais sem nota',
+};
+
+// Diagrama de caixa (mín.–máx., Q1–Q3, mediana, média ◆) na escala de aproveitamento 0–100 %.
+function BoxPlot({ item, st }) {
+  const p = (v) => Math.max(0, Math.min(100, (v / item.max) * 100));
+  const W = 200;
+  const X = (v) => (p(v) / 100) * W;
+  return (
+    <svg className="gr-box" viewBox={`0 0 ${W} 22`} role="img"
+      aria-label={`${item.name}: mínimo ${fmt(st.min)}, Q1 ${fmt(st.q1)}, mediana ${fmt(st.median)}, Q3 ${fmt(st.q3)}, máximo ${fmt(st.max)}, média ${fmt(st.mean)} de ${fmt(item.max)}`}>
+      <line x1="0" x2={W} y1="11" y2="11" stroke="var(--line)" />
+      <line x1={X((APROV_PCT / 100) * item.max)} x2={X((APROV_PCT / 100) * item.max)} y1="1" y2="21" stroke="var(--err)" strokeWidth="1.5" />
+      <line x1={X(st.min)} x2={X(st.max)} y1="11" y2="11" stroke="var(--ink-soft)" strokeWidth="2" />
+      <line x1={X(st.min)} x2={X(st.min)} y1="6" y2="16" stroke="var(--ink-soft)" strokeWidth="2" />
+      <line x1={X(st.max)} x2={X(st.max)} y1="6" y2="16" stroke="var(--ink-soft)" strokeWidth="2" />
+      <rect x={X(st.q1)} y="5" width={Math.max(2, X(st.q3) - X(st.q1))} height="12" rx="2" fill="var(--chart-1)" opacity="0.55" stroke="var(--chart-1)" />
+      <line x1={X(st.median)} x2={X(st.median)} y1="4" y2="18" stroke="var(--ink)" strokeWidth="2.5" />
+      <path d={`M${X(st.mean)},5 l4,6 l-4,6 l-4,-6 z`} fill="var(--paper-raised)" stroke="var(--ink)" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+// Estatísticas por tarefa (popup): destaques entre as tarefas, diagrama de caixa e faixas por
+// tarefa, ordenação e tabela completa. Specs: course-grades.md.
+function ActivityStatsPanel({ c, items, pool }) {
+  const [sort, setSort] = useState('order');
+  const rows = useMemo(() => items.map((item) => ({ item, st: itemStats(item, pool) })), [items, pool]);
+  const ins = useMemo(() => itemInsights(rows), [rows]);
+  const sorted = useMemo(() => {
+    const by = {
+      worst: (r) => r.st.meanPct,
+      best: (r) => -r.st.meanPct,
+      spread: (r) => -r.st.sdPct,
+      below: (r) => r.st.aprovPct,
+      missing: (r) => -r.st.semNota,
+    }[sort];
+    const ok = rows.filter((r) => r.st);
+    return by ? [...ok].sort((x, y) => by(x) - by(y) || x.item.id - y.item.id) : ok;
+  }, [rows, sort]);
+  const cards = [
+    ['▲ Maior média', ins.best, (r) => pct(r.st.meanPct), (r) => `${fmt(r.st.mean)} de ${fmt(r.item.max)} pts`],
+    ['▼ Menor média', ins.worst, (r) => pct(r.st.meanPct), (r) => `${fmt(r.st.mean)} de ${fmt(r.item.max)} pts`],
+    ['≈ Maior dispersão', ins.spread, (r) => `${fmt(r.st.sd)} pts`, (r) => `${pct(r.st.sdPct)} do valor da tarefa`],
+    ['Mais abaixo de 60 %', ins.below, (r) => pct(100 - r.st.aprovPct), () => 'dos alunos'],
+    ...(ins.missing && ins.missing.st.semNota > 0
+      ? [['○ Mais sem nota', ins.missing, (r) => String(r.st.semNota), (r) => `de ${r.st.n} alunos`]]
+      : []),
+  ];
   return (
     <div className="gr-stats-body">
       <p className="gr-sub">
-        Notas em pontos, sobre {pool.length} {pool.length === 1 ? 'aluno' : 'alunos'} (sem nota conta zero).
-        Desvio-padrão populacional; Q1 e Q3 são o 1º e o 3º quartis; "≥ {APROV_PCT} %" é a parcela dos alunos com
-        pelo menos {APROV_PCT} % do valor da tarefa.
+        Base: {pool.length} {pool.length === 1 ? 'aluno' : 'alunos'} (sem nota conta zero). Diagrama de caixa em % do
+        valor da tarefa: haste = mínimo a máximo, caixa = 1º a 3º quartil, traço = mediana, ◆ = média, linha
+        vermelha = {APROV_PCT} %. Dispersão = desvio-padrão populacional.
       </p>
-      <div className="data-table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Tarefa</th>
-              {['Valor', 'Média', 'Média %', 'Mediana', 'Desvio-padrão', 'Mín.', 'Q1', 'Q3', 'Máx.', `≥ ${APROV_PCT} %`, 'Sem nota'].map(
-                (h) => (
-                  <th key={h} className="gr-num">
-                    {h}
-                  </th>
-                ),
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((i) => {
-              const st = itemStats(i, pool);
-              const g = c.groups.find((x) => x.id === i.group);
-              return (
-                <tr key={i.id}>
-                  <td title={i.name}>
-                    <GroupMark group={g} /> {i.name}
-                  </td>
-                  <td className="gr-num">{fmt(i.max)}</td>
-                  {st ? (
-                    <>
-                      <td className="gr-num">{fmt(st.mean)}</td>
-                      <td className="gr-num">{pct(st.meanPct)}</td>
-                      <td className="gr-num">{fmt(st.median)}</td>
-                      <td className="gr-num">{st.sd == null ? '—' : fmt(st.sd)}</td>
-                      <td className="gr-num">{fmt(st.min)}</td>
-                      <td className="gr-num">{fmt(st.q1)}</td>
-                      <td className="gr-num">{fmt(st.q3)}</td>
-                      <td className="gr-num">{fmt(st.max)}</td>
-                      <td className="gr-num">{pct(st.aprovPct)}</td>
-                      <td className="gr-num">{st.semNota || '—'}</td>
-                    </>
-                  ) : (
-                    <td colSpan={10} className="gr-note">
-                      Sem dados
-                    </td>
-                  )}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      {ins.best && (
+        <div className="gr-kpis">
+          {cards.map(([label, r, value, hint]) => (
+            <div key={label} className="gr-kpi">
+              <div className="gr-kpi-l">{label}</div>
+              <div className="gr-kpi-v">{value(r)}</div>
+              <div className="gr-kpi-h" title={r.item.name}>
+                {r.item.short} · {hint(r)}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="gr-opts">
+        <label className="gr-select-label">
+          Ordenar por
+          <select className="group-select" value={sort} onChange={(e) => setSort(e.target.value)}>
+            {Object.entries(SORTS).map(([k, l]) => (
+              <option key={k} value={k}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className="gr-legend">
+          {BAND_LABELS.map((l, k) => (
+            <span key={l}>
+              <i className="gr-sw" style={{ background: `var(--heat-${k + 1})`, border: '1px solid var(--line)' }} />
+              {l}
+            </span>
+          ))}
+        </span>
       </div>
+      <ul className="gr-tstats">
+        {sorted.map(({ item, st }) => {
+          const g = c.groups.find((x) => x.id === item.group);
+          return (
+            <li key={item.id}>
+              <div className="gr-tstats-name" title={item.name}>
+                <GroupMark group={g} /> {item.name}
+                <div className="gr-tstats-flags">
+                  {(ins.flags.get(item.id) || []).map((f) => (
+                    <span key={f.key} className={`gr-badge ${f.tone}`}>
+                      {f.label}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <BoxPlot item={item} st={st} />
+                <div className="gr-bands" role="img" aria-label={`Alunos por faixa: ${st.bands.map((n, k) => `${BAND_LABELS[k]} ${n}`).join(', ')}`}>
+                  {st.bands.map((n, k) =>
+                    n ? (
+                      <div key={k} style={{ flex: `${n} 1 0`, background: `var(--heat-${k + 1})` }} title={`${BAND_LABELS[k]}: ${n}`}>
+                        {n}
+                      </div>
+                    ) : null,
+                  )}
+                </div>
+              </div>
+              <dl className="gr-tstats-nums">
+                <div><dt>Média</dt><dd>{fmt(st.mean)} <small>({pct(st.meanPct)})</small></dd></div>
+                <div><dt>Mediana</dt><dd>{fmt(st.median)}</dd></div>
+                <div><dt>Desvio</dt><dd>{st.sd == null ? '—' : fmt(st.sd)}</dd></div>
+                <div><dt>Mín.–Máx.</dt><dd>{fmt(st.min)}–{fmt(st.max)}</dd></div>
+                <div><dt>≥ {APROV_PCT} %</dt><dd>{pct(st.aprovPct)}</dd></div>
+                <div><dt>Sem nota</dt><dd>{st.semNota || '—'}</dd></div>
+              </dl>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
@@ -844,7 +924,7 @@ function ActivitiesPage({ c, pool, onOpen }) {
     setStatsOpen(true);
   };
   const [hidden, setHidden] = useState(() => new Set());
-  const [abbr, setAbbr] = useState(false);
+  const [abbr, setAbbr] = useState(true);
   const barCols = useColumnWidths({ c0: 260, c1: 90, c2: 70 });
   const allGrp = c.groups.filter((g) => c.released.some((i) => i.group === g.id));
   // Esconde só da tela.
@@ -868,13 +948,16 @@ function ActivitiesPage({ c, pool, onOpen }) {
     <>
       {statsOpen && (
         <GradesStatsDialog title="Estatísticas por tarefa" returnFocusRef={statsReturn} onClose={() => setStatsOpen(false)}>
-          <ActivityStatsTable c={c} items={order} pool={pool} />
+          <ActivityStatsPanel c={c} items={order} pool={pool} />
         </GradesStatsDialog>
       )}
       <div className="gr-card">
-        <h3 className="gr-title-row">
-          Mapa de desempenho por tarefa <ActivityStatsButton onOpen={openStats} />
-        </h3>
+        <div className="gr-card-head gr-card-head-row">
+          <h3>Mapa de desempenho por tarefa</h3>
+          <div className="gr-actions">
+            <ActivityStatsButton onOpen={openStats} />
+          </div>
+        </div>
         <p className="gr-sub">
           Percentual da nota máxima de cada tarefa. Quanto mais escuro, melhor. Células hachuradas estão sem nota. As
           notas aparecem à direita, com uma casa decimal.
@@ -976,9 +1059,12 @@ function ActivitiesPage({ c, pool, onOpen }) {
       </div>
 
       <div className="gr-card">
-        <h3 className="gr-title-row">
-          Média da turma por tarefa <ActivityStatsButton onOpen={openStats} />
-        </h3>
+        <div className="gr-card-head gr-card-head-row">
+          <h3>Média da turma por tarefa</h3>
+          <div className="gr-actions">
+            <ActivityStatsButton onOpen={openStats} />
+          </div>
+        </div>
         <p className="gr-sub">
           Média em % da nota máxima (sem nota conta como zero), valor da tarefa e média obtida em pontos. A marca
           vertical indica 60%.

@@ -98,13 +98,18 @@ Abas **Alunos, Atividades e Análise individual**, cada uma com filtros independ
    reajusta depois). Colunas: Aluno (nome com o máximo da largura), **Ativo** (Sim/Não, ordenável),
    composição, grupos, total, máx. possível, situação e **Notas Pendentes**. Colunas **redimensionáveis** (arrastar a alça,
    ← → no teclado, duplo clique restaura; estado local, não persiste).
-2. **Atividades** — **visibilidade dos grupos pelas legendas** (mesmo controle, nos dois quadros) e **Abreviar títulos das atividades** (sigla no cabeçalho, nome
+2. **Atividades** — **visibilidade dos grupos pelas legendas** (mesmo controle, nos dois quadros) e **Abreviar títulos das atividades** (marcado por padrão; sigla no cabeçalho, nome
    completo no hint; colunas mais estreitas) valem para o mapa e para a média por tarefa: mapa de calor aluno × tarefa (% da nota máxima; sem nota =
    hachurado; a **coluna com os nomes dos alunos fica congelada** na rolagem horizontal) e média da turma por tarefa (valor, média em pontos, %, marca de 60 %; coluna do nome com o título
    completo, hint idêntico e **colunas redimensionáveis**).
-   Ícone **Σ** no título dos dois quadros abre um **popup de estatísticas por tarefa** (`itemStats`, sobre os
-   alunos considerados, sem nota = zero): valor, média (pts e %), mediana, desvio-padrão populacional, mín.,
-   Q1, Q3, máx., % de alunos com ≥ 60 % e nº sem nota; uma linha por tarefa dos grupos visíveis.
+   Botão **Estatísticas das tarefas** (`btn btn-secondary`, como o das estatísticas gerais) na linha do
+   título dos dois quadros abre um **popup visual** (`itemStats`/`itemInsights`, sobre os alunos
+   considerados, sem nota = zero): cartões de destaque (maior média, menor média, maior dispersão —
+   desvio-padrão em % do valor —, mais alunos abaixo de 60 %, mais sem nota); por tarefa, **diagrama de
+   caixa** (mín., Q1, mediana, Q3, máx., média, marca de 60 %), **faixas de aproveitamento** (<20, 20–40,
+   40–60, 60–80, ≥80 %) e números (média, mediana, desvio, mín.–máx., ≥ 60 %, sem nota); selos
+   ▲ maior média / ▼ menor média / ≈ maior dispersão / ○ mais sem nota (k = 1 a 3 tarefas conforme o
+   total); ordenação (ordem, menor/maior média, dispersão, abaixo de 60 %, sem nota).
 3. **Análise individual** — o **dropdown de aluno** e a opção "Quadros lado a lado" (padrão: um sobre
    o outro; as tabelas de barras **rolam dentro do quadro** ao alargar colunas); total, falta para 60, máximo, posição
    (empate padrão de competição); barras aluno × turma por grupo de tarefas e por tarefa (nome completo, colunas redimensionáveis).

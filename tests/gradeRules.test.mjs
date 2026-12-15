@@ -198,3 +198,24 @@ test('percentile e itemStats: quartis, desvio e % ≥ 60', () => {
   assert.equal(st.aprovPct, 50);
   assert.equal(itemStats({ id: 1, max: 10 }, []), null);
 });
+
+import { itemInsights } from '../src/lib/grades/consolidate.js';
+
+test('itemInsights: sinaliza maior/menor média e maior dispersão', () => {
+  const mk = (id, vals) => {
+    const pool = vals.map((v) => ({ sc: () => v }));
+    const item = { id, max: 10, short: `T${id}` };
+    return { item, st: itemStats(item, pool) };
+  };
+  const rows = [mk(1, [10, 10, 10]), mk(2, [0, 0, 0]), mk(3, [0, 10, 5]), mk(4, [5, 5, 5])];
+  const ins = itemInsights(rows);
+  assert.equal(ins.best.item.id, 1);
+  assert.equal(ins.worst.item.id, 2);
+  assert.equal(ins.spread.item.id, 3);
+  const keys = (id) => (ins.flags.get(id) || []).map((f) => f.key);
+  assert.ok(keys(1).includes('best'));
+  assert.ok(keys(2).includes('worst'));
+  assert.ok(keys(3).includes('spread'));
+  assert.deepEqual(itemInsights([rows[0]]).best, null);
+  assert.deepEqual(itemStats(rows[2].item, [{ sc: () => 0 }, { sc: () => 10 }]).bands, [1, 0, 0, 0, 1]);
+});
