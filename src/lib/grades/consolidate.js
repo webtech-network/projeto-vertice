@@ -55,7 +55,10 @@ function consolidateCanvas(data) {
     const excused = new Set((s.excused || []).map(Number));
     const own = items.filter((i) => !excused.has(i.id));
     const atual = evalWith(own.map((i) => entry(i, i.pending ? 0 : (sc(i.id) ?? 0))));
-    const melhor = evalWith(own.map((i) => entry(i, i.pending ? i.max : (sc(i.id) ?? 0))));
+    const awaiting = new Set((s.awaiting || []).map(Number));
+    const melhor = evalWith(
+      own.map((i) => entry(i, i.pending || (sc(i.id) == null && awaiting.has(i.id)) ? i.max : (sc(i.id) ?? 0))),
+    );
     const missing = released.filter((i) => sc(i.id) == null && !excused.has(i.id)).map((i) => i.short);
     const entregues = released.filter((i) => (sc(i.id) ?? 0) > 0).length;
     const total = atual.total;
@@ -111,7 +114,10 @@ function consolidatePoints(data) {
     }
     const missing = released.filter((i) => sc(i.id) == null).map((i) => i.short);
     const entregues = released.filter((i) => (sc(i.id) ?? 0) > 0).length;
-    const max = total + pendingMax;
+    // Entregas aguardando correção ainda podem valer o máximo da tarefa.
+    const awaiting = new Set((s.awaiting || []).map(Number));
+    const awaitingMax = released.filter((i) => sc(i.id) == null && awaiting.has(i.id)).reduce((a, i) => a + i.max, 0);
+    const max = total + pendingMax + awaitingMax;
     const sit = total >= aprov ? 'good' : max >= aprov ? 'warn' : 'crit';
     return {
       ...s,

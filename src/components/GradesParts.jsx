@@ -2,6 +2,8 @@
 
 import { SIT, fmt, pct, heatStep, normalCurveData } from '@/lib/grades/consolidate';
 import { ruleLabel } from '@/lib/grades/gradeRules';
+import { Columns3 } from 'lucide-react';
+import { ResizeHandle } from './GradesResize';
 
 // Peças visuais compartilhadas das visões de professor e aluno da aba Notas.
 // Cor nunca sozinha: situação sempre com ícone + texto.
@@ -49,17 +51,17 @@ export function SitBadge({ sit }) {
 }
 
 export function DistBar({ groups, groupMax, pendingByGroup }) {
-  const sum = groups.reduce((a, g) => a + groupMax[g.id], 0) || 1;
   return (
     <>
       <div className="gr-dist" role="img" aria-label="Distribuição dos pontos por grupo de tarefas">
         {groups.map((g) => (
           <div
             key={g.id}
-            style={{ flex: groupMax[g.id], background: groupColor(g) }}
+            className="gr-dist-seg"
+            style={{ flex: `${groupMax[g.id]} 1 0`, background: groupColor(g) }}
             title={`${g.name}: ${fmt(groupMax[g.id])} pts`}
           >
-            {groupMax[g.id] / sum >= 0.07 ? fmt(groupMax[g.id]) : ''}
+            {fmt(groupMax[g.id])}
           </div>
         ))}
       </div>
@@ -101,24 +103,41 @@ export function HeatCell({ p, tip, text, dropped = false }) {
   );
 }
 
-export function BarsHead({ first, a, b, chart, last }) {
+// Cabeçalho das linhas comparativas. Com `cols` (useColumnWidths + chaves c0..c2), as três
+// primeiras colunas ganham alça de redimensionamento.
+export function BarsHead({ first, a, b, chart, last, cols = null }) {
+  const h = (i, label) =>
+    cols ? <ResizeHandle label={label} width={cols.widthOf(`c${i}`)} onResize={(w) => cols.setWidth(`c${i}`, w)} onReset={() => cols.reset(`c${i}`)} /> : null;
   return (
     <div className="r hd">
-      <div>{first}</div>
-      <div className="n">{a}</div>
-      <div className="n">{b}</div>
+      <div className="gr-hd-cell">
+        {first}
+        {h(0, first)}
+      </div>
+      <div className="n gr-hd-cell">
+        {a}
+        {h(1, a)}
+      </div>
+      <div className="n gr-hd-cell">
+        {b}
+        {h(2, b)}
+      </div>
       <div>{chart}</div>
       <div className="n">{last}</div>
     </div>
   );
 }
 
+// Estilo inline com as larguras das colunas (consumido por `.gr-bars .r` via --gr-cols).
+export const barsStyle = (cols) =>
+  cols ? { '--gr-cols': `${cols.widthOf('c0')}px ${cols.widthOf('c1')}px ${cols.widthOf('c2')}px minmax(80px, 1fr) 48px` } : undefined;
+
 // Linha "aluno × turma" (turma opcional: o aluno não vê dados da turma).
-export function CmpRow({ label, sp, tp, color, tip, sub, c1, c2, mark = false }) {
+export function CmpRow({ label, title, sp, tp, color, tip, sub, c1, c2, mark = false }) {
   const showTurma = tp !== undefined;
   return (
     <div className="r">
-      <div className="t" title={label}>
+      <div className="t" title={title ?? label}>
         {mark && <i className="gr-sw" style={{ background: color, marginRight: '0.35rem' }} aria-hidden="true" />}
         {label}
       </div>
@@ -212,5 +231,39 @@ export function NormalCurve({ totals, max, aprov }) {
         distribuição normal ajustada; tracejado: média{aprov <= d.max ? '; vermelho: corte de 60 %' : ''}.
       </p>
     </div>
+  );
+}
+
+/** Seletor de grupos de tarefas visíveis (caixas de seleção num popover). */
+export function GroupPicker({ groups, hidden, onChange, label = 'Grupos visíveis' }) {
+  if (groups.length < 2) return null;
+  const shown = groups.length - groups.filter((g) => hidden.has(g.id)).length;
+  function toggle(id) {
+    const next = new Set(hidden);
+    if (next.has(id)) next.delete(id);
+    else if (groups.length - next.size > 1) next.add(id); // sempre deixa ao menos um grupo
+    onChange(next);
+  }
+  return (
+    <details className="gr-pop">
+      <summary className="btn btn-secondary btn-sm">
+        <Columns3 size={14} strokeWidth={1.8} aria-hidden="true" />
+        {label} ({shown}/{groups.length})
+      </summary>
+      <div className="gr-pop-body" role="group" aria-label={label}>
+        {groups.map((g) => (
+          <label key={g.id} className="gr-filter-check">
+            <input type="checkbox" checked={!hidden.has(g.id)} onChange={() => toggle(g.id)} />
+            <GroupMark group={g} />
+            {g.name}
+          </label>
+        ))}
+        {hidden.size > 0 && (
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => onChange(new Set())}>
+            Mostrar todos
+          </button>
+        )}
+      </div>
+    </details>
   );
 }

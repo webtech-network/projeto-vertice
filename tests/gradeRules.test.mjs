@@ -142,3 +142,42 @@ test('reconcileWithCanvas: confere e acusa divergências', () => {
   bad.students[0].canvasFinal = 50;
   assert.equal(reconcileWithCanvas(consolidate(bad)).mismatches.length, 1);
 });
+
+// ---------- máximo possível com entregas aguardando correção ----------
+import { abbreviate, abbreviateAll } from '../src/lib/grades/abbrev.js';
+
+test('máximo possível: entrega aguardando correção conta pelo valor da tarefa', () => {
+  const mk = (weightedCourse) =>
+    buildGradesPayload({
+      role: 'teacher',
+      weightedCourse,
+      assignments: [asg(1, 10, 10), asg(2, 10, 10)],
+      groups: [{ id: 10, name: 'G', position: 1, group_weight: 100 }],
+      submissions: [
+        { user_id: 1, assignment_id: 1, score: 5, workflow_state: 'graded' },
+        { user_id: 1, assignment_id: 2, score: null, workflow_state: 'submitted' },
+        { user_id: 2, assignment_id: 1, score: 5, workflow_state: 'graded' },
+        { user_id: 2, assignment_id: 2, score: 8, workflow_state: 'graded' },
+        { user_id: 3, assignment_id: 1, score: 5, workflow_state: 'graded' },
+        { user_id: 3, assignment_id: 2, score: null, workflow_state: 'unsubmitted' },
+      ],
+      students: [1, 2, 3].map((id) => ({ id, name: `A${id}`, enrollments: [{ enrollment_state: 'active' }] })),
+    });
+  for (const mode of [false, true]) {
+    const c = consolidate(mk(mode));
+    const by = Object.fromEntries(c.students.map((s) => [s.id, s]));
+    // pontos: 5 + 10 = 15; modo canvas (um grupo, peso 100): 15/20 × 100 = 75
+    assert.equal(by[1].max, mode ? 75 : 15, `aguardando correção (canvas=${mode})`);
+    assert.equal(by[2].max, by[2].total);
+    assert.equal(by[3].max, by[3].total); // não entregou: não conta como possível
+  }
+});
+
+test('abbreviate: iniciais, números inteiros, palavra única e unicidade', () => {
+  assert.equal(abbreviate('Lista de Exercícios 3'), 'LE3');
+  assert.equal(abbreviate('Atividade Prática 02'), 'AP02');
+  assert.equal(abbreviate('Provas'), 'Prov.');
+  assert.equal(abbreviate('Quiz'), 'Quiz');
+  assert.equal(abbreviate(''), '');
+  assert.deepEqual(abbreviateAll(['Prova Final', 'Projeto Final', 'Prova Fixa']), ['PF', 'PF-2', 'PF-3']);
+});

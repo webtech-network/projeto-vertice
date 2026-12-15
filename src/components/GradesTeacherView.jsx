@@ -13,7 +13,21 @@ import {
 } from 'lucide-react';
 import SortIcon from './SortIcon';
 import GradesStatsDialog from './GradesStatsDialog';
-import { SitBadge, DistBar, HeatCell, BarsHead, CmpRow, GroupLegend, GroupMark, NormalCurve, groupColor } from './GradesParts';
+import {
+  SitBadge,
+  DistBar,
+  HeatCell,
+  BarsHead,
+  CmpRow,
+  GroupLegend,
+  GroupMark,
+  GroupPicker,
+  NormalCurve,
+  barsStyle,
+  groupColor,
+} from './GradesParts';
+import { ResizeHandle, useColumnWidths } from './GradesResize';
+import { abbreviateAll } from '@/lib/grades/abbrev';
 import {
   APROV_PCT,
   computeClassHighlights,
@@ -118,22 +132,8 @@ export default function GradesTeacherView({
   return (
     <div className="gr">
       <div className="gr-card">
-        <div className="gr-card-head">
-          <div>
-            <h3>Distribuição de Pontos</h3>
-            <p className="gr-sub" style={{ marginBottom: 0 }}>
-              {fmt(c.totalMax)} pontos por grupo de tarefas · {c.students.length} alunos · {fmt(c.releasedMax)} de{' '}
-              {fmt(c.totalMax)} pontos já lançados · aprovação com{' '}
-              {fmt(c.aprov)} pts ({APROV_PCT}%) ·{' '}
-              {c.scope === 'sis'
-                ? 'somente tarefas marcadas para sincronização com o SIS'
-                : 'todas as tarefas publicadas (nenhuma marcada para o SIS)'}
-              . Tarefas ainda sem nota lançada para a turma são contadas como pendentes.
-              {c.grading?.mode === 'canvas' &&
-                ' A nota segue o cálculo do Canvas (escala 0–100, com pesos dos grupos e tarefas descartadas por regra).'}
-            </p>
-            <CanvasCheck c={c} />
-          </div>
+        <div className="gr-card-head gr-card-head-row">
+          <h3>Distribuição de Pontos</h3>
           <div className="gr-actions">
             <button
               ref={statsBtnRef}
@@ -167,6 +167,20 @@ export default function GradesTeacherView({
               {pdfBusy ? 'Gerando PDF…' : 'Gerar PDF'}
             </button>
           </div>
+        </div>
+        <div style={{ marginBottom: '0.6rem' }}>
+          <p className="gr-sub" style={{ marginBottom: 0 }}>
+            {fmt(c.totalMax)} pontos por grupo de tarefas · {c.students.length} alunos · {fmt(c.releasedMax)} de{' '}
+            {fmt(c.totalMax)} pontos já lançados · aprovação com{' '}
+            {fmt(c.aprov)} pts ({APROV_PCT}%) ·{' '}
+            {c.scope === 'sis'
+              ? 'somente tarefas marcadas para sincronização com o SIS'
+              : 'todas as tarefas publicadas (nenhuma marcada para o SIS)'}
+            . Tarefas ainda sem nota lançada para a turma são contadas como pendentes.
+            {c.grading?.mode === 'canvas' &&
+              ' A nota segue o cálculo do Canvas (escala 0–100, com pesos dos grupos e tarefas descartadas por regra).'}
+          </p>
+          <CanvasCheck c={c} />
         </div>
         <DistBar groups={c.groups} groupMax={c.groupMax} pendingByGroup={c.pendingByGroup} />
       </div>
@@ -462,12 +476,22 @@ function StudentsPage({ c, courseId, onOpen }) {
 
 function StudentsTable({ c, students, people, collapsed, setCollapsed, onOpen }) {
   const [sort, setSort] = useState({ key: 'total', dir: -1 });
+  const [abbr, setAbbr] = useState(false);
+  const [hidden, setHidden] = useState(() => new Set());
+  const abbrs = useMemo(() => {
+    const list = abbreviateAll(c.groups.map((g) => g.name));
+    return Object.fromEntries(c.groups.map((g, i) => [g.id, list[i]]));
+  }, [c.groups]);
+  // Grupos escondidos só somem da tabela (totais e barra seguem somando todos); nunca todos.
+  const shownGroups = c.groups.filter((g) => !hidden.has(g.id));
+  const visGroups = shownGroups.length ? shownGroups : c.groups;
   const cols = [
     { key: 'name', label: 'Aluno' },
     { key: 'bar', label: `Composição (0–${fmt(c.totalMax)})` },
-    ...c.groups.map((g) => ({
+    ...visGroups.map((g) => ({
       key: `g${g.id}`,
-      label: `${g.name} /${fmt(c.groupMax[g.id])}`,
+      label: `${abbr ? abbrs[g.id] : g.name} /${fmt(c.groupMax[g.id])}`,
+      full: `${g.name} /${fmt(c.groupMax[g.id])}`,
       num: true,
       group: g,
     })),
@@ -476,7 +500,17 @@ function StudentsTable({ c, students, people, collapsed, setCollapsed, onOpen })
     { key: 'sit', label: 'Situação' },
     { key: 'missing', label: 'Sem nota', num: true },
   ];
-  const groupKeys = new Set(c.groups.map((g) => `g${g.id}`));
+  const widths = useColumnWidths({
+    name: 200,
+    bar: 170,
+    total: 100,
+    max: 120,
+    sit: 170,
+    missing: 90,
+    ...Object.fromEntries(c.groups.map((g) => [`g${g.id}`, abbr ? 84 : 140])),
+  });
+  const tableWidth = cols.reduce((a, col) => a + widths.widthOf(col.key), 0);
+  const groupKeys = new Set(visGroups.map((g) => `g${g.id}`));
   const activeSort = sort.key.startsWith('g') && !groupKeys.has(sort.key) ? { key: 'total', dir: -1 } : sort;
   const sitOrd = { good: 2, warn: 1, crit: 0 };
   const val = (s, k) =>
@@ -556,9 +590,10 @@ function StudentsTable({ c, students, people, collapsed, setCollapsed, onOpen })
       <div className="gr-legend gr-legend-groups" style={{ margin: '0.6rem 0' }}>
         <span className="gr-legend-title">Grupos de tarefas:</span>
         {c.groups.map((g) => (
-          <span key={g.id}>
+          <span key={g.id} style={hidden.has(g.id) && shownGroups.length ? { opacity: 0.5 } : undefined}>
             <GroupMark group={g} />
             {g.name}
+            {abbr && <b> ({abbrs[g.id]})</b>}
           </span>
         ))}
         {c.pendingMax > 0 && (
@@ -568,14 +603,27 @@ function StudentsTable({ c, students, people, collapsed, setCollapsed, onOpen })
           </span>
         )}
       </div>
+      <div className="gr-opts">
+        <label className="gr-filter-check">
+          <input type="checkbox" checked={abbr} onChange={(e) => setAbbr(e.target.checked)} />
+          Abreviar títulos dos grupos
+        </label>
+        <GroupPicker groups={c.groups} hidden={hidden} onChange={setHidden} label="Grupos visíveis" />
+      </div>
       <div className="data-table-wrap">
-        <table className="data-table">
+        <table className="data-table gr-fixed" style={{ width: tableWidth }}>
+          <colgroup>
+            {cols.map((col) => (
+              <col key={col.key} style={{ width: widths.widthOf(col.key) }} />
+            ))}
+          </colgroup>
           <thead>
             <tr>
               {cols.map((col) => (
                 <th
                   key={col.key}
                   className={`${col.num ? 'gr-num' : ''}${col.group ? ' gr-colhead' : ''}`.trim()}
+                  title={col.full}
                   style={col.group ? { '--gr-col': groupColor(col.group) } : undefined}
                   aria-sort={activeSort.key === col.key ? (activeSort.dir > 0 ? 'ascending' : 'descending') : 'none'}
                 >
@@ -597,6 +645,12 @@ function StudentsTable({ c, students, people, collapsed, setCollapsed, onOpen })
                       <SortIcon direction={activeSort.key === col.key ? (activeSort.dir > 0 ? 'asc' : 'desc') : null} />
                     </button>
                   )}
+                  <ResizeHandle
+                    label={col.full ?? col.label}
+                    width={widths.widthOf(col.key)}
+                    onResize={(w) => widths.setWidth(col.key, w)}
+                    onReset={() => widths.reset(col.key)}
+                  />
                 </th>
               ))}
             </tr>
@@ -664,7 +718,7 @@ function StudentsTable({ c, students, people, collapsed, setCollapsed, onOpen })
                           <div className="gr-thr" style={{ left: `${thr}%` }} title={`${fmt(c.aprov)} pontos`} />
                         </div>
                       </td>
-                      {c.groups.map((g) => (
+                      {visGroups.map((g) => (
                         <td key={g.id} className="gr-num">
                           {fmt(s.byGroup[g.id] ?? 0)}
                         </td>
@@ -696,8 +750,18 @@ function StudentsTable({ c, students, people, collapsed, setCollapsed, onOpen })
 /* ------------------------------------------------------------------ */
 
 function ActivitiesPage({ c, pool, onOpen }) {
-  const grp = c.groups.filter((g) => c.released.some((i) => i.group === g.id));
+  const [hidden, setHidden] = useState(() => new Set());
+  const [abbr, setAbbr] = useState(false);
+  const barCols = useColumnWidths({ c0: 260, c1: 90, c2: 70 });
+  const allGrp = c.groups.filter((g) => c.released.some((i) => i.group === g.id));
+  // Esconde só da tela (nunca todos os grupos).
+  const grpShown = allGrp.filter((g) => !hidden.has(g.id));
+  const grp = grpShown.length ? grpShown : allGrp;
   const order = grp.flatMap((g) => c.released.filter((i) => i.group === g.id));
+  const abbrOf = useMemo(() => {
+    const list = abbreviateAll(order.map((i) => i.name));
+    return new Map(order.map((i, k) => [i.id, list[k]]));
+  }, [order]);
   const sorted = [...c.students].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'pt-BR'));
 
   if (order.length === 0) {
@@ -716,9 +780,16 @@ function ActivitiesPage({ c, pool, onOpen }) {
           Percentual da nota máxima de cada tarefa. Quanto mais escuro, melhor. Células hachuradas estão sem nota. As
           notas aparecem à direita, com uma casa decimal.
         </p>
-        <GroupLegend groups={grp} showRules={c.grading?.mode === 'canvas'} />
+        <GroupLegend groups={allGrp} showRules={c.grading?.mode === 'canvas'} />
+        <div className="gr-opts">
+          <label className="gr-filter-check">
+            <input type="checkbox" checked={abbr} onChange={(e) => setAbbr(e.target.checked)} />
+            Abreviar títulos das atividades
+          </label>
+          <GroupPicker groups={allGrp} hidden={hidden} onChange={setHidden} label="Grupos visíveis" />
+        </div>
         <div className="data-table-wrap">
-          <table className="gr-heat">
+          <table className={`gr-heat${abbr ? ' compact' : ''}`}>
             <thead>
               <tr>
                 <th className="gr-heat-corner" />
@@ -747,7 +818,7 @@ function ActivitiesPage({ c, pool, onOpen }) {
                       title={`${i.name} (${fmt(i.max)} pts)`}
                       style={{ borderBottomColor: col, background: `color-mix(in srgb, ${col} 10%, transparent)` }}
                     >
-                      <span className="gr-act-title">{i.name}</span>
+                      <span className="gr-act-title">{abbr ? abbrOf.get(i.id) : i.name}</span>
                       <span className="gr-act-max">{fmt(i.max)} pts</span>
                     </th>
                   );
@@ -812,8 +883,8 @@ function ActivitiesPage({ c, pool, onOpen }) {
           vertical indica 60%.
         </p>
         <GroupLegend groups={grp} showRules={c.grading?.mode === 'canvas'} />
-        <div className="gr-bars">
-          <BarsHead first="Tarefa" a="Valor" b="Média" chart="Média em % (marca = 60%)" last="%" />
+        <div className="gr-bars" style={barsStyle(barCols)}>
+          <BarsHead first="Tarefa" a="Valor" b="Média" chart="Média em % (marca = 60%)" last="%" cols={barCols} />
           {order.map((i) => {
             const m = itemMeanPct(i, pool);
             const avgPts = m == null ? null : (m * i.max) / 100;
@@ -822,7 +893,7 @@ function ActivitiesPage({ c, pool, onOpen }) {
             return (
               <CmpRow
                 key={i.id}
-                label={i.short}
+                label={i.name}
                 mark
                 sp={m}
                 color={groupColor(g)}
@@ -844,6 +915,8 @@ function ActivitiesPage({ c, pool, onOpen }) {
 /* ------------------------------------------------------------------ */
 
 function StudentAnalysisPage({ c, pool, selectedId, onSelect }) {
+  const groupCols = useColumnWidths({ c0: 200, c1: 110, c2: 64 });
+  const taskCols = useColumnWidths({ c0: 200, c1: 110, c2: 64 });
   const byName = useMemo(() => [...c.students].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')), [c.students]);
   const s = c.students.find((x) => String(x.id) === String(selectedId)) || byName[0];
   if (!s) return <p className="lede">Nenhum aluno no curso.</p>;
@@ -900,8 +973,8 @@ function StudentAnalysisPage({ c, pool, selectedId, onSelect }) {
             Nota = pontos obtidos / valor do grupo; Turma = média da turma em pontos. Barra colorida: aluno; barra
             cinza: turma; marca em 60%.
           </p>
-          <div className="gr-bars">
-            <BarsHead first="Grupo" a="Nota" b="Turma" chart="Aluno × turma" last="%" />
+          <div className="gr-bars" style={barsStyle(groupCols)}>
+            <BarsHead first="Grupo" a="Nota" b="Turma" chart="Aluno × turma" last="%" cols={groupCols} />
             {c.groups
               .filter((g) => c.releasedGroupMax[g.id] > 0)
               .map((g) => {
@@ -929,8 +1002,8 @@ function StudentAnalysisPage({ c, pool, selectedId, onSelect }) {
           <p className="gr-sub">
             Nota = pontos obtidos / valor da tarefa; Turma = média da turma em pontos. A cor indica o grupo de tarefas.
           </p>
-          <div className="gr-bars">
-            <BarsHead first="Tarefa" a="Nota" b="Turma" chart="Aluno × turma" last="%" />
+          <div className="gr-bars" style={barsStyle(taskCols)}>
+            <BarsHead first="Tarefa" a="Nota" b="Turma" chart="Aluno × turma" last="%" cols={taskCols} />
             {c.groups
               .flatMap((g) => c.released.filter((i) => i.group === g.id))
               .map((i) => {
@@ -941,7 +1014,7 @@ function StudentAnalysisPage({ c, pool, selectedId, onSelect }) {
                 return (
                   <CmpRow
                     key={i.id}
-                    label={i.short}
+                    label={i.name}
                     mark
                     sp={v == null ? null : (v / i.max) * 100}
                     tp={tp}

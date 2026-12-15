@@ -50,6 +50,9 @@ updated: 2026-12-09
 - **Pendente** = atividade ainda sem nota lançada para ninguém (professor) / sem nota e sem
   prazo vencido (aluno). Pendentes não entram no total; contam para o "máximo possível".
   Dispensado (`excused`) conta como sem nota.
+- **Máximo possível** (por aluno) = total + tarefas pendentes + **entregas aguardando correção** (sem
+  nota, `workflow_state` `submitted`/`pending_review`, não dispensadas — `student.awaiting`), cada
+  uma pelo valor da tarefa. Tarefa lançada e sem entrega não entra. Vale nos dois modos (`points`/`canvas`).
 - **Grupos** = grupos de atividades do Canvas (cores por posição, paleta `--chart-1..8`). Pontos,
   não pesos do Canvas. **Aprovação** = 60 % do total de pontos (`APROV_PCT`).
 - **Situação**: `good` já atingiu 60 %; `warn` ainda alcança com os pendentes; `crit` não alcança.
@@ -57,9 +60,9 @@ updated: 2026-12-09
 
 ### Professor
 
-A aba **começa pelo cartão "Distribuição de Pontos"** (barra por grupo de tarefas, pendentes
-hachurados, legenda "Grupos de tarefas:"). No **canto superior direito do cartão** ficam, nesta
-ordem, três botões **com a mesma identidade visual** (`btn btn-secondary` com ícone):
+A aba **começa pelo cartão "Distribuição de Pontos"** (barra por grupo de tarefas — todo segmento mostra
+seu valor, mesmo os pequenos —, pendentes hachurados, legenda "Grupos de tarefas:"). Os três botões
+ficam **na mesma linha do título**, à direita, nesta ordem, **com a mesma identidade visual** (`btn btn-secondary` com ícone):
 **Estatísticas gerais** (abre um **lightbox** — janela modal sobre a página, em portal —, `aria-haspopup="dialog"`), **Atualizar dados** e **Gerar PDF**. *Atualizar dados* refaz a leitura no Canvas ignorando o cache
 do servidor (`GET .../grades?refresh=1` → `invalidateUserCanvasCache` do prefixo
 `courseGrades:<curso>`) e atualiza a consulta no cliente (`refreshCourseGrades`).
@@ -85,11 +88,17 @@ Abas **Alunos, Atividades e Análise individual**, cada uma com filtros independ
    situação e "só com tarefas sem nota". **Agrupar pessoas por…** cria seções por grupo
    (+ "Sem grupo") com colapsar/expandir (por seção e todas). Tabela ordenável: composição
    empilhada com marca de 60 %, pontos por grupo de tarefas, total, máximo, situação, nº sem nota.
-   Clicar no **nome** do aluno abre a Análise individual dele.
-2. **Atividades** — **sem filtros**: mapa de calor aluno × tarefa (% da nota máxima; sem nota =
-   hachurado; a **coluna com os nomes dos alunos fica congelada** na rolagem horizontal) e média da turma por tarefa (valor, média em pontos, %, marca de 60 %).
+   Clicar no **nome** do aluno abre a Análise individual dele. Acima da tabela: **Abreviar títulos
+   dos grupos** (cabeçalhos viram a sigla de `abbreviateAll` e a legenda mostra "Nome (SIGLA)"; o nome
+   completo vai no hint) e **Grupos visíveis** (esconde colunas de grupo só na tabela — totais e barra
+   seguem somando todos; nunca esconde todos). Colunas **redimensionáveis** (arrastar a alça,
+   ← → no teclado, duplo clique restaura; estado local, não persiste).
+2. **Atividades** — **Grupos visíveis** e **Abreviar títulos das atividades** (sigla no cabeçalho, nome
+   completo no hint; colunas mais estreitas) valem para o mapa e para a média por tarefa: mapa de calor aluno × tarefa (% da nota máxima; sem nota =
+   hachurado; a **coluna com os nomes dos alunos fica congelada** na rolagem horizontal) e média da turma por tarefa (valor, média em pontos, %, marca de 60 %; coluna do nome com o título
+   completo, hint idêntico e **colunas redimensionáveis**).
 3. **Análise individual** — só o **dropdown de aluno**; total, falta para 60, máximo, posição
-   (empate padrão de competição); barras aluno × turma por grupo de tarefas e por tarefa.
+   (empate padrão de competição); barras aluno × turma por grupo de tarefas e por tarefa (nome completo, colunas redimensionáveis).
 
 **Cor por grupo de tarefas** (`--chart-n`) em legendas, cabeçalhos da tabela e do mapa, médias e
 análise; o nome do grupo sempre acompanha a cor.

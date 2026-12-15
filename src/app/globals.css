@@ -6635,3 +6635,28 @@ tr.is-expanded .quiz-review-title {
 .admin-page .card-meta, .admin-fieldset { white-space: normal; min-width: 0; }
 .gr-rule { color: var(--ink-soft); }
 .gr-check { margin-top: 0.4rem; color: var(--warn, var(--ink)); }
+
+/* --- Notas (professor): cabeçalho enxuto, barra de distribuição, colunas redimensionáveis --- */
+.gr-card-head.gr-card-head-row { align-items: center; margin-bottom: 0.4rem; }
+.gr-card-head-row h3 { margin: 0; }
+.gr-dist-seg { min-width: 2.6rem; }
+.gr-rz { position: absolute; top: 0; right: -3px; bottom: 0; width: 7px; cursor: col-resize; z-index: 3; touch-action: none; }
+.gr-rz::after { content: ''; position: absolute; top: 20%; bottom: 20%; left: 3px; width: 1px; background: var(--line); }
+.gr-rz:hover::after, .gr-rz:focus-visible::after { width: 3px; left: 2px; background: var(--brand-fg); }
+.gr-rz:focus-visible { outline: none; }
+.gr-hd-cell { position: relative; }
+.gr-bars .r { grid-template-columns: var(--gr-cols, minmax(90px, 170px) 104px 56px 1fr 48px); }
+.gr-bars .r .t { min-width: 0; }
+.gr-fixed { table-layout: fixed; min-width: 0; }
+.gr-fixed th, .gr-fixed td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr-fixed th { position: relative; }
+.gr-fixed .th-sort-btn { max-width: 100%; }
+.gr-fixed .gr-name-link { max-width: calc(100% - 3.5rem); overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.gr-opts { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin: 0 0 0.6rem; }
+.gr-pop { position: relative; }
+.gr-pop > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem; }
+.gr-pop > summary::-webkit-details-marker { display: none; }
+.gr-pop-body { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; display: grid; gap: 0.4rem; min-width: 220px; max-width: 320px; padding: 0.7rem 0.8rem; background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(28, 35, 51, 0.18); }
+.gr-heat.compact th.gr-act-head { min-width: 56px; max-width: 90px; }
+.gr-heat.compact .gr-cell { min-width: 52px; padding-right: 0.4rem; }
+@media (max-width: 640px) { .gr-bars .r { grid-template-columns: var(--gr-cols, 90px 64px 44px 1fr 44px); } }
