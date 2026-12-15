@@ -482,20 +482,20 @@ function StudentsTable({ c, students, people, collapsed, setCollapsed, onOpen })
     const list = abbreviateAll(c.groups.map((g) => g.name));
     return Object.fromEntries(c.groups.map((g, i) => [g.id, list[i]]));
   }, [c.groups]);
-  // Grupos escondidos só somem da tabela (totais e barra seguem somando todos); nunca todos.
-  const shownGroups = c.groups.filter((g) => !hidden.has(g.id));
-  const visGroups = shownGroups.length ? shownGroups : c.groups;
+  // Grupos escondidos só somem da tabela (totais e barra seguem somando todos).
+  const visGroups = c.groups.filter((g) => !hidden.has(g.id));
   const cols = [
     { key: 'name', label: 'Aluno' },
-    { key: 'bar', label: `Composição (0–${fmt(c.totalMax)})` },
+    { key: 'bar', label: 'Composição', sub: `0–${fmt(c.totalMax)}` },
     ...visGroups.map((g) => ({
       key: `g${g.id}`,
-      label: `${abbr ? abbrs[g.id] : g.name} /${fmt(c.groupMax[g.id])}`,
+      label: abbr ? abbrs[g.id] : g.name,
+      sub: `/ ${fmt(c.groupMax[g.id])}`,
       full: `${g.name} /${fmt(c.groupMax[g.id])}`,
       num: true,
       group: g,
     })),
-    { key: 'total', label: `Total /${fmt(c.releasedMax)}`, num: true },
+    { key: 'total', label: 'Total', sub: `/ ${fmt(c.releasedMax)}`, num: true },
     { key: 'max', label: 'Máx. possível', num: true },
     { key: 'sit', label: 'Situação' },
     { key: 'missing', label: 'Sem nota', num: true },
@@ -590,7 +590,7 @@ function StudentsTable({ c, students, people, collapsed, setCollapsed, onOpen })
       <div className="gr-legend gr-legend-groups" style={{ margin: '0.6rem 0' }}>
         <span className="gr-legend-title">Grupos de tarefas:</span>
         {c.groups.map((g) => (
-          <span key={g.id} style={hidden.has(g.id) && shownGroups.length ? { opacity: 0.5 } : undefined}>
+          <span key={g.id} style={hidden.has(g.id) ? { opacity: 0.5 } : undefined}>
             <GroupMark group={g} />
             {g.name}
             {abbr && <b> ({abbrs[g.id]})</b>}
@@ -623,12 +623,15 @@ function StudentsTable({ c, students, people, collapsed, setCollapsed, onOpen })
                 <th
                   key={col.key}
                   className={`${col.num ? 'gr-num' : ''}${col.group ? ' gr-colhead' : ''}`.trim()}
-                  title={col.full}
+                  title={col.full ?? (col.sub ? `${col.label} ${col.sub}` : col.label)}
                   style={col.group ? { '--gr-col': groupColor(col.group) } : undefined}
                   aria-sort={activeSort.key === col.key ? (activeSort.dir > 0 ? 'ascending' : 'descending') : 'none'}
                 >
                   {col.key === 'bar' ? (
-                    col.label
+                    <span className="gr-th-txt">
+                      <span className="gr-th-l">{col.label}</span>
+                      <span className="gr-th-s">{col.sub}</span>
+                    </span>
                   ) : (
                     <button
                       type="button"
@@ -640,8 +643,13 @@ function StudentsTable({ c, students, people, collapsed, setCollapsed, onOpen })
                         })
                       }
                     >
-                      {col.group && <GroupMark group={col.group} />}
-                      {col.label}
+                      <span className="gr-th-txt">
+                        <span className="gr-th-l">
+                          {col.group && <GroupMark group={col.group} />}
+                          {col.label}
+                        </span>
+                        {col.sub && <span className="gr-th-s">{col.sub}</span>}
+                      </span>
                       <SortIcon direction={activeSort.key === col.key ? (activeSort.dir > 0 ? 'asc' : 'desc') : null} />
                     </button>
                   )}
@@ -754,9 +762,8 @@ function ActivitiesPage({ c, pool, onOpen }) {
   const [abbr, setAbbr] = useState(false);
   const barCols = useColumnWidths({ c0: 260, c1: 90, c2: 70 });
   const allGrp = c.groups.filter((g) => c.released.some((i) => i.group === g.id));
-  // Esconde só da tela (nunca todos os grupos).
-  const grpShown = allGrp.filter((g) => !hidden.has(g.id));
-  const grp = grpShown.length ? grpShown : allGrp;
+  // Esconde só da tela.
+  const grp = allGrp.filter((g) => !hidden.has(g.id));
   const order = grp.flatMap((g) => c.released.filter((i) => i.group === g.id));
   const abbrOf = useMemo(() => {
     const list = abbreviateAll(order.map((i) => i.name));
@@ -764,7 +771,7 @@ function ActivitiesPage({ c, pool, onOpen }) {
   }, [order]);
   const sorted = [...c.students].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'pt-BR'));
 
-  if (order.length === 0) {
+  if (allGrp.length === 0) {
     return (
       <div className="gr-card">
         <p className="lede">Nenhuma tarefa com nota lançada para a turma até o momento.</p>
@@ -788,6 +795,7 @@ function ActivitiesPage({ c, pool, onOpen }) {
           </label>
           <GroupPicker groups={allGrp} hidden={hidden} onChange={setHidden} label="Grupos visíveis" />
         </div>
+        {order.length === 0 && <p className="gr-inline-note">Nenhum grupo de tarefas selecionado.</p>}
         <div className="data-table-wrap">
           <table className={`gr-heat${abbr ? ' compact' : ''}`}>
             <thead>
@@ -915,6 +923,7 @@ function ActivitiesPage({ c, pool, onOpen }) {
 /* ------------------------------------------------------------------ */
 
 function StudentAnalysisPage({ c, pool, selectedId, onSelect }) {
+  const [sideBySide, setSideBySide] = useState(false);
   const groupCols = useColumnWidths({ c0: 200, c1: 110, c2: 64 });
   const taskCols = useColumnWidths({ c0: 200, c1: 110, c2: 64 });
   const byName = useMemo(() => [...c.students].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')), [c.students]);
@@ -943,6 +952,10 @@ function StudentAnalysisPage({ c, pool, selectedId, onSelect }) {
             ))}
           </select>
         </label>
+        <label className="gr-filter-check">
+          <input type="checkbox" checked={sideBySide} onChange={(e) => setSideBySide(e.target.checked)} />
+          Quadros lado a lado
+        </label>
       </div>
 
       <div className="gr-card">
@@ -966,7 +979,7 @@ function StudentAnalysisPage({ c, pool, selectedId, onSelect }) {
           <div className="gr-note">Sem nota: {s.missing.length ? s.missing.join(', ') : 'nenhuma tarefa'}</div>
         </div>
       </div>
-      <div className="gr-grid2">
+      <div className={sideBySide ? 'gr-grid2' : 'gr-grid1'}>
         <div className="gr-card">
           <h3>Por grupo de tarefas</h3>
           <p className="gr-sub">

@@ -91,13 +91,15 @@ Abas **Alunos, Atividades e Análise individual**, cada uma com filtros independ
    Clicar no **nome** do aluno abre a Análise individual dele. Acima da tabela: **Abreviar títulos
    dos grupos** (cabeçalhos viram a sigla de `abbreviateAll` e a legenda mostra "Nome (SIGLA)"; o nome
    completo vai no hint) e **Grupos visíveis** (esconde colunas de grupo só na tabela — totais e barra
-   seguem somando todos; nunca esconde todos). Colunas **redimensionáveis** (arrastar a alça,
+   seguem somando todos; com **Marcar todos / Desmarcar todos**). Cabeçalhos em **duas linhas**: nome
+   (com reticências ao estreitar) e, abaixo, a pontuação (`/ 30,0`), que nunca é cortada. Colunas **redimensionáveis** (arrastar a alça,
    ← → no teclado, duplo clique restaura; estado local, não persiste).
 2. **Atividades** — **Grupos visíveis** e **Abreviar títulos das atividades** (sigla no cabeçalho, nome
    completo no hint; colunas mais estreitas) valem para o mapa e para a média por tarefa: mapa de calor aluno × tarefa (% da nota máxima; sem nota =
    hachurado; a **coluna com os nomes dos alunos fica congelada** na rolagem horizontal) e média da turma por tarefa (valor, média em pontos, %, marca de 60 %; coluna do nome com o título
    completo, hint idêntico e **colunas redimensionáveis**).
-3. **Análise individual** — só o **dropdown de aluno**; total, falta para 60, máximo, posição
+3. **Análise individual** — o **dropdown de aluno** e a opção "Quadros lado a lado" (padrão: um sobre
+   o outro; as tabelas de barras **rolam dentro do quadro** ao alargar colunas); total, falta para 60, máximo, posição
    (empate padrão de competição); barras aluno × turma por grupo de tarefas e por tarefa (nome completo, colunas redimensionáveis).
 
 **Cor por grupo de tarefas** (`--chart-n`) em legendas, cabeçalhos da tabela e do mapa, médias e

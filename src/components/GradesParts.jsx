@@ -130,7 +130,13 @@ export function BarsHead({ first, a, b, chart, last, cols = null }) {
 
 // Estilo inline com as larguras das colunas (consumido por `.gr-bars .r` via --gr-cols).
 export const barsStyle = (cols) =>
-  cols ? { '--gr-cols': `${cols.widthOf('c0')}px ${cols.widthOf('c1')}px ${cols.widthOf('c2')}px minmax(80px, 1fr) 48px` } : undefined;
+  cols
+    ? {
+        '--gr-cols': `${cols.widthOf('c0')}px ${cols.widthOf('c1')}px ${cols.widthOf('c2')}px minmax(80px, 1fr) 48px`,
+        // largura mínima da linha: com colunas largas a tabela rola dentro do quadro em vez de vazar
+        '--gr-min': `calc(${cols.widthOf('c0') + cols.widthOf('c1') + cols.widthOf('c2') + 128}px + 2.4rem)`,
+      }
+    : undefined;
 
 // Linha "aluno × turma" (turma opcional: o aluno não vê dados da turma).
 export function CmpRow({ label, title, sp, tp, color, tip, sub, c1, c2, mark = false }) {
@@ -241,7 +247,7 @@ export function GroupPicker({ groups, hidden, onChange, label = 'Grupos visívei
   function toggle(id) {
     const next = new Set(hidden);
     if (next.has(id)) next.delete(id);
-    else if (groups.length - next.size > 1) next.add(id); // sempre deixa ao menos um grupo
+    else next.add(id);
     onChange(next);
   }
   return (
@@ -258,11 +264,19 @@ export function GroupPicker({ groups, hidden, onChange, label = 'Grupos visívei
             {g.name}
           </label>
         ))}
-        {hidden.size > 0 && (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => onChange(new Set())}>
-            Mostrar todos
+        <div className="gr-pop-actions">
+          <button type="button" className="btn btn-secondary btn-sm" disabled={hidden.size === 0} onClick={() => onChange(new Set())}>
+            Marcar todos
           </button>
-        )}
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={shown === 0}
+            onClick={() => onChange(new Set(groups.map((g) => g.id)))}
+          >
+            Desmarcar todos
+          </button>
+        </div>
       </div>
     </details>
   );
