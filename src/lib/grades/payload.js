@@ -47,7 +47,12 @@ export function buildGradesPayload({
   const bySub = new Map(); // `${user}:${assignment}` -> score
   const gradedAnywhere = new Set();
   const excusedBy = new Map(); // user -> Set(assignment)
+  const awaitingBy = new Map(); // user -> Set(assignment): entregue e ainda sem correção
   for (const s of submissions) {
+    if (!s.excused && s.score == null && (s.workflow_state === 'submitted' || s.workflow_state === 'pending_review')) {
+      if (!awaitingBy.has(s.user_id)) awaitingBy.set(s.user_id, new Set());
+      awaitingBy.get(s.user_id).add(s.assignment_id);
+    }
     if (s.excused) {
       if (!excusedBy.has(s.user_id)) excusedBy.set(s.user_id, new Set());
       excusedBy.get(s.user_id).add(s.assignment_id);
@@ -115,6 +120,7 @@ export function buildGradesPayload({
       name: p.name,
       state: p.state,
       canvasFinal: p.canvasFinal ?? null,
+      awaiting: items.filter((i) => awaitingBy.get(p.id)?.has(i.id)).map((i) => i.id),
       excused: items.filter((i) => excusedBy.get(p.id)?.has(i.id)).map((i) => i.id),
       scores: Object.fromEntries(items.map((i) => [String(i.id), bySub.get(`${p.id}:${i.id}`) ?? null])),
     }))

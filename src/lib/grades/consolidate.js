@@ -55,7 +55,10 @@ function consolidateCanvas(data) {
     const excused = new Set((s.excused || []).map(Number));
     const own = items.filter((i) => !excused.has(i.id));
     const atual = evalWith(own.map((i) => entry(i, i.pending ? 0 : (sc(i.id) ?? 0))));
-    const melhor = evalWith(own.map((i) => entry(i, i.pending ? i.max : (sc(i.id) ?? 0))));
+    const awaiting = new Set((s.awaiting || []).map(Number));
+    const melhor = evalWith(
+      own.map((i) => entry(i, i.pending || (sc(i.id) == null && awaiting.has(i.id)) ? i.max : (sc(i.id) ?? 0))),
+    );
     const missing = released.filter((i) => sc(i.id) == null && !excused.has(i.id)).map((i) => i.short);
     const entregues = released.filter((i) => (sc(i.id) ?? 0) > 0).length;
     const total = atual.total;
@@ -111,7 +114,10 @@ function consolidatePoints(data) {
     }
     const missing = released.filter((i) => sc(i.id) == null).map((i) => i.short);
     const entregues = released.filter((i) => (sc(i.id) ?? 0) > 0).length;
-    const max = total + pendingMax;
+    // Entregas aguardando correção ainda podem valer o máximo da tarefa.
+    const awaiting = new Set((s.awaiting || []).map(Number));
+    const awaitingMax = released.filter((i) => sc(i.id) == null && awaiting.has(i.id)).reduce((a, i) => a + i.max, 0);
+    const max = total + pendingMax + awaitingMax;
     const sit = total >= aprov ? 'good' : max >= aprov ? 'warn' : 'crit';
     return {
       ...s,
@@ -253,6 +259,84 @@ export function reconcileWithCanvas(c, tolerance = 0.5) {
 export function itemMeanPct(item, pool) {
   if (!item || !item.max || item.max <= 0 || !Array.isArray(pool) || pool.length === 0) return null;
   return mean(pool.map((s) => ((s.sc(item.id) ?? 0) / item.max) * 100));
+}
+
+/** Percentil `p` (0–1) por interpolação linear (método do Excel/NumPy). Vazio → null. */
+export function percentile(values, p) {
+  if (!values.length) return null;
+  const b = [...values].sort((x, y) => x - y);
+  const idx = (b.length - 1) * Math.min(1, Math.max(0, p));
+  const lo = Math.floor(idx);
+  const hi = Math.ceil(idx);
+  return b[lo] + (b[hi] - b[lo]) * (idx - lo);
+}
+
+/**
+ * Estatísticas de uma atividade sobre `pool` (sem nota conta zero, como `itemMeanPct`), em pontos:
+ * média, mediana, desvio-padrão populacional, mínimo, máximo, quartis, % de alunos com ≥ 60 % do
+ * valor e nº de alunos sem nota. Sem alunos → null.
+ */
+export function itemStats(item, pool) {
+  if (!item || !(item.max > 0) || !Array.isArray(pool) || pool.length === 0) return null;
+  const vals = pool.map((s) => s.sc(item.id) ?? 0);
+  const m = mean(vals);
+  return {
+    n: vals.length,
+    semNota: pool.filter((s) => s.sc(item.id) == null).length,
+    mean: m,
+    meanPct: (m / item.max) * 100,
+    median: median(vals),
+    sd: stdev(vals),
+    min: Math.min(...vals),
+    max: Math.max(...vals),
+    q1: percentile(vals, 0.25),
+    q3: percentile(vals, 0.75),
+    aprovPct: (vals.filter((v) => (v / item.max) * 100 >= APROV_PCT).length / vals.length) * 100,
+    // dispersão relativa ao valor da tarefa (comparável entre tarefas de pesos diferentes)
+    sdPct: ((stdev(vals) ?? 0) / item.max) * 100,
+    // alunos por faixa de aproveitamento: <20, 20–40, 40–60, 60–80, ≥80 %
+    bands: vals.reduce(
+      (acc, v) => {
+        const k = Math.min(4, Math.max(0, Math.floor(((v / item.max) * 100) / 20)));
+        acc[k] += 1;
+        return acc;
+      },
+      [0, 0, 0, 0, 0],
+    ),
+  };
+}
+
+/**
+ * Sinalizações entre as tarefas (`rows` = [{item, st}]): maiores/menores médias, maior dispersão,
+ * mais alunos abaixo de 60 % e mais sem nota. Marca `k` tarefas por critério (k = 1 até 5 tarefas,
+ * 2 até 8, senão 3); com menos de 2 tarefas não há o que comparar. Empates entram juntos.
+ */
+export function itemInsights(rows) {
+  const list = (rows || []).filter((r) => r.st);
+  const flags = new Map(); // item.id -> [{ key, label, tone }]
+  const add = (id, f) => flags.set(id, [...(flags.get(id) || []), f]);
+  const none = { flags, best: null, worst: null, spread: null, below: null, missing: null };
+  if (list.length < 2) return none;
+  const k = list.length <= 5 ? 1 : list.length <= 8 ? 2 : 3;
+  const pick = (by, dir, minValue = -Infinity) => {
+    const sorted = [...list].sort((x, y) => dir * (by(y) - by(x)) || x.item.id - y.item.id);
+    const edge = by(sorted[Math.min(k, sorted.length) - 1]);
+    return sorted.filter((r) => dir * (by(r) - edge) >= 0 && by(r) > minValue);
+  };
+  const mp = (r) => r.st.meanPct;
+  for (const r of pick(mp, 1)) add(r.item.id, { key: 'best', label: '▲ Maior média', tone: 'good' });
+  for (const r of pick(mp, -1)) add(r.item.id, { key: 'worst', label: '▼ Menor média', tone: 'crit' });
+  for (const r of pick((r) => r.st.sdPct, 1, 0)) add(r.item.id, { key: 'spread', label: '≈ Maior dispersão', tone: 'warn' });
+  for (const r of pick((r) => r.st.semNota, 1, 0)) add(r.item.id, { key: 'missing', label: '○ Mais sem nota', tone: 'muted' });
+  const top = (by, dir = 1) => [...list].sort((x, y) => dir * (by(y) - by(x)) || x.item.id - y.item.id)[0];
+  return {
+    flags,
+    best: top(mp),
+    worst: top(mp, -1),
+    spread: top((r) => r.st.sdPct),
+    below: top((r) => 100 - r.st.aprovPct),
+    missing: top((r) => r.st.semNota),
+  };
 }
 
 /** Posição no ranking da turma (empates recebem a mesma posição). */

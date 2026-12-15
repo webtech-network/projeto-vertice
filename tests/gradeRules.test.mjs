@@ -142,3 +142,80 @@ test('reconcileWithCanvas: confere e acusa divergências', () => {
   bad.students[0].canvasFinal = 50;
   assert.equal(reconcileWithCanvas(consolidate(bad)).mismatches.length, 1);
 });
+
+// ---------- máximo possível com entregas aguardando correção ----------
+import { abbreviate, abbreviateAll } from '../src/lib/grades/abbrev.js';
+
+test('máximo possível: entrega aguardando correção conta pelo valor da tarefa', () => {
+  const mk = (weightedCourse) =>
+    buildGradesPayload({
+      role: 'teacher',
+      weightedCourse,
+      assignments: [asg(1, 10, 10), asg(2, 10, 10)],
+      groups: [{ id: 10, name: 'G', position: 1, group_weight: 100 }],
+      submissions: [
+        { user_id: 1, assignment_id: 1, score: 5, workflow_state: 'graded' },
+        { user_id: 1, assignment_id: 2, score: null, workflow_state: 'submitted' },
+        { user_id: 2, assignment_id: 1, score: 5, workflow_state: 'graded' },
+        { user_id: 2, assignment_id: 2, score: 8, workflow_state: 'graded' },
+        { user_id: 3, assignment_id: 1, score: 5, workflow_state: 'graded' },
+        { user_id: 3, assignment_id: 2, score: null, workflow_state: 'unsubmitted' },
+      ],
+      students: [1, 2, 3].map((id) => ({ id, name: `A${id}`, enrollments: [{ enrollment_state: 'active' }] })),
+    });
+  for (const mode of [false, true]) {
+    const c = consolidate(mk(mode));
+    const by = Object.fromEntries(c.students.map((s) => [s.id, s]));
+    // pontos: 5 + 10 = 15; modo canvas (um grupo, peso 100): 15/20 × 100 = 75
+    assert.equal(by[1].max, mode ? 75 : 15, `aguardando correção (canvas=${mode})`);
+    assert.equal(by[2].max, by[2].total);
+    assert.equal(by[3].max, by[3].total); // não entregou: não conta como possível
+  }
+});
+
+test('abbreviate: iniciais, números inteiros, palavra única e unicidade', () => {
+  assert.equal(abbreviate('Lista de Exercícios 3'), 'LE3');
+  assert.equal(abbreviate('Atividade Prática 02'), 'AP02');
+  assert.equal(abbreviate('Provas'), 'Prov.');
+  assert.equal(abbreviate('Quiz'), 'Quiz');
+  assert.equal(abbreviate(''), '');
+  assert.deepEqual(abbreviateAll(['Prova Final', 'Projeto Final', 'Prova Fixa']), ['PF', 'PF-2', 'PF-3']);
+});
+
+import { itemStats, percentile } from '../src/lib/grades/consolidate.js';
+
+test('percentile e itemStats: quartis, desvio e % ≥ 60', () => {
+  assert.equal(percentile([1, 2, 3, 4], 0.5), 2.5);
+  assert.equal(percentile([1, 2, 3, 4], 0.25), 1.75);
+  assert.equal(percentile([], 0.5), null);
+  const mk = (v) => ({ sc: () => v });
+  const pool = [mk(10), mk(6), mk(null), mk(2)];
+  const st = itemStats({ id: 1, max: 10 }, pool);
+  assert.equal(st.mean, 4.5);
+  assert.equal(st.min, 0);
+  assert.equal(st.max, 10);
+  assert.equal(st.semNota, 1);
+  assert.equal(st.aprovPct, 50);
+  assert.equal(itemStats({ id: 1, max: 10 }, []), null);
+});
+
+import { itemInsights } from '../src/lib/grades/consolidate.js';
+
+test('itemInsights: sinaliza maior/menor média e maior dispersão', () => {
+  const mk = (id, vals) => {
+    const pool = vals.map((v) => ({ sc: () => v }));
+    const item = { id, max: 10, short: `T${id}` };
+    return { item, st: itemStats(item, pool) };
+  };
+  const rows = [mk(1, [10, 10, 10]), mk(2, [0, 0, 0]), mk(3, [0, 10, 5]), mk(4, [5, 5, 5])];
+  const ins = itemInsights(rows);
+  assert.equal(ins.best.item.id, 1);
+  assert.equal(ins.worst.item.id, 2);
+  assert.equal(ins.spread.item.id, 3);
+  const keys = (id) => (ins.flags.get(id) || []).map((f) => f.key);
+  assert.ok(keys(1).includes('best'));
+  assert.ok(keys(2).includes('worst'));
+  assert.ok(keys(3).includes('spread'));
+  assert.deepEqual(itemInsights([rows[0]]).best, null);
+  assert.deepEqual(itemStats(rows[2].item, [{ sc: () => 0 }, { sc: () => 10 }]).bands, [1, 0, 0, 0, 1]);
+});

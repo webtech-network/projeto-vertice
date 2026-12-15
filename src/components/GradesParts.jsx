@@ -2,6 +2,7 @@
 
 import { SIT, fmt, pct, heatStep, normalCurveData } from '@/lib/grades/consolidate';
 import { ruleLabel } from '@/lib/grades/gradeRules';
+import { ResizeHandle } from './GradesResize';
 
 // Peças visuais compartilhadas das visões de professor e aluno da aba Notas.
 // Cor nunca sozinha: situação sempre com ícone + texto.
@@ -22,18 +23,58 @@ function ruleText(g) {
   return parts.join(' · ');
 }
 
-export function GroupLegend({ groups, showRules = false }) {
+/**
+ * Legenda dos grupos de tarefas. Com `onChange`, cada grupo vira um controle de visibilidade:
+ * clicar marca/desmarca (cor cheia = visível, esmaecida = oculto; `aria-pressed`) e o botão final
+ * marca/desmarca todos. `abbrs` (id → sigla) acrescenta "(SIGLA)"; `children` entra antes do botão.
+ */
+export function GroupLegend({ groups, showRules = false, hidden = null, onChange = null, abbrs = null, children = null }) {
   if (!groups?.length) return null;
+  const interactive = typeof onChange === 'function' && hidden;
+  const allShown = interactive && groups.every((g) => !hidden.has(g.id));
+  const toggle = (id) => {
+    const next = new Set(hidden);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    onChange(next);
+  };
   return (
-    <div className="gr-legend gr-legend-groups" aria-label="Grupos de tarefas">
+    <div className="gr-legend gr-legend-groups" role={interactive ? 'group' : undefined} aria-label="Grupos de tarefas">
       <span className="gr-legend-title">Grupos de tarefas:</span>
-      {groups.map((g) => (
-        <span key={g.id}>
-          <GroupMark group={g} />
-          {g.name}
-          {showRules && ruleText(g) && <small className="gr-rule"> ({ruleText(g)})</small>}
-        </span>
-      ))}
+      {groups.map((g) => {
+        const content = (
+          <>
+            <GroupMark group={g} />
+            {g.name}
+            {abbrs?.[g.id] && <b> ({abbrs[g.id]})</b>}
+            {showRules && ruleText(g) && <small className="gr-rule"> ({ruleText(g)})</small>}
+          </>
+        );
+        return interactive ? (
+          <button
+            key={g.id}
+            type="button"
+            className={`gr-chip${hidden.has(g.id) ? ' off' : ''}`}
+            aria-pressed={!hidden.has(g.id)}
+            title={hidden.has(g.id) ? 'Oculto — clique para mostrar' : 'Visível — clique para ocultar'}
+            onClick={() => toggle(g.id)}
+          >
+            {content}
+          </button>
+        ) : (
+          <span key={g.id}>{content}</span>
+        );
+      })}
+      {children}
+      {interactive && (
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          onClick={() => onChange(allShown ? new Set(groups.map((g) => g.id)) : new Set())}
+        >
+          {allShown ? 'Desmarcar todos' : 'Marcar todos'}
+        </button>
+      )}
     </div>
   );
 }
@@ -49,17 +90,17 @@ export function SitBadge({ sit }) {
 }
 
 export function DistBar({ groups, groupMax, pendingByGroup }) {
-  const sum = groups.reduce((a, g) => a + groupMax[g.id], 0) || 1;
   return (
     <>
       <div className="gr-dist" role="img" aria-label="Distribuição dos pontos por grupo de tarefas">
         {groups.map((g) => (
           <div
             key={g.id}
-            style={{ flex: groupMax[g.id], background: groupColor(g) }}
+            className="gr-dist-seg"
+            style={{ flex: `${groupMax[g.id]} 1 0`, background: groupColor(g) }}
             title={`${g.name}: ${fmt(groupMax[g.id])} pts`}
           >
-            {groupMax[g.id] / sum >= 0.07 ? fmt(groupMax[g.id]) : ''}
+            {fmt(groupMax[g.id])}
           </div>
         ))}
       </div>
@@ -101,24 +142,47 @@ export function HeatCell({ p, tip, text, dropped = false }) {
   );
 }
 
-export function BarsHead({ first, a, b, chart, last }) {
+// Cabeçalho das linhas comparativas. Com `cols` (useColumnWidths + chaves c0..c2), as três
+// primeiras colunas ganham alça de redimensionamento.
+export function BarsHead({ first, a, b, chart, last, cols = null }) {
+  const h = (i, label) =>
+    cols ? <ResizeHandle label={label} width={cols.widthOf(`c${i}`)} onResize={(w) => cols.setWidth(`c${i}`, w)} onReset={() => cols.reset(`c${i}`)} /> : null;
   return (
     <div className="r hd">
-      <div>{first}</div>
-      <div className="n">{a}</div>
-      <div className="n">{b}</div>
+      <div className="gr-hd-cell">
+        {first}
+        {h(0, first)}
+      </div>
+      <div className="n gr-hd-cell">
+        {a}
+        {h(1, a)}
+      </div>
+      <div className="n gr-hd-cell">
+        {b}
+        {h(2, b)}
+      </div>
       <div>{chart}</div>
       <div className="n">{last}</div>
     </div>
   );
 }
 
+// Estilo inline com as larguras das colunas (consumido por `.gr-bars .r` via --gr-cols).
+export const barsStyle = (cols) =>
+  cols
+    ? {
+        '--gr-cols': `${cols.widthOf('c0')}px ${cols.widthOf('c1')}px ${cols.widthOf('c2')}px minmax(80px, 1fr) 48px`,
+        // largura mínima da linha: com colunas largas a tabela rola dentro do quadro em vez de vazar
+        '--gr-min': `calc(${cols.widthOf('c0') + cols.widthOf('c1') + cols.widthOf('c2') + 128}px + 2.4rem)`,
+      }
+    : undefined;
+
 // Linha "aluno × turma" (turma opcional: o aluno não vê dados da turma).
-export function CmpRow({ label, sp, tp, color, tip, sub, c1, c2, mark = false }) {
+export function CmpRow({ label, title, sp, tp, color, tip, sub, c1, c2, mark = false }) {
   const showTurma = tp !== undefined;
   return (
     <div className="r">
-      <div className="t" title={label}>
+      <div className="t" title={title ?? label}>
         {mark && <i className="gr-sw" style={{ background: color, marginRight: '0.35rem' }} aria-hidden="true" />}
         {label}
       </div>
