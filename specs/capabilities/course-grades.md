@@ -88,7 +88,7 @@ Abas **Alunos, Atividades e Análise individual**, cada uma com filtros independ
    situação e "só com tarefas sem nota". **Agrupar pessoas por…** cria seções por grupo
    (+ "Sem grupo") com colapsar/expandir (por seção e todas). Tabela ordenável: composição
    empilhada com marca de 60 %, pontos por grupo de tarefas, total, máximo, situação, nº sem nota.
-   Clicar no **nome** do aluno abre a Análise individual dele. Acima da tabela: **Abreviar títulos
+   Clicar no **nome** do aluno abre a Análise individual dele. Acima da tabela: **Abreviar títulos (marcado por padrão)
    dos grupos** (cabeçalhos viram a sigla de `abbreviateAll` e a legenda mostra "Nome (SIGLA)"; o nome
    completo vai no hint) e **visibilidade dos grupos na própria legenda** (cada nome é um botão-etiqueta na cor do grupo, `aria-pressed`: clique
    marca/desmarca, esmaecido = oculto; botão final **Marcar todos / Desmarcar todos**; esconde colunas só na
