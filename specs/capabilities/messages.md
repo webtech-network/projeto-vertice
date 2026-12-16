@@ -2,7 +2,7 @@
 title: Mensagens do Canvas
 status: implemented
 domain: canvas
-updated: 2026-11-19
+updated: 2026-12-16
 ---
 
 # Mensagens do Canvas
@@ -26,6 +26,9 @@ updated: 2026-11-19
 - IA: "Sugerir resposta com IA" (`suggestReply`) no `MessageList` e "Melhorar com IA"
   (`improveMessage`) no `ComposeMessage`/`StudentMessageModal` — usam as integrações
   configuradas (picker some se nenhuma).
+
+- **Abrir em nova janela**: qualquer conversa pode ser lida e respondida numa janela própria —
+  ver [message-window.md](message-window.md).
 
 ## Tela `/mensagens` (professor e aluno)
 
