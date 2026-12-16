@@ -12,8 +12,10 @@ updated: 2026-09-17
 
 ## Comportamento
 
-- `src/lib/customPrompts.js` — `CAPABILITIES` (key/label/defaultPrompt, default importado da
-  constante da própria capability, só p/ display) + CRUD (`getCustomPrompt`,
+- `src/lib/customPrompts.js` — `CAPABILITIES` (key/label/defaultPrompt/requiredAction, default importado da
+  constante da própria capability, só p/ display) + `getCapabilitiesForRole` (com `ROLES_ENABLED=true`,
+  alunos veem apenas `improveMessage` com `STUDENT_IMPROVE_SYSTEM_PROMPT` como padrão; `designer`/`observer`
+  não veem prompts de IA — [ADR-0028](../decisions/0028-roles-granulares-e-guardas-api.md)) + CRUD (`getCustomPrompt`,
   `getAllCustomPrompts`, `saveCustomPrompt`, `clearCustomPrompt`), keyed por `user_id,capability`.
 - Cada override tem `mode` escolhido no `PromptCustomizer.jsx`: **`append`** (default — texto
   do professor após o default, que segue valendo) ou **`replace`** (substitui o default; UI

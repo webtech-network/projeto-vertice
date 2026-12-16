@@ -2,12 +2,20 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight, Paperclip, ExternalLink, Archive, Reply, Wand2, Send, Copy } from 'lucide-react';
+import { ChevronRight, Paperclip, ExternalLink, Archive, Reply, Wand2, Send, Copy, Star, ArchiveRestore } from 'lucide-react';
 import SortIcon from './SortIcon';
 import Modal from './Modal';
 import { getCustomPrompt } from '@/lib/customPrompts';
 import { courseMessagesUrl } from '@/lib/canvasLinks';
 import { invalidateAfterMessaging } from '@/lib/query/invalidation';
+import { getQueryClient } from '@/lib/query/queryClient';
+import { forgetReadState, recallReadState, rememberReadState } from '@/lib/archivedReadState';
+import {
+  patchConversationInCaches,
+  removeConversationFromActiveCaches,
+  removeConversationFromArchivedCaches,
+} from '@/lib/query/messageCache';
+import { useRole } from './ViewRoleProvider';
 
 function formatDate(iso) {
   if (!iso) return '—';
@@ -79,6 +87,9 @@ function conversationUrl(baseUrl, conversation) {
   return `${baseUrl}/conversations#filter=type=inbox`;
 }
 
+// Linhas desenhadas por vez (e a cada "Mostrar mais").
+const PAGE_SIZE = 30;
+
 const SORTERS = {
   unread: (c) => (c.workflow_state === 'unread' ? 0 : 1),
   subject: (c) => c.subject?.toLowerCase() ?? '',
@@ -96,7 +107,21 @@ const SORTERS = {
 // `integrations` (from src/lib/aiIntegrations, filtered to active ones with
 // a key configured) powers the "Responder" popup's "Melhorar com IA" action on each expanded
 // row.
-export default function MessageList({ conversations, currentUserId, baseUrl, integrations = [], onArchived, focusLatest = false }) {
+export default function MessageList({
+  conversations,
+  currentUserId,
+  baseUrl,
+  integrations = [],
+  courseId = null,
+  archived = false, // lista de arquivadas: sem o botão Arquivar
+  focusLatest = false,
+  canUseMessageAI: canUseMessageAIProp,
+  canSuggestReply: canSuggestReplyProp,
+}) {
+  const { role, can, rolesFeatureEnabled } = useRole(courseId);
+  const canUseMessageAI = canUseMessageAIProp ?? (rolesFeatureEnabled ? can('useMessageAI') : true);
+  const canSuggestReply = canSuggestReplyProp ?? (rolesFeatureEnabled ? can('useAI') : true);
+  const canSendMessages = rolesFeatureEnabled ? can('sendMessages') : true;
   const focusedRef = useRef(false);
   const [sort, setSort] = useState({ key: 'date', direction: 'desc' });
   const [expandedIds, setExpandedIds] = useState(() => new Set());
@@ -109,14 +134,14 @@ export default function MessageList({ conversations, currentUserId, baseUrl, int
   // 'draft' (collecting the professor's prior info) -> 'generating' ->
   // 'ready' (editable suggestion, ready to send or regenerate).
   const [assist, setAssist] = useState(null);
-  const [archivedIds, setArchivedIds] = useState(() => new Set());
+  // Renderiza em lotes: centenas de linhas de uma vez (cada uma com botões e estado)
+  // pesam no primeiro desenho; "Mostrar mais" revela o próximo lote.
+  const [shown, setShown] = useState(PAGE_SIZE);
   const [archiving, setArchiving] = useState(null); // conversation id currently archiving, or null
+  const [starringIds, setStarringIds] = useState(() => new Set());
   const [archiveError, setArchiveError] = useState(null);
 
-  const visible = useMemo(
-    () => conversations.filter((c) => !archivedIds.has(c.id)),
-    [conversations, archivedIds],
-  );
+  const visible = conversations;
 
   const sorted = useMemo(() => {
     const getValue = SORTERS[sort.key];
@@ -146,6 +171,8 @@ export default function MessageList({ conversations, currentUserId, baseUrl, int
     }
     if (!latest) return;
     focusedRef.current = true;
+    const latestIndex = sorted.findIndex((c) => c.id === latest.id);
+    if (latestIndex >= 0) setShown((n) => Math.max(n, latestIndex + 1));
     setExpandedIds((prev) => new Set(prev).add(latest.id));
     loadThread(latest.id);
     requestAnimationFrame(() => {
@@ -222,28 +249,51 @@ export default function MessageList({ conversations, currentUserId, baseUrl, int
     const conversation = assist?.conversation;
     if (!conversation) return;
     const draft = assist.text;
+    if (!canSuggestReply && !draft.trim()) return;
     setAssist((prev) => (prev ? { ...prev, generating: true, generateError: null } : prev));
     try {
-      const custom = await getCustomPrompt('suggestReply');
-      const response = await fetch(`/api/ai/integrations/${integrationId}/suggest-reply`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          subject: conversation.subject,
-          sender: senderName(conversation, currentUserId),
-          message: conversation.last_message,
-          guidance: draft,
-          customPromptText: custom?.text,
-          customPromptMode: custom?.mode,
-        }),
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        setAssist((prev) =>
-          prev ? { ...prev, generating: false, generateError: data.error || 'Falha ao gerar sugestão de resposta.' } : prev,
-        );
-      } else {
-        setAssist((prev) => (prev ? { ...prev, generating: false, text: data.reply, sent: false, sendError: null } : prev));
+      if (canSuggestReply) {
+        const custom = await getCustomPrompt('suggestReply');
+        const response = await fetch(`/api/ai/integrations/${integrationId}/suggest-reply`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            subject: conversation.subject,
+            sender: senderName(conversation, currentUserId),
+            message: conversation.last_message,
+            guidance: draft,
+            customPromptText: custom?.text,
+            customPromptMode: custom?.mode,
+          }),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          setAssist((prev) =>
+            prev ? { ...prev, generating: false, generateError: data.error || 'Falha ao gerar sugestão de resposta.' } : prev,
+          );
+        } else {
+          setAssist((prev) => (prev ? { ...prev, generating: false, text: data.reply, sent: false, sendError: null } : prev));
+        }
+      } else if (canUseMessageAI) {
+        const custom = await getCustomPrompt('improveMessage');
+        const response = await fetch(`/api/ai/integrations/${integrationId}/improve-message`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: draft,
+            customPromptText: custom?.text,
+            customPromptMode: custom?.mode,
+            roleContext: role,
+          }),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          setAssist((prev) =>
+            prev ? { ...prev, generating: false, generateError: data.error || 'Falha ao melhorar a mensagem.' } : prev,
+          );
+        } else {
+          setAssist((prev) => (prev ? { ...prev, generating: false, text: data.improved, sent: false, sendError: null } : prev));
+        }
       }
     } catch (err) {
       setAssist((prev) => (prev ? { ...prev, generating: false, generateError: err.message } : prev));
@@ -272,6 +322,54 @@ export default function MessageList({ conversations, currentUserId, baseUrl, int
     }
   }
 
+  // Estrela: favorita no Canvas (`starred`) para qualquer papel. Atualiza o
+  // cache já (a estrela e "Mensagens favoritadas" reagem na hora) e desfaz se falhar.
+  async function handleToggleStar(conversation) {
+    if (starringIds.has(conversation.id)) return;
+    const next = !conversation.starred;
+    setStarringIds((prev) => new Set(prev).add(conversation.id));
+    await getQueryClient().cancelQueries({ queryKey: ['canvas', 'messages'] }).catch(() => {});
+    patchConversationInCaches(conversation.id, { starred: next });
+    try {
+      const response = await fetch(`/api/canvas/conversations/${conversation.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ starred: next }),
+      });
+      if (!response.ok) throw new Error('Falha ao favoritar a mensagem.');
+    } catch (err) {
+      patchConversationInCaches(conversation.id, { starred: !next });
+      setArchiveError(err.message);
+    } finally {
+      setStarringIds((prev) => {
+        const copy = new Set(prev);
+        copy.delete(conversation.id);
+        return copy;
+      });
+    }
+  }
+
+  async function handleUnarchive(conversation) {
+    setArchiving(conversation.id);
+    setArchiveError(null);
+    try {
+      const response = await fetch(`/api/canvas/conversations/${conversation.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ archived: false, workflowState: recallReadState(conversation.id, currentUserId) }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Falha ao desarquivar a mensagem.');
+      forgetReadState(conversation.id, currentUserId);
+      removeConversationFromArchivedCaches(conversation.id);
+      invalidateAfterMessaging(courseId);
+    } catch (err) {
+      setArchiveError(err.message);
+    } finally {
+      setArchiving(null);
+    }
+  }
+
   async function handleArchive(conversation) {
     setArchiving(conversation.id);
     setArchiveError(null);
@@ -279,9 +377,9 @@ export default function MessageList({ conversations, currentUserId, baseUrl, int
       const response = await fetch(`/api/canvas/conversations/${conversation.id}`, { method: 'PUT' });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Falha ao arquivar a mensagem.');
-      setArchivedIds((prev) => new Set(prev).add(conversation.id));
-      onArchived?.(conversation.id);
-      invalidateAfterMessaging();
+      rememberReadState(conversation.id, conversation.workflow_state, currentUserId);
+      removeConversationFromActiveCaches(conversation.id);
+      invalidateAfterMessaging(courseId);
     } catch (err) {
       setArchiveError(err.message);
     } finally {
@@ -290,7 +388,9 @@ export default function MessageList({ conversations, currentUserId, baseUrl, int
   }
 
   if (visible.length === 0) {
-    return <p className="lede">Nenhuma mensagem encontrada.</p>;
+    return (
+      <p className="message-empty-hint">{archived ? 'Nenhuma mensagem arquivada.' : 'Nenhuma mensagem encontrada.'}</p>
+    );
   }
 
   return (
@@ -301,6 +401,9 @@ export default function MessageList({ conversations, currentUserId, baseUrl, int
           <tr>
             <th>
               <span className="sr-only">Expandir</span>
+            </th>
+            <th>
+              <span className="sr-only">Favoritar</span>
             </th>
             <th aria-sort={sortAria('unread')}>
               <button type="button" className="th-sort-btn" onClick={() => toggleSort('unread')}>
@@ -327,13 +430,11 @@ export default function MessageList({ conversations, currentUserId, baseUrl, int
                 <SortIcon direction={sort.key === 'date' ? sort.direction : null} />
               </button>
             </th>
-            <th>
-              <span className="sr-only">Ações</span>
-            </th>
+            {canSendMessages && <th className="th-actions is-centered">Ações</th>}
           </tr>
         </thead>
         <tbody>
-          {sorted.map((conversation) => {
+          {sorted.slice(0, shown).map((conversation) => {
             const expanded = expandedIds.has(conversation.id);
             const thread = threads[conversation.id];
             return (
@@ -350,6 +451,19 @@ export default function MessageList({ conversations, currentUserId, baseUrl, int
                       <span className={`group-chevron${expanded ? ' expanded' : ''}`} aria-hidden="true">
                         <ChevronRight size={16} strokeWidth={2} />
                       </span>
+                    </button>
+                  </td>
+                  <td className="status-cell">
+                    <button
+                      type="button"
+                      className={`fav-toggle-btn${conversation.starred ? ' is-favorite' : ''}`}
+                      disabled={starringIds.has(conversation.id)}
+                      onClick={() => handleToggleStar(conversation)}
+                      title={conversation.starred ? 'Remover dos favoritos' : 'Favoritar mensagem'}
+                      aria-label={conversation.starred ? 'Remover dos favoritos' : 'Favoritar mensagem'}
+                      aria-pressed={Boolean(conversation.starred)}
+                    >
+                      <Star size={16} strokeWidth={1.8} fill={conversation.starred ? 'currentColor' : 'none'} />
                     </button>
                   </td>
                   <td className="status-cell">
@@ -370,22 +484,46 @@ export default function MessageList({ conversations, currentUserId, baseUrl, int
                   <td>{senderName(conversation, currentUserId)}</td>
                   <td className="message-snippet">{conversation.last_message || '—'}</td>
                   <td className="pending-cell">{formatDate(conversationDate(conversation))}</td>
-                  <td className="actions-cell">
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-icon"
-                      title="Arquivar"
-                      aria-label="Arquivar mensagem"
-                      disabled={archiving === conversation.id}
-                      onClick={() => handleArchive(conversation)}
-                    >
-                      <Archive size={16} strokeWidth={1.8} />
-                    </button>
-                  </td>
+                  {canSendMessages && (
+                    <td className="actions-cell is-centered">
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-icon"
+                        title="Responder"
+                        aria-label="Responder mensagem"
+                        onClick={() => openAssist(conversation)}
+                      >
+                        <Reply size={16} strokeWidth={1.8} />
+                      </button>
+                      {archived ? (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-icon"
+                          title="Desarquivar"
+                          aria-label="Desarquivar mensagem"
+                          disabled={archiving === conversation.id}
+                          onClick={() => handleUnarchive(conversation)}
+                        >
+                          <ArchiveRestore size={16} strokeWidth={1.8} />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-icon"
+                          title="Arquivar"
+                          aria-label="Arquivar mensagem"
+                          disabled={archiving === conversation.id}
+                          onClick={() => handleArchive(conversation)}
+                        >
+                          <Archive size={16} strokeWidth={1.8} />
+                        </button>
+                      )}
+                    </td>
+                  )}
                 </tr>
                 {expanded && (
                   <tr className="message-detail-row">
-                    <td colSpan={7}>
+                    <td colSpan={canSendMessages ? 8 : 7}>
                       <div className="message-detail">
                         <div className="message-detail-actions">
                           <Link
@@ -452,6 +590,13 @@ export default function MessageList({ conversations, currentUserId, baseUrl, int
         </tbody>
       </table>
       </div>
+      {sorted.length > shown && (
+        <div className="load-more">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShown((n) => n + PAGE_SIZE)}>
+            Mostrar mais ({sorted.length - shown} restantes)
+          </button>
+        </div>
+      )}
 
       {archiveError && (
         <p className="alert alert-error" role="alert">
@@ -466,8 +611,11 @@ export default function MessageList({ conversations, currentUserId, baseUrl, int
           preventBackdropClose={Boolean(assist.text.trim())}
         >
           <p className="lede">
-            Escreva sua resposta e envie pelo Canvas. Se quiser, use &quot;Melhorar com IA&quot; para gerar uma resposta
-            do zero a partir da mensagem recebida ou para aprimorar e continuar o que você já escreveu.
+            {canSuggestReply
+              ? 'Escreva sua resposta e envie pelo Canvas. Se quiser, use "Melhorar com IA" para gerar uma resposta do zero a partir da mensagem recebida ou para aprimorar e continuar o que você já escreveu.'
+              : canUseMessageAI
+                ? 'Escreva sua resposta e envie pelo Canvas. Se quiser, use "Melhorar com IA" para corrigir e aprimorar o texto antes de enviar.'
+                : 'Escreva sua resposta e envie pelo Canvas.'}
           </p>
           <label className="compose-message-field">
             <span>Sua resposta</span>
@@ -486,7 +634,7 @@ export default function MessageList({ conversations, currentUserId, baseUrl, int
           )}
 
           <div className="compose-message-actions">
-            {integrations.length > 0 && (
+            {integrations.length > 0 && (canSuggestReply || canUseMessageAI) && (
               <>
             {integrations.length > 1 && (
               <select
@@ -504,7 +652,7 @@ export default function MessageList({ conversations, currentUserId, baseUrl, int
             <button
               type="button"
               className="btn btn-secondary btn-sm"
-              disabled={assist.generating}
+              disabled={assist.generating || (!canSuggestReply && !assist.text.trim())}
               onClick={handleGenerateSuggestion}
             >
               <Wand2 size={15} strokeWidth={1.8} />

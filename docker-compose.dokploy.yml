@@ -112,6 +112,8 @@ services:
       GOTRUE_SITE_URL: ${SITE_URL}
       GOTRUE_URI_ALLOW_LIST: ${ADDITIONAL_REDIRECT_URLS}
       GOTRUE_DISABLE_SIGNUP: ${DISABLE_SIGNUP}
+      # "Usar e-mail do Google" no Perfil (linkIdentity, ADR-0031).
+      GOTRUE_SECURITY_MANUAL_LINKING_ENABLED: "true"
 
       GOTRUE_JWT_ADMIN_ROLES: service_role
       GOTRUE_JWT_AUD: authenticated

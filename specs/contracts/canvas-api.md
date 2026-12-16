@@ -27,15 +27,14 @@ updated: 2026-11-19
 
 ## Paginação
 
-`fetchAllPages(client, url, params)` percorre o cabeçalho `Link` (`rel="next"`) até o fim
-e concatena os arrays. Todas as listas usam `per_page: 100`.
+`fetchAllPages(client, url, params, { maxPages })` percorre o cabeçalho `Link` (`rel="next"`) até o fim (ou até `maxPages`, quando informado — ex.: busca não filtrada da inbox) e concatena os arrays. Todas as listas usam `per_page: 100`.
 
 ## Métodos (agrupados por domínio)
 
 **Identidade/curso**: `getSelf`, `getCourse(courseId)`, `listCourses({ enrollmentType='teacher',
-enrollmentState='active' })` — sempre `include[]=favorites,needs_grading_count,total_students`. `listUserCourses()` junta os papéis `teacher`, `ta`, `designer`, `student`, `observer` (uma busca `enrollment_type` por papel; dedupe por `id`; marca `user_roles` com todos e `user_role` com o principal, prioridade nessa ordem; falha nos papéis que não `teacher` vira `[]`) — usado por `/courses` e `/mensagens`.
+enrollmentState='active' })` — sempre `include[]=favorites,needs_grading_count,total_students`. `listUserCourses()` / `listUserCoursesDetailed()` busca todos os cursos ativos em **uma única chamada** (`/courses` sem `enrollment_type`) e deriva `user_roles` e `user_role` a partir de `course.enrollments` na precedência `teacher > ta > designer > student > observer` (com fallback para buscas por papel se `enrollments` vier ausente) — usado por `/courses`, `/mensagens` e `/dashboard`.
 
-**Atividades/quiz**: `listAssignments(courseId)`, `getAssignment(courseId, assignmentId)`
+**Atividades/quiz**: `listAssignments(courseId, { include })` (`include: ['submission']` traz a submissão própria do aluno no endpoint `/api/canvas/courses/[courseId]/student-grades`), `getAssignment(courseId, assignmentId)`
 (única ação documentada que garante o campo `rubric`), `getQuiz(courseId, quizId)`,
 `createQuestion(courseId, quizId, payload)` (POST `.../questions`, a API de import de questões).
 
@@ -75,6 +74,8 @@ e `listMissingSubmissions()` (`GET /users/self/missing_submissions`, `include[]=
 mescladas por `deriveStudentTodoItems`; ver [ADR-0022](../decisions/0022-pendencias-do-aluno-todo-canvas.md).
 `listUserCoursesDetailed()` devolve `{ courses, roleErrors }` (papéis cuja busca falhou); `/api/canvas/courses` carimba `role_errors` em cada curso.
 
+**Notas (consolidação)**: `getMyCourseRole(courseId)` (`GET /courses/:id/enrollments?user_id=self`, `teacher` > `student` > outro), `listAssignmentGroups(courseId)` (`GET /courses/:id/assignment_groups`; cada grupo traz `group_weight` e `rules` = `{ drop_lowest, drop_highest, never_drop: [assignment_id] }`, `null`/vazio sem regra) e `getCourse` (`apply_assignment_group_weights`, pesos ativos no curso) e `listCourseSubmissions(courseId, { studentIds })` (`GET /courses/:id/students/submissions`, `student_ids[]=all|self`, `grouped` omitido = lista plana com `score`, `excused`, `workflow_state`). Assignment traz `post_to_sis`, `omit_from_final_grade`, `assignment_group_id`. `GET /courses/:id/users?include[]=enrollments` traz `enrollments[].grades.final_score` (nota final do Canvas, usada na conferência). Regras de pesos/descarte: [ADR-0032](../decisions/0032-pesos-e-descartes-nas-notas.md). Ver [course-grades.md](../capabilities/course-grades.md).
+
 **Favoritos**: `addCourseFavorite(courseId)`, `removeCourseFavorite(courseId)`.
 
 **Analytics (engajamento)**: `getStudentSummaries(courseId)` (uma linha por aluno, curso
@@ -107,3 +108,5 @@ inteiro; 404/403 = conta sem Analytics), `getStudentAssignmentAnalytics(courseId
   [messages.md](../capabilities/messages.md) · [student-engagement.md](../capabilities/student-engagement.md) ·
   [peer-review-distribution.md](../capabilities/peer-review-distribution.md) ·
   [peer-review-grading.md](../capabilities/peer-review-grading.md)
+
+- **E-mail no login** ([ADR-0031](../decisions/0031-email-da-conta-canvas.md)): `getSelfProfile` → `GET /users/self/profile` (`primary_email`); `/users/self` não o traz. Com "Enforce Scopes", incluir `url:GET|/api/v1/users/:user_id/profile`.

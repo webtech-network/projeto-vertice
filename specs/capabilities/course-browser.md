@@ -12,6 +12,9 @@ updated: 2026-11-19
 
 ## Comportamento
 
+- **Papel é por curso**: a coluna "Meu papel" e o filtro "Papel" descrevem o papel **em cada
+  curso**; a visão (aluno ou professor) só muda ao abrir um curso
+  ([course-roles.md](course-roles.md)), nunca o resto do site.
 - `courses/page.jsx` (Server) → `CourseBrowser.jsx`. Default mostra **só favoritos**
   (`is_favorite`, via `include[]=favorites` em `listCourses`); cai para "Todos" apenas quando
   a conta não tem nenhum favorito — default de produto intencional.

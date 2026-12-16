@@ -84,7 +84,7 @@ export default function GoogleConnection() {
         <div className="github-connection-status">
           {connection.photoLink && (
             // eslint-disable-next-line @next/next/no-img-element -- external Google-hosted avatar, not a local asset
-            <img src={connection.photoLink} alt="" className="github-avatar" width={40} height={40} />
+            <img src={connection.photoLink} alt="" className="github-avatar" width={40} height={40} loading="lazy" decoding="async" />
           )}
           <div>
             <span className="card-title">{connection.name || connection.email}</span>

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireCanvasIntegration } from '@/lib/canvasIntegration';
+import { requireRole } from '@/lib/roles/guard';
 import { gradeSubmissionWithRubric } from '@/lib/canvasClient';
 
 // Body is already Canvas-shaped (`{ rubric_assessment?, submission, comment? }`)
@@ -13,13 +13,9 @@ import { gradeSubmissionWithRubric } from '@/lib/canvasClient';
 // rubric — RubricGrader.jsx's no-rubric fallback ("Nota" column only) sends
 // just `submission` (+ an optional comment).
 export async function PUT(request, { params }) {
-  const { user, canvas } = await requireCanvasIntegration();
-  if (!user) return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
-  if (!canvas) {
-    return NextResponse.json({ error: 'Canvas não conectado. Conecte sua conta em /perfil.' }, { status: 409 });
-  }
-
   const { courseId, assignmentId, userId } = await params;
+  const { canvas, error } = await requireRole(request, { action: 'editQuizzes', courseId });
+  if (error) return error;
   const payload = await request.json().catch(() => null);
   if (!payload || typeof payload !== 'object' || !payload.submission) {
     return NextResponse.json({ error: 'Payload de avaliação inválido.' }, { status: 400 });

@@ -4,7 +4,7 @@ import { QueryClient } from '@tanstack/react-query';
 
 // `buster` do cache persistido: incremente quando o formato de algum payload
 // cacheado mudar, para descartar o cache antigo de todo mundo no próximo load.
-export const CACHE_SCHEMA_VERSION = '1';
+export const CACHE_SCHEMA_VERSION = '5';
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -21,8 +21,8 @@ export const PERSIST_MAX_AGE = 20 * 24 * HOUR;
 // diferentes: quem só precisa de nomes usa `stable`; quem exibe contadores
 // (needs_grading_count, mensagens, notas) usa `volatile`/`live`.
 export const STALE = {
-  live: 30 * 1000,
-  volatile: 2 * MINUTE,
+  live: 60 * 1000,
+  volatile: 3 * MINUTE,
   stable: 12 * HOUR,
 };
 

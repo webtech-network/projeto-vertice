@@ -1,6 +1,19 @@
 {
   "bundles": [
     {
+      "id": "admin",
+      "keywords": ["administração", "administracao", "administrador", "admin", "bloquear conta", "smtp", "e-mail do sistema", "comunicado"],
+      "files": [
+        "platform/auth-and-session.md",
+        "contracts/supabase-schema.md",
+        "capabilities/administracao.md",
+        "capabilities/admin-email.md",
+        "capabilities/admin-mensagens.md",
+        "decisions/0030-administracao-contas-e-bloqueio.md"
+      ],
+      "note": "Seção de Administração: usuários, SMTP e comunicados"
+    },
+    {
       "id": "canvas-courses",
       "keywords": ["curso", "cursos", "favorito", "favoritos", "pendência", "pendências", "needs_grading", "browser", "atividades", "course", "workspace do curso", "aba"],
       "files": [
@@ -9,6 +22,7 @@
         "capabilities/course-browser.md",
         "capabilities/pendencias.md",
         "capabilities/course-workspace.md",
+        "capabilities/course-grades.md",
         "capabilities/atividades.md"
       ],
       "note": "Navegação de cursos, pendências e lista de atividades"
@@ -28,12 +42,14 @@
     },
     {
       "id": "canvas-grading",
-      "keywords": ["rubrica", "corrigir", "correção", "grade", "nota", "rubric", "submission", "grupo", "group_grading", "aluno"],
+      "keywords": ["rubrica", "corrigir", "correção", "grade", "nota", "notas", "consolidação de notas", "peso", "pesos", "descarte", "descartar", "menor nota", "boletim", "rubric", "submission", "grupo", "group_grading", "aluno"],
       "files": [
         "platform/canvas-integration.md",
         "contracts/canvas-api.md",
         "capabilities/rubric-grading.md",
-        "capabilities/student-engagement.md"
+        "capabilities/course-grades.md",
+        "capabilities/student-engagement.md",
+        "decisions/0032-pesos-e-descartes-nas-notas.md"
       ],
       "note": "Correção com rubrica, notas e situação dos alunos"
     },

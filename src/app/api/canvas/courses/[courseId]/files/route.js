@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireCanvasIntegration } from '@/lib/canvasIntegration';
+import { requireRole } from '@/lib/roles/guard';
 import { listCourseFiles } from '@/lib/canvasClient';
 
 // Backs CourseWorkspaceTabs.jsx's "Arquivos" tab — available to every course
@@ -14,13 +14,9 @@ import { listCourseFiles } from '@/lib/canvasClient';
 const FILES_FAILED_ERROR = 'Não foi possível carregar os arquivos agora. Tente novamente em instantes.';
 
 export async function GET(request, { params }) {
-  const { user, canvas } = await requireCanvasIntegration();
-  if (!user) return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
-  if (!canvas) {
-    return NextResponse.json({ error: 'Canvas não conectado. Conecte sua conta em /perfil.' }, { status: 409 });
-  }
-
   const { courseId } = await params;
+  const { canvas, error } = await requireRole(request, { action: 'viewCourses', courseId });
+  if (error) return error;
 
   try {
     const raw = await listCourseFiles(canvas.client, courseId);

@@ -1,6 +1,6 @@
 'use client';
 
-import { X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { useDroppable } from '@dnd-kit/core';
 import TaskCard from './TaskCard';
 import { groupTasksByProject } from '@/lib/tasks/grouping';
@@ -73,7 +73,6 @@ export default function KanbanColumn({
           <div
             className="kanban-column-body"
             onDoubleClick={handleBodyDoubleClick}
-            title="Duplo clique para criar uma tarefa neste estágio"
           >
             {groupByProject
               ? groupTasksByProject(tasks, projects).map(({ project, tasks: groupTasks }) => (
@@ -93,6 +92,16 @@ export default function KanbanColumn({
                 ))
               : tasks.map((task) => <TaskCard key={task.id} task={task} onSelect={onSelect} />)}
           </div>
+          <button
+            type="button"
+            className="kanban-add-card"
+            onClick={() => onCreate(status)}
+            aria-label={`Nova tarefa em ${label}`}
+          >
+            <Plus size={15} strokeWidth={1.8} aria-hidden="true" />
+            <span className="kanban-add-card-label">Nova tarefa</span>
+            <span className="kanban-add-card-hint">Duplo clique para criar</span>
+          </button>
         </>
       )}
     </div>

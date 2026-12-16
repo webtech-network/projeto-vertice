@@ -1,18 +1,13 @@
 import { NextResponse } from 'next/server';
-import { createSupabaseServerClient } from '@/lib/supabaseServerClient';
+import { requireRole } from '@/lib/roles/guard';
 import { getProvider } from '@/lib/aiProviders';
 import { getAiIntegration } from '@/lib/aiIntegrations';
 import { REPLY_SYSTEM_PROMPT } from '@/lib/aiProviders/replyPrompt';
 import { resolvePrompt } from '@/lib/promptResolution';
 
 export async function POST(request, { params }) {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
-  }
+  const { user, error } = await requireRole(request, { action: 'useAI', requireCanvas: false });
+  if (error) return error;
 
   const { id } = await params;
   const config = await getAiIntegration(user.id, id);

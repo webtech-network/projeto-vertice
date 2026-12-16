@@ -10,11 +10,15 @@ import {
   CircleCheckBig,
   CircleDashed,
   ExternalLink,
+  MessageSquare,
+  MessageSquarePlus,
   Shuffle,
   Scale,
 } from 'lucide-react';
 import StatusIcon from './StatusIcon';
 import SortIcon from './SortIcon';
+import { useRole } from './ViewRoleProvider';
+import { submissionCommentsUrl } from '@/lib/canvasLinks';
 
 function formatDueDate(iso) {
   if (!iso) return '—';
@@ -47,6 +51,24 @@ function descriptionToPlainText(html) {
     .join('\n\n');
 }
 
+// Nota do aluno numa atividade (visão de aluno): vem de `include[]=submission`.
+function formatGrade(assignment) {
+  const sub = assignment.submission;
+  if (sub?.excused) return 'Dispensado';
+  if (sub?.score == null) return '—';
+  const total = assignment.points_possible != null ? ` / ${formatPoints(assignment.points_possible)}` : '';
+  return `${formatPoints(sub.score)}${total}`;
+}
+
+// Corta (sem arredondar) em 2 casas decimais e tira zeros à direita:
+// 65.16666666666666 → "65,16"; 30 → "30".
+function formatPoints(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return String(value);
+  const truncated = Math.trunc(n * 100 + (n < 0 ? -1e-9 : 1e-9)) / 100;
+  return truncated.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+}
+
 const STATUS_FILTERS = [
   { key: 'published', label: 'Publicadas' },
   { key: 'unpublished', label: 'Não publicadas' },
@@ -62,16 +84,34 @@ const SORTERS = {
   points: (a) => a.points_possible ?? -1,
   dueDate: (a) => (a.due_at ? new Date(a.due_at).getTime() : -1),
   pending: (a) => a.needs_grading_count ?? 0,
+  grade: (a) => a.submission?.score ?? -1,
 };
 
 // Defaults to "Publicadas" — same convention as CourseBrowser.jsx's own
 // status filter (unpublished items usually aren't what a professor is
 // looking for on first load; "Todas" is still one click away).
-export default function AssignmentsTable({ courseId, assignments, focusNearest = false }) {
+export default function AssignmentsTable({
+  courseId,
+  assignments,
+  focusNearest = false,
+  baseUrl = '',
+  currentUserId = null,
+  onMessage,
+  onOpenGrades,
+}) {
+  const { isStudentView, role, can, rolesFeatureEnabled } = useRole(courseId);
   const [statusFilter, setStatusFilter] = useState('published');
   const focusedRef = useRef(false);
   const [expandedIds, setExpandedIds] = useState(() => new Set());
   const [sort, setSort] = useState({ key: null, direction: 'asc' });
+
+  const effectiveStatusFilter = isStudentView ? 'published' : statusFilter;
+  const showStudentGrade = isStudentView && (!rolesFeatureEnabled || (role === 'student' && can('viewGrades')));
+  const showSubmissionComment = showStudentGrade && Boolean(baseUrl && currentUserId);
+  const showStudentMessage = isStudentView && Boolean(onMessage);
+  const showActionsColumn = !isStudentView || showSubmissionComment || showStudentMessage;
+  const showSixthColumn = !isStudentView || showStudentGrade;
+  const colSpanCount = 5 + (showSixthColumn ? 1 : 0) + (showActionsColumn ? 1 : 0);
 
   function toggleExpanded(assignmentId) {
     setExpandedIds((prev) => {
@@ -87,11 +127,11 @@ export default function AssignmentsTable({ courseId, assignments, focusNearest =
 
   const filtered = useMemo(() => {
     return assignments.filter((assignment) => {
-      if (statusFilter === 'published' && !assignment.published) return false;
-      if (statusFilter === 'unpublished' && assignment.published) return false;
+      if (effectiveStatusFilter === 'published' && !assignment.published) return false;
+      if (effectiveStatusFilter === 'unpublished' && assignment.published) return false;
       return true;
     });
-  }, [assignments, statusFilter]);
+  }, [assignments, effectiveStatusFilter]);
 
   // Atividade com a data de entrega mais próxima de agora: a próxima a vencer;
   // sem nenhuma futura, a vencida mais recente. Usada quando se chega pelas
@@ -177,20 +217,22 @@ export default function AssignmentsTable({ courseId, assignments, focusNearest =
 
   return (
     <>
-      <div className="browser-controls">
-        <div className="segmented" role="group" aria-label="Filtrar por status de publicação">
-          {STATUS_FILTERS.map(({ key, label }) => (
-            <button
-              key={key}
-              type="button"
-              className={`segmented-btn${statusFilter === key ? ' active' : ''}`}
-              onClick={() => setStatusFilter(key)}
-            >
-              {label} ({key === 'all' ? assignments.length : key === 'published' ? publishedCount : unpublishedCount})
-            </button>
-          ))}
+      {!isStudentView && (
+        <div className="browser-controls">
+          <div className="segmented" role="group" aria-label="Filtrar por status de publicação">
+            {STATUS_FILTERS.map(({ key, label }) => (
+              <button
+                key={key}
+                type="button"
+                className={`segmented-btn${statusFilter === key ? ' active' : ''}`}
+                onClick={() => setStatusFilter(key)}
+              >
+                {label} ({key === 'all' ? assignments.length : key === 'published' ? publishedCount : unpublishedCount})
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {filtered.length === 0 ? (
         <p className="lede">Nenhuma atividade encontrada com esse filtro.</p>
@@ -215,31 +257,42 @@ export default function AssignmentsTable({ courseId, assignments, focusNearest =
                     <SortIcon direction={sort.key === 'name' ? sort.direction : null} />
                   </button>
                 </th>
-                <th aria-sort={sortAria('points')}>
+                <th className="th-center" aria-sort={sortAria('points')}>
                   <button type="button" className="th-sort-btn" onClick={() => toggleSort('points')}>
                     Valor
                     <SortIcon direction={sort.key === 'points' ? sort.direction : null} />
                   </button>
                 </th>
-                <th aria-sort={sortAria('dueDate')}>
+                <th className="th-center" aria-sort={sortAria('dueDate')}>
                   <button type="button" className="th-sort-btn" onClick={() => toggleSort('dueDate')}>
                     Data de entrega
                     <SortIcon direction={sort.key === 'dueDate' ? sort.direction : null} />
                   </button>
                 </th>
-                <th aria-sort={sortAria('pending')}>
-                  <button
-                    type="button"
-                    className="th-sort-btn"
-                    onClick={() => toggleSort('pending')}
-                    title="Pendências (a corrigir)"
-                  >
-                    <ClipboardCheck size={16} strokeWidth={1.8} className="col-icon" aria-hidden="true" />
-                    <span className="sr-only">Pendências (a corrigir)</span>
-                    <SortIcon direction={sort.key === 'pending' ? sort.direction : null} />
-                  </button>
-                </th>
-                <th>Ações</th>
+                {isStudentView ? (
+                  showStudentGrade ? (
+                    <th className="th-center" aria-sort={sortAria('grade')}>
+                      <button type="button" className="th-sort-btn" onClick={() => toggleSort('grade')}>
+                        Nota
+                        <SortIcon direction={sort.key === 'grade' ? sort.direction : null} />
+                      </button>
+                    </th>
+                  ) : null
+                ) : (
+                  <th className="th-center" aria-sort={sortAria('pending')}>
+                    <button
+                      type="button"
+                      className="th-sort-btn"
+                      onClick={() => toggleSort('pending')}
+                      title="Pendências (a corrigir)"
+                    >
+                      <ClipboardCheck size={16} strokeWidth={1.8} className="col-icon" aria-hidden="true" />
+                      <span className="sr-only">Pendências (a corrigir)</span>
+                      <SortIcon direction={sort.key === 'pending' ? sort.direction : null} />
+                    </button>
+                  </th>
+                )}
+                {showActionsColumn && <th className={`th-actions${isStudentView ? ' is-centered' : ''}`}>Ações</th>}
               </tr>
             </thead>
             <tbody>
@@ -247,7 +300,7 @@ export default function AssignmentsTable({ courseId, assignments, focusNearest =
               <Fragment key={group.key}>
               {group.label && (
                 <tr className="group-divider-row">
-                  <td colSpan={7}>{group.label}</td>
+                  <td colSpan={colSpanCount}>{group.label}</td>
                 </tr>
               )}
               {group.items.map((assignment) => {
@@ -302,71 +355,123 @@ export default function AssignmentsTable({ courseId, assignments, focusNearest =
                         </a>
                       </td>
                       <td className="pending-cell">
-                        {assignment.points_possible != null ? `${assignment.points_possible} pts` : '—'}
+                        {assignment.points_possible != null ? `${formatPoints(assignment.points_possible)} pts` : '—'}
                       </td>
                       <td className={`pending-cell${isPastDue(assignment.due_at) ? ' is-past-due' : ''}`}>
                         {formatDueDate(assignment.due_at)}
                       </td>
-                      <td className="pending-cell">
-                        {assignment.needs_grading_count ? (
-                          <span className="pending-badge has-pending">{assignment.needs_grading_count}</span>
-                        ) : null}
-                      </td>
-                      <td className="actions-cell">
-                        {/* Always shown — unlike quiz_id, whether an assignment has
-                            a rubric isn't known from this list response, so the
-                            grading page itself handles the "sem rubrica" case. */}
-                        <Link
-                          href={`/courses/${courseId}/assignments/${assignment.id}/grade`}
-                          className="btn btn-primary btn-icon"
-                          title="Correção de Atividade"
-                          aria-label="Correção de Atividade"
-                        >
-                          <ClipboardList size={18} strokeWidth={1.8} />
-                        </Link>
-                        {/* Only classic quizzes (assignment.quiz_id) can receive imported
-                            questions — New Quizzes (is_quiz_assignment) and regular
-                            assignments intentionally get no action here. */}
-                        {assignment.quiz_id && (
-                          <Link
-                            href={`/courses/${courseId}/quizzes/${assignment.quiz_id}/import`}
-                            className="btn btn-primary btn-icon"
-                            title="Importar questões"
-                            aria-label="Importar questões"
-                          >
-                            <ListPlus size={18} strokeWidth={1.8} />
-                          </Link>
-                        )}
-                        {/* Only assignments with peer review enabled — distributes
-                            reviewers across the course's groups (see
-                            specs/capabilities/peer-review-distribution.md). */}
-                        {assignment.peer_reviews && (
-                          <Link
-                            href={`/courses/${courseId}/assignments/${assignment.id}/peer-reviews`}
-                            className="btn btn-primary btn-icon"
-                            title="Distribuir avaliação por pares"
-                            aria-label="Distribuir avaliação por pares"
-                          >
-                            <Shuffle size={18} strokeWidth={1.8} />
-                          </Link>
-                        )}
-                        {/* Same condition — consolidates the peers' grades/comments
-                            into a final grade (specs/capabilities/peer-review-grading.md). */}
-                        {assignment.peer_reviews && (
-                          <Link
-                            href={`/courses/${courseId}/assignments/${assignment.id}/peer-grading`}
-                            className="btn btn-primary btn-icon"
-                            title="Consolidar avaliação por pares"
-                            aria-label="Consolidar avaliação por pares"
-                          >
-                            <Scale size={18} strokeWidth={1.8} />
-                          </Link>
-                        )}
-                      </td>
+{isStudentView ? (
+                        <>
+                          {showStudentGrade && (
+                            <td className="pending-cell">
+                              {onOpenGrades ? (
+                                <button
+                                  type="button"
+                                  className="grade-link"
+                                  title="Ver na aba Notas"
+                                  onClick={onOpenGrades}
+                                >
+                                  {formatGrade(assignment)}
+                                </button>
+                              ) : (
+                                formatGrade(assignment)
+                              )}
+                            </td>
+                          )}
+                          {showActionsColumn && (
+                            <td className="actions-cell is-centered">
+                              {/* Aluno não tem acesso à correção, importação nem pares: só comentar
+                                  (página de envio no Canvas) e mandar mensagem ao professor. */}
+                              {showSubmissionComment ? (
+                                <a
+                                  href={submissionCommentsUrl(baseUrl, courseId, assignment.id, currentUserId)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="btn btn-primary btn-icon"
+                                  title="Adicionar comentário no Canvas"
+                                  aria-label="Adicionar comentário no Canvas"
+                                >
+                                  <MessageSquare size={18} strokeWidth={1.8} />
+                                </a>
+                              ) : null}
+                              {showStudentMessage && (
+                                <button
+                                  type="button"
+                                  className="btn btn-primary btn-icon"
+                                  title="Mensagem ao professor"
+                                  aria-label="Mensagem ao professor"
+                                  onClick={() => onMessage(assignment)}
+                                >
+                                  <MessageSquarePlus size={18} strokeWidth={1.8} />
+                                </button>
+                              )}
+                            </td>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <td className="pending-cell">
+                            {assignment.needs_grading_count ? (
+                              <span className="pending-badge has-pending">{assignment.needs_grading_count}</span>
+                            ) : null}
+                          </td>
+                          <td className="actions-cell">
+                            {/* Always shown — unlike quiz_id, whether an assignment has
+                                a rubric isn't known from this list response, so the
+                                grading page itself handles the "sem rubrica" case. */}
+                            <Link
+                              href={`/courses/${courseId}/assignments/${assignment.id}/grade`}
+                              className="btn btn-primary btn-icon"
+                              title="Correção de Atividade"
+                              aria-label="Correção de Atividade"
+                            >
+                              <ClipboardList size={18} strokeWidth={1.8} />
+                            </Link>
+                            {/* Only classic quizzes (assignment.quiz_id) can receive imported
+                                questions — New Quizzes (is_quiz_assignment) and regular
+                                assignments intentionally get no action here. */}
+                            {assignment.quiz_id && (
+                              <Link
+                                href={`/courses/${courseId}/quizzes/${assignment.quiz_id}/import`}
+                                className="btn btn-primary btn-icon"
+                                title="Importar questões"
+                                aria-label="Importar questões"
+                              >
+                                <ListPlus size={18} strokeWidth={1.8} />
+                              </Link>
+                            )}
+                            {/* Only assignments with peer review enabled — distributes
+                                reviewers across the course's groups (see
+                                specs/capabilities/peer-review-distribution.md). */}
+                            {assignment.peer_reviews && (
+                              <Link
+                                href={`/courses/${courseId}/assignments/${assignment.id}/peer-reviews`}
+                                className="btn btn-primary btn-icon"
+                                title="Distribuir avaliação por pares"
+                                aria-label="Distribuir avaliação por pares"
+                              >
+                                <Shuffle size={18} strokeWidth={1.8} />
+                              </Link>
+                            )}
+                            {/* Same condition — consolidates the peers' grades/comments
+                                into a final grade (specs/capabilities/peer-review-grading.md). */}
+                            {assignment.peer_reviews && (
+                              <Link
+                                href={`/courses/${courseId}/assignments/${assignment.id}/peer-grading`}
+                                className="btn btn-primary btn-icon"
+                                title="Consolidar avaliação por pares"
+                                aria-label="Consolidar avaliação por pares"
+                              >
+                                <Scale size={18} strokeWidth={1.8} />
+                              </Link>
+                            )}
+                          </td>
+                        </>
+                      )}
                     </tr>
                     {expanded && (
                       <tr className="message-detail-row">
-                        <td colSpan={7}>
+                        <td colSpan={colSpanCount}>
                           <div className="message-detail">
                             {assignment.description ? (
                               <p className="message-detail-text">{descriptionToPlainText(assignment.description)}</p>
@@ -390,12 +495,25 @@ export default function AssignmentsTable({ courseId, assignments, focusNearest =
             <li>
               <CircleCheckBig size={14} strokeWidth={1.8} aria-hidden="true" style={{ color: 'var(--ok)' }} /> Publicado
             </li>
-            <li>
-              <CircleDashed size={14} strokeWidth={1.8} aria-hidden="true" /> Não publicado
-            </li>
-            <li>
-              <ClipboardCheck size={14} strokeWidth={1.8} aria-hidden="true" /> Pendências (a corrigir)
-            </li>
+            {isStudentView ? (
+              <>
+                <li>
+                  <MessageSquare size={14} strokeWidth={1.8} aria-hidden="true" /> Adicionar comentário no Canvas
+                </li>
+                <li>
+                  <MessageSquarePlus size={14} strokeWidth={1.8} aria-hidden="true" /> Mensagem ao professor
+                </li>
+              </>
+            ) : (
+              <>
+                <li>
+                  <CircleDashed size={14} strokeWidth={1.8} aria-hidden="true" /> Não publicado
+                </li>
+                <li>
+                  <ClipboardCheck size={14} strokeWidth={1.8} aria-hidden="true" /> Pendências (a corrigir)
+                </li>
+              </>
+            )}
           </ul>
         </>
       )}

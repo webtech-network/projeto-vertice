@@ -32,7 +32,10 @@ export default function CanvasConnection() {
         const response = await fetch('/api/canvas/status');
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Falha ao consultar a conexão com o Canvas.');
-        if (!cancelled) setStatus(data);
+        if (!cancelled) {
+          setStatus(data);
+          if (data.tokenInvalid) setError('O token do Canvas expirou ou foi revogado. Reconecte sua conta.');
+        }
       } catch (err) {
         if (!cancelled) setError(err.message);
       } finally {
@@ -72,7 +75,7 @@ export default function CanvasConnection() {
         <div className="github-connection-status">
           {status.avatarUrl && (
             // eslint-disable-next-line @next/next/no-img-element -- avatar hospedado pelo Canvas da instituição, não um asset local
-            <img src={status.avatarUrl} alt="" className="github-avatar" width={40} height={40} />
+            <img src={status.avatarUrl} alt="" className="github-avatar" width={40} height={40} loading="lazy" decoding="async" />
           )}
           <div>
             <span className="card-title">{status.displayName || 'Conta do Canvas'}</span>

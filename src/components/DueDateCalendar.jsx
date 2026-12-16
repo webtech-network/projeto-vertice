@@ -1,8 +1,19 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { buildCalendarMonth } from '@/lib/dashboard';
+import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { ChevronLeft, ChevronRight, Settings } from 'lucide-react';
+import {
+  buildCalendarMonth,
+  classifyCanvasAssignmentLevel,
+  classifyTaskLevel,
+  DEFAULT_POINT_THRESHOLDS,
+} from '@/lib/dashboard';
+import { getStoredPointThresholds, setStoredPointThresholds } from '@/lib/calendarPreferences';
+import { fetchActiveProjects, fetchActiveTasks, localDataKeys } from '@/lib/query/localData';
+import { useWorkspaceScope } from './WorkspaceScopeProvider';
+import { BASE_WORKSPACE_ID } from '@/lib/workspaces/workspacesRepo';
+import { applyFilters, EMPTY_FILTERS } from '@/lib/tasks/filters';
 
 const WEEKDAY_LABELS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const MONTH_LABELS = [
@@ -19,50 +30,219 @@ const MONTH_LABELS = [
   'Novembro',
   'Dezembro',
 ];
+const EMPTY = [];
 
 function isSameDate(a, b) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
-// Received items carry `dueAt` as an ISO string (from the API response or
-// the IndexedDB cache) — re-hydrated into Date objects here so
-// buildCalendarMonth (shared with the API route) can do its date math.
-function toDateItems(items) {
-  return (items || []).map((i) => ({ ...i, dueAt: new Date(i.dueAt) }));
+function parseTaskDueDate(dueDate) {
+  if (!dueDate) return null;
+  // `dueDate` no app é `YYYY-MM-DD`: cria Date local no meio do dia para evitar drift de fuso.
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dueDate));
+  if (match) {
+    return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12, 0, 0);
+  }
+  const parsed = new Date(dueDate);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-export default function DueDateCalendar({ items, loading }) {
-  const today = useMemo(() => new Date(), []);
-  const [cursor, setCursor] = useState(() => ({ year: today.getFullYear(), month: today.getMonth() }));
-  const [selectedDay, setSelectedDay] = useState(null);
+export default function DueDateCalendar({
+  items,
+  loading,
+  selectedDate,
+  onSelectDate,
+  onSelectedItemsChange,
+}) {
+  const [today, setToday] = useState(null);
+  const [cursor, setCursor] = useState(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  });
+  const [thresholds, setThresholds] = useState(DEFAULT_POINT_THRESHOLDS);
+  const [showSettings, setShowSettings] = useState(false);
+  const [draftLowMax, setDraftLowMax] = useState(String(DEFAULT_POINT_THRESHOLDS.lowMax));
+  const [draftHighMin, setDraftHighMin] = useState(String(DEFAULT_POINT_THRESHOLDS.highMin));
 
-  const dueDateItems = useMemo(() => toDateItems(items), [items]);
-  const { weeks } = useMemo(() => buildCalendarMonth(dueDateItems, cursor), [dueDateItems, cursor]);
+  const { activeWorkspaceId, getVisibleResourceIds } = useWorkspaceScope();
+  const tasksQuery = useQuery({ queryKey: localDataKeys.tasks, queryFn: fetchActiveTasks, staleTime: 0 });
+  const projectsQuery = useQuery({ queryKey: localDataKeys.projects, queryFn: fetchActiveProjects, staleTime: 0 });
+
+  useEffect(() => {
+    const now = new Date();
+    setToday(now);
+    setCursor({ year: now.getFullYear(), month: now.getMonth() });
+    const stored = getStoredPointThresholds();
+    setThresholds(stored);
+    setDraftLowMax(String(stored.lowMax));
+    setDraftHighMin(String(stored.highMin));
+  }, []);
+
+  const canvasItems = useMemo(() => {
+    return (items || [])
+      .map((item) => {
+        const dueAt = new Date(item.dueAt);
+        if (Number.isNaN(dueAt.getTime())) return null;
+        const classification = classifyCanvasAssignmentLevel(item, thresholds);
+        return {
+          ...item,
+          dueAt,
+          source: 'canvas',
+          priorityLevel: classification.level,
+          isQuiz: classification.isQuiz,
+          convertedQuiz: classification.convertedQuiz,
+          pointsPossible: classification.pointsPossible,
+        };
+      })
+      .filter(Boolean);
+  }, [items, thresholds]);
+
+  const taskItems = useMemo(() => {
+    const rawTasks = tasksQuery.data ?? EMPTY;
+    const projects = projectsQuery.data ?? EMPTY;
+    const scope =
+      activeWorkspaceId === BASE_WORKSPACE_ID
+        ? null
+        : {
+            visibleProjectIds: getVisibleResourceIds('project'),
+            visibleCourseIds: getVisibleResourceIds('course'),
+          };
+    const scopedTasks = applyFilters(rawTasks, EMPTY_FILTERS, projects, scope);
+    const projectById = new Map(projects.map((p) => [p.id, p]));
+
+    return scopedTasks
+      .filter((t) => t.status !== 'DONE' && t.dueDate)
+      .map((t) => {
+        const dueAt = parseTaskDueDate(t.dueDate);
+        if (!dueAt) return null;
+        const project = t.projectId ? projectById.get(t.projectId) : null;
+        return {
+          id: t.id,
+          name: t.title,
+          dueAt,
+          source: 'task',
+          status: t.status,
+          projectName: project?.name ?? null,
+          important: Boolean(t.priority?.important),
+          urgent: Boolean(t.priority?.urgent),
+          priorityLevel: classifyTaskLevel(t),
+        };
+      })
+      .filter(Boolean);
+  }, [tasksQuery.data, projectsQuery.data, activeWorkspaceId, getVisibleResourceIds]);
+
+  const combinedItems = useMemo(() => [...canvasItems, ...taskItems], [canvasItems, taskItems]);
+  const { weeks } = useMemo(() => buildCalendarMonth(combinedItems, cursor), [combinedItems, cursor]);
+
+  const selectedDayItems = useMemo(() => {
+    if (!selectedDate) return EMPTY;
+    for (const week of weeks) {
+      for (const day of week) {
+        if (day && isSameDate(day.date, selectedDate)) return day.items;
+      }
+    }
+    return combinedItems.filter((i) => isSameDate(i.dueAt, selectedDate));
+  }, [weeks, selectedDate, combinedItems]);
+
+  useEffect(() => {
+    onSelectedItemsChange?.(selectedDayItems);
+  }, [selectedDayItems, onSelectedItemsChange]);
 
   function goPrevMonth() {
     setCursor(({ year, month }) => (month === 0 ? { year: year - 1, month: 11 } : { year, month: month - 1 }));
-    setSelectedDay(null);
   }
+
   function goNextMonth() {
     setCursor(({ year, month }) => (month === 11 ? { year: year + 1, month: 0 } : { year, month: month + 1 }));
-    setSelectedDay(null);
+  }
+
+  function handleSaveThresholds(e) {
+    e.preventDefault();
+    const saved = setStoredPointThresholds({
+      lowMax: draftLowMax,
+      mediumMax: draftHighMin,
+      highMin: draftHighMin,
+    });
+    setThresholds(saved);
+    setDraftLowMax(String(saved.lowMax));
+    setDraftHighMin(String(saved.highMin));
+    setShowSettings(false);
+  }
+
+  function handleResetThresholds() {
+    const saved = setStoredPointThresholds(DEFAULT_POINT_THRESHOLDS);
+    setThresholds(saved);
+    setDraftLowMax(String(saved.lowMax));
+    setDraftHighMin(String(saved.highMin));
+    setShowSettings(false);
   }
 
   return (
     <section className="dashboard-card">
       <div className="calendar-nav">
-        <button type="button" className="btn btn-ghost btn-sm" onClick={goPrevMonth} aria-label="Mês anterior">
-          <ChevronLeft size={16} strokeWidth={2} />
-        </button>
-        <strong>
-          {MONTH_LABELS[cursor.month]} {cursor.year}
-        </strong>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={goNextMonth} aria-label="Próximo mês">
-          <ChevronRight size={16} strokeWidth={2} />
+        <div className="calendar-nav-controls">
+          <button type="button" className="btn btn-ghost btn-sm" onClick={goPrevMonth} aria-label="Mês anterior">
+            <ChevronLeft size={16} strokeWidth={2} />
+          </button>
+          <strong>
+            {MONTH_LABELS[cursor.month]} {cursor.year}
+          </strong>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={goNextMonth} aria-label="Próximo mês">
+            <ChevronRight size={16} strokeWidth={2} />
+          </button>
+        </div>
+
+        <button
+          type="button"
+          className={`btn btn-ghost btn-sm calendar-nav-settings${showSettings ? ' active' : ''}`}
+          onClick={() => setShowSettings((v) => !v)}
+          title="Configurar prioridade por pontos do Canvas"
+          aria-label="Configurar prioridade por pontos do Canvas"
+          aria-expanded={showSettings}
+        >
+          <Settings size={15} strokeWidth={1.8} />
         </button>
       </div>
 
-      {loading ? (
+      {showSettings && (
+        <form className="calendar-settings-panel" onSubmit={handleSaveThresholds}>
+          <p className="field-note" style={{ margin: 0 }}>
+            Prioridade das atividades do Canvas por pontuação (quizzes de 100 pts seguem como média):
+          </p>
+          <div className="calendar-settings-fields">
+            <label className="calendar-settings-field">
+              <span>Baixa até (pts)</span>
+              <input
+                type="number"
+                min="0"
+                step="0.5"
+                value={draftLowMax}
+                onChange={(e) => setDraftLowMax(e.target.value)}
+              />
+            </label>
+            <label className="calendar-settings-field">
+              <span>Alta a partir de (pts)</span>
+              <input
+                type="number"
+                min="0.5"
+                step="0.5"
+                value={draftHighMin}
+                onChange={(e) => setDraftHighMin(e.target.value)}
+              />
+            </label>
+          </div>
+          <div className="calendar-settings-actions">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={handleResetThresholds}>
+              Padrão (2 / 8)
+            </button>
+            <button type="submit" className="btn btn-primary btn-sm">
+              Aplicar
+            </button>
+          </div>
+        </form>
+      )}
+
+      {loading && combinedItems.length === 0 ? (
         <p className="lede">Carregando calendário…</p>
       ) : (
         <>
@@ -81,11 +261,28 @@ export default function DueDateCalendar({ items, loading }) {
                     type="button"
                     key={di}
                     className={`calendar-cell${day.items.length ? ' has-items' : ''}${
-                      isSameDate(day.date, today) ? ' is-today' : ''
-                    }${selectedDay && isSameDate(selectedDay.date, day.date) ? ' is-selected' : ''}`}
-                    onClick={() => setSelectedDay(day.items.length ? day : null)}
+                      today && isSameDate(day.date, today) ? ' is-today' : ''
+                    }${selectedDate && isSameDate(selectedDate, day.date) ? ' is-selected' : ''}`}
+                    aria-label={`${day.date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long' })}${
+                      day.items.length ? ` — ${day.items.length} ${day.items.length === 1 ? 'item' : 'itens'}` : ''
+                    }`}
+                    aria-pressed={Boolean(selectedDate && isSameDate(selectedDate, day.date))}
+                    aria-current={today && isSameDate(day.date, today) ? 'date' : undefined}
+                    onClick={() => onSelectDate?.(day.date)}
                   >
-                    {day.date.getDate()}
+                    <span className="calendar-cell-number">{day.date.getDate()}</span>
+                    {day.items.length > 0 && (
+                      <span className="calendar-dots" aria-hidden="true">
+                        {day.items.slice(0, 4).map((item, idx) => (
+                          <span
+                            key={`${item.source}-${item.id}-${idx}`}
+                            className={`calendar-dot calendar-dot--${item.priorityLevel}${
+                              item.submitted ? ' calendar-dot--submitted' : ''
+                            }`}
+                          />
+                        ))}
+                      </span>
+                    )}
                   </button>
                 ) : (
                   <span key={di} className="calendar-cell calendar-cell-blank" />
@@ -94,17 +291,24 @@ export default function DueDateCalendar({ items, loading }) {
             </div>
           ))}
 
-          {selectedDay && selectedDay.items.length > 0 && (
-            <ul className="card-list calendar-day-items">
-              {selectedDay.items.map((item) => (
-                <li key={item.id}>
-                  <a href={item.htmlUrl} target="_blank" rel="noopener noreferrer" className="card-link">
-                    <span className="card-title">{item.name}</span>
-                    <span className="card-meta">{item.courseName}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
+          <div className="calendar-legend" aria-label="Legenda de prioridades">
+            <span className="calendar-legend-item">
+              <span className="calendar-dot calendar-dot--low" aria-hidden="true" />
+              Baixa (≤ {thresholds.lowMax} pts)
+            </span>
+            <span className="calendar-legend-item">
+              <span className="calendar-dot calendar-dot--medium" aria-hidden="true" />
+              Média (&gt; {thresholds.lowMax} e &lt; {thresholds.highMin} pts / Quiz)
+            </span>
+            <span className="calendar-legend-item">
+              <span className="calendar-dot calendar-dot--high" aria-hidden="true" />
+              Alta (≥ {thresholds.highMin} pts)
+            </span>
+          </div>
+          {loading && (
+            <p className="field-note" role="status" style={{ marginTop: '0.5rem', marginBottom: 0 }}>
+              Sincronizando atividades do Canvas…
+            </p>
           )}
         </>
       )}

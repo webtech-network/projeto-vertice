@@ -6,6 +6,7 @@ import { Wand2, Send } from 'lucide-react';
 import { getCustomPrompt } from '@/lib/customPrompts';
 import Modal from './Modal';
 import { invalidateAfterMessaging } from '@/lib/query/invalidation';
+import { useRole } from './ViewRoleProvider';
 
 // Single-student sibling of ComposeMessage.jsx (which sends to every active
 // student in the course) — opened from StudentReport.jsx's "Enviar mensagem
@@ -16,7 +17,8 @@ import { invalidateAfterMessaging } from '@/lib/query/invalidation';
 // typed," with no reply framing to invent. `preventBackdropClose` (see
 // Modal.jsx) guards the draft the same way MessageList.jsx's AI reply modal
 // does, once there's text worth losing.
-export default function StudentMessageModal({ student, courseId, integrations = [], onClose }) {
+export default function StudentMessageModal({ student, courseId, integrations = [], canUseMessageAI = true, onClose }) {
+  const { role } = useRole(courseId);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [integrationId, setIntegrationId] = useState(
@@ -37,7 +39,12 @@ export default function StudentMessageModal({ student, courseId, integrations = 
       const response = await fetch(`/api/ai/integrations/${integrationId}/improve-message`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: body, customPromptText: custom?.text, customPromptMode: custom?.mode }),
+        body: JSON.stringify({
+          text: body,
+          customPromptText: custom?.text,
+          customPromptMode: custom?.mode,
+          roleContext: role,
+        }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Falha ao melhorar a mensagem.');
@@ -98,7 +105,7 @@ export default function StudentMessageModal({ student, courseId, integrations = 
         />
       </label>
 
-      {integrations.length === 0 ? (
+      {canUseMessageAI && (integrations.length === 0 ? (
         <p className="lede">
           Configure uma integração de IA em <Link href="/perfil">seu perfil</Link> para melhorar a mensagem com IA.
         </p>
@@ -127,7 +134,7 @@ export default function StudentMessageModal({ student, courseId, integrations = 
             {improving ? 'Melhorando…' : 'Melhorar com IA'}
           </button>
         </div>
-      )}
+      ))}
 
       {improveError && (
         <p className="alert alert-error" role="alert">

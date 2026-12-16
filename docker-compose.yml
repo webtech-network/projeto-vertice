@@ -52,6 +52,7 @@ services:
         NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
         NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
         NEXT_PUBLIC_PASSKEYS_ENABLED: ${NEXT_PUBLIC_PASSKEYS_ENABLED:-false}
+        NEXT_PUBLIC_ROLES_ENABLED: ${NEXT_PUBLIC_ROLES_ENABLED:-false}
     restart: unless-stopped
     env_file: ./.env
     environment:
@@ -59,6 +60,7 @@ services:
       # supabaseAdminClient.js) usam a rede interna do Compose em vez da URL
       # pública do Kong — ver src/lib/supabaseUrl.js.
       SUPABASE_INTERNAL_URL: http://kong:8000
+      ROLES_ENABLED: ${ROLES_ENABLED:-${NEXT_PUBLIC_ROLES_ENABLED:-false}}
     depends_on:
       kong:
         condition: service_healthy

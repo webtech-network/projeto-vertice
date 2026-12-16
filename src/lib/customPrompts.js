@@ -1,23 +1,34 @@
 import { createSupabaseBrowserClient } from '@/lib/supabaseBrowserClient';
 import { SYSTEM_PROMPT } from './aiProviders/shared';
 import { REPLY_SYSTEM_PROMPT } from './aiProviders/replyPrompt';
-import { IMPROVE_SYSTEM_PROMPT } from './aiProviders/improvePrompt';
+import { IMPROVE_SYSTEM_PROMPT, STUDENT_IMPROVE_SYSTEM_PROMPT } from './aiProviders/improvePrompt';
 import { STUDENT_ANALYSIS_SYSTEM_PROMPT } from './aiProviders/studentAnalysisPrompt';
 
 // One entry per AI-backed capability in the app — `key` must match what the
 // trigger components (QuestionGenerator, MessageList, ComposeMessage,
-// StudentEngagementDashboard) send as `customPromptText`/`customPromptMode`
-// in their POST bodies, and what the AI routes read from the request body.
-// `defaultPrompt` is
-// imported only for display/preview purposes here (PromptCustomizer shows
-// it read-only) — the actual default used at generation time still lives in
-// each route, resolved server-side.
+// StudentMessageModal, StudentEngagementDashboard) send as
+// `customPromptText`/`customPromptMode` in their POST bodies, and what the AI
+// routes read from the request body. `defaultPrompt` is imported only for
+// display/preview purposes here (PromptCustomizer shows it read-only) — the
+// actual default used at generation time still lives in each route, resolved
+// server-side.
 export const CAPABILITIES = [
-  { key: 'generateQuestions', label: 'Geração de questões', defaultPrompt: SYSTEM_PROMPT },
-  { key: 'suggestReply', label: 'Sugestão de resposta', defaultPrompt: REPLY_SYSTEM_PROMPT },
-  { key: 'improveMessage', label: 'Melhoria de mensagem', defaultPrompt: IMPROVE_SYSTEM_PROMPT },
-  { key: 'analyzeStudent', label: 'Análise da situação do aluno', defaultPrompt: STUDENT_ANALYSIS_SYSTEM_PROMPT },
+  { key: 'generateQuestions', label: 'Geração de questões', defaultPrompt: SYSTEM_PROMPT, requiredAction: 'useAI' },
+  { key: 'suggestReply', label: 'Sugestão de resposta', defaultPrompt: REPLY_SYSTEM_PROMPT, requiredAction: 'useAI' },
+  { key: 'improveMessage', label: 'Melhoria de mensagem', defaultPrompt: IMPROVE_SYSTEM_PROMPT, requiredAction: 'useMessageAI' },
+  { key: 'analyzeStudent', label: 'Análise da situação do aluno', defaultPrompt: STUDENT_ANALYSIS_SYSTEM_PROMPT, requiredAction: 'useAI' },
 ];
+
+export function getCapabilitiesForRole({ can, isStudent = false } = {}) {
+  return CAPABILITIES
+    .filter((cap) => (typeof can === 'function' ? can(cap.requiredAction) : true))
+    .map((cap) => {
+      if (cap.key === 'improveMessage' && isStudent) {
+        return { ...cap, defaultPrompt: STUDENT_IMPROVE_SYSTEM_PROMPT };
+      }
+      return cap;
+    });
+}
 
 // Exportado — reaproveitado por PromptCustomizer.jsx pra mapear linhas cruas
 // que chegam via Realtime (useRealtimeTable), sem duplicar este mapeamento.

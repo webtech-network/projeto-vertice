@@ -9,19 +9,21 @@ import {
   Eraser,
   Send,
 } from 'lucide-react';
-import { requireCanvasIntegration } from '@/lib/canvasIntegration';
+import { requireRole } from '@/lib/roles/guard';
 import { getCourse, getAssignment, listSubmissions } from '@/lib/canvasClient';
 import CanvasNotConnected from '@/components/CanvasNotConnected';
 import BackButton from '@/components/BackButton';
 import ContextBanner from '@/components/ContextBanner';
 import RubricGrader from '@/components/RubricGrader';
 import InfoHint from '@/components/InfoHint';
+import TeacherOnlyGuard from '@/components/TeacherOnlyGuard';
 
 export default async function GradeAssignmentPage({ params }) {
   const { courseId, assignmentId } = await params;
-  const { user, canvas } = await requireCanvasIntegration();
+  const { user, canvas, error } = await requireRole(null, { action: 'editQuizzes', courseId });
   if (!user) return null;
   if (!canvas) return <CanvasNotConnected />;
+  if (error) return <TeacherOnlyGuard courseId={courseId} />;
 
   const client = canvas.client;
 
@@ -50,7 +52,8 @@ export default async function GradeAssignmentPage({ params }) {
   const speedGraderUrl = `${canvas.baseUrl}/courses/${courseId}/gradebook/speed_grader?assignment_id=${assignmentId}`;
 
   return (
-    <main className="page">
+    <TeacherOnlyGuard courseId={courseId}>
+      <main className="page">
       <BackButton
         fallbackHref={`/courses/${courseId}?tab=atividades`}
         backTo={['/courses', `/courses/${courseId}`]}
@@ -122,6 +125,7 @@ export default async function GradeAssignmentPage({ params }) {
         submissions={submissions}
         groupAssignment={isGroupAssignment}
       />
-    </main>
+      </main>
+    </TeacherOnlyGuard>
   );
 }

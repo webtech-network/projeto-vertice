@@ -1,18 +1,19 @@
 import { NextResponse } from 'next/server';
-import { requireCanvasIntegration } from '@/lib/canvasIntegration';
-import { getConversation, archiveConversation, replyToConversation } from '@/lib/canvasClient';
-
-const NOT_CONNECTED = NextResponse.json(
-  { error: 'Canvas não conectado. Conecte sua conta em /perfil.' },
-  { status: 409 },
-);
+import { requireRole } from '@/lib/roles/guard';
+import { conversationUpdatePlan } from '@/lib/messagesRules';
+import {
+  getConversation,
+  archiveConversation,
+  unarchiveConversation,
+  setConversationStarred,
+  replyToConversation,
+} from '@/lib/canvasClient';
 
 // Backs the "expand row" thread view on the messages screens — fetched only
 // when a row is actually expanded, not eagerly for every conversation.
 export async function GET(request, { params }) {
-  const { user, canvas } = await requireCanvasIntegration();
-  if (!user) return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
-  if (!canvas) return NOT_CONNECTED;
+  const { canvas, error } = await requireRole(request, { action: 'viewMessages' });
+  if (error) return error;
 
   const { conversationId } = await params;
 
@@ -24,13 +25,35 @@ export async function GET(request, { params }) {
   }
 }
 
-// Backs the "Arquivar" button on the expanded-row action bar.
+// Backs the "Arquivar" button and the star ("Favoritar") on each message row.
+// Body `{ starred: boolean }` favorita/desfavorita (qualquer papel que vê
+// mensagens); `{ archived: false }` desarquiva; sem corpo, arquiva (os dois
+// exigem poder enviar mensagens).
 export async function PUT(request, { params }) {
-  const { user, canvas } = await requireCanvasIntegration();
-  if (!user) return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
-  if (!canvas) return NOT_CONNECTED;
+  const requestBody = await request.json().catch(() => null);
+  const plan = conversationUpdatePlan(requestBody);
+  const { canvas, error } = await requireRole(request, { action: plan.permission });
+  if (error) return error;
 
   const { conversationId } = await params;
+
+  if (plan.kind === 'unarchive') {
+    try {
+      const conversation = await unarchiveConversation(canvas.client, conversationId, plan.workflowState);
+      return NextResponse.json({ conversation });
+    } catch {
+      return NextResponse.json({ error: 'Falha ao desarquivar a mensagem.' }, { status: 502 });
+    }
+  }
+
+  if (plan.kind === 'star') {
+    try {
+      const conversation = await setConversationStarred(canvas.client, conversationId, plan.starred);
+      return NextResponse.json({ conversation });
+    } catch {
+      return NextResponse.json({ error: 'Falha ao favoritar a mensagem.' }, { status: 502 });
+    }
+  }
 
   try {
     const conversation = await archiveConversation(canvas.client, conversationId);
@@ -41,12 +64,10 @@ export async function PUT(request, { params }) {
 }
 
 // Backs the "Enviar resposta pelo Canvas" action in the AI-assisted reply
-// modal — sends the (professor-edited) suggested reply as a real message on
-// the existing conversation thread.
+// modal — sends the edited reply as a real message on the existing thread.
 export async function POST(request, { params }) {
-  const { user, canvas } = await requireCanvasIntegration();
-  if (!user) return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
-  if (!canvas) return NOT_CONNECTED;
+  const { canvas, error } = await requireRole(request, { action: 'sendMessages' });
+  if (error) return error;
 
   const { conversationId } = await params;
   const requestBody = await request.json().catch(() => null);

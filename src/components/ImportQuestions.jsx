@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { validateStructural, createSchemaValidator } from '@/lib/quizValidation';
 import quizSchema from '@/lib/quiz.schema.json';
 import QuizReviewImport from './QuizReviewImport';
+import RoleGuard from './RoleGuard';
 
 const checkSchema = createSchemaValidator(quizSchema);
 
@@ -47,28 +48,30 @@ export default function ImportQuestions({ courseId, quizId }) {
   }
 
   return (
-    <div className="import-panel">
-      <div className="file-drop">
-        <label className="btn btn-secondary" htmlFor="quiz-file">
-          {fileName ? `Arquivo: ${fileName}` : 'Selecionar arquivo .json'}
-        </label>
-        <input id="quiz-file" type="file" accept=".json,application/json" onChange={handleFile} hidden />
-      </div>
-
-      {structuralErrors.length > 0 && (
-        <div className="alert alert-error">
-          <strong>Não é possível importar este arquivo:</strong>
-          <ul>
-            {structuralErrors.map((message, i) => (
-              <li key={i}>{message}</li>
-            ))}
-          </ul>
+    <RoleGuard action="importQuestions" courseId={courseId}>
+      <div className="import-panel">
+        <div className="file-drop">
+          <label className="btn btn-secondary" htmlFor="quiz-file">
+            {fileName ? `Arquivo: ${fileName}` : 'Selecionar arquivo .json'}
+          </label>
+          <input id="quiz-file" type="file" accept=".json,application/json" onChange={handleFile} hidden />
         </div>
-      )}
 
-      {quizData && (
-        <QuizReviewImport key={loadId} courseId={courseId} quizId={quizId} quiz={quizData} warnings={warnings} />
-      )}
-    </div>
+        {structuralErrors.length > 0 && (
+          <div className="alert alert-error">
+            <strong>Não é possível importar este arquivo:</strong>
+            <ul>
+              {structuralErrors.map((message, i) => (
+                <li key={i}>{message}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {quizData && (
+          <QuizReviewImport key={loadId} courseId={courseId} quizId={quizId} quiz={quizData} warnings={warnings} />
+        )}
+      </div>
+    </RoleGuard>
   );
 }

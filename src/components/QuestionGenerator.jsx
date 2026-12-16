@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { X, ArrowLeft, ChevronDown, ChevronRight } from 'lucide-react';
 import QuizReviewImport from './QuizReviewImport';
+import RoleGuard from './RoleGuard';
 import { getCustomPrompt } from '@/lib/customPrompts';
 
 const NIVEL_OPTIONS = [
@@ -108,6 +109,7 @@ export default function QuestionGenerator({ integrations, courseId, quizId }) {
   const totalQuestions = specs.reduce((sum, s) => sum + (Number(s.quantidade) || 0), 0);
 
   return (
+    <RoleGuard action="useAI" courseId={courseId ?? null}>
     <div className="question-generator">
       <div className="skill-download-card">
         <button
@@ -324,5 +326,6 @@ export default function QuestionGenerator({ integrations, courseId, quizId }) {
         </div>
       )}
     </div>
+    </RoleGuard>
   );
 }

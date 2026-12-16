@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, GraduationCap } from 'lucide-react';
 import { studentGradesUrl } from '@/lib/canvasLinks';
 import { mean, quartiles, robustScaleMax, scoreColor } from '@/lib/studentReport';
 import { describeRiskPosition } from '@/lib/studentEngagement/scoring';
@@ -282,6 +282,7 @@ export default function StudentEngagementDashboard({
   summariesError,
   riskResult,
   riskQuartiles,
+  onOpenStudentGrades,
 }) {
   // Atividades do aluno pelo cache de consultas (ADR-0015, faixa `volatile`):
   // reabrir o mesmo aluno pinta na hora e revalida em segundo plano.
@@ -415,9 +416,21 @@ export default function StudentEngagementDashboard({
             </a>
           )}
         </h4>
-        <button type="button" className="btn btn-secondary" onClick={handleAnalyzeWithAI} disabled={analysis.loading}>
-          {analysis.loading ? 'Analisando…' : 'Analisar com IA'}
-        </button>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          {onOpenStudentGrades && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => onOpenStudentGrades(student.id)}
+            >
+              <GraduationCap size={16} strokeWidth={1.8} aria-hidden="true" />
+              Ver notas do aluno
+            </button>
+          )}
+          <button type="button" className="btn btn-secondary" onClick={handleAnalyzeWithAI} disabled={analysis.loading}>
+            {analysis.loading ? 'Analisando…' : 'Analisar com IA'}
+          </button>
+        </div>
       </div>
 
       {effectiveRiskResult?.riskLevel && (

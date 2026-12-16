@@ -75,6 +75,8 @@ export const config = {
     '/api/github/:path*',
     '/github/:path*',
     '/api/google/:path*',
+    '/admin/:path*',
+    '/api/admin/:path*',
     '/google/:path*',
   ],
 };

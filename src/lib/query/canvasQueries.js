@@ -7,13 +7,19 @@ import { getQueryClient, STALE, waitForCacheRestore } from './queryClient';
 // curso).
 
 export const canvasKeys = {
-  dashboardSummary: ['dashboard', 'summary'],
+  dashboardSummaryAll: ['dashboard', 'summary'],
+  dashboardSummary: (role = 'teacher') => ['dashboard', 'summary', role],
   courses: ['canvas', 'courses'],
   messagesInbox: ['canvas', 'messages', 'inbox'],
+  messagesArchived: (courseId = null) => ['canvas', 'messages', 'archived', courseId ? String(courseId) : 'all'],
   course: (courseId) => ['canvas', 'courses', String(courseId)],
   assignments: (courseId) => ['canvas', 'courses', String(courseId), 'assignments'],
+  studentGrades: (courseId) => ['canvas', 'courses', String(courseId), 'student-grades'],
   students: (courseId) => ['canvas', 'courses', String(courseId), 'students'],
+  assignmentsWithSubmission: (courseId) => ['canvas', 'courses', String(courseId), 'assignments', 'submission'],
+  recipients: (courseId) => ['canvas', 'courses', String(courseId), 'recipients'],
   courseMessages: (courseId) => ['canvas', 'courses', String(courseId), 'messages'],
+  courseGrades: (courseId) => ['canvas', 'courses', String(courseId), 'grades'],
   courseFiles: (courseId) => ['canvas', 'courses', String(courseId), 'files'],
   groupCategories: (courseId) => ['canvas', 'courses', String(courseId), 'group-categories'],
   categoryGroups: (courseId, categoryId) => [
@@ -50,7 +56,8 @@ async function fetchJson(url, fallbackMessage) {
 }
 
 // Payload inteiro (inclui `loadError` parcial, que vem com 200).
-export const fetchDashboardSummary = () => fetchJson('/api/dashboard/summary', 'Falha ao carregar o painel.');
+export const fetchDashboardSummary = (role = 'teacher') =>
+  fetchJson(`/api/dashboard/summary?role=${encodeURIComponent(role)}`, 'Falha ao carregar o painel.');
 
 export const fetchCourses = () =>
   fetchJson('/api/canvas/courses', 'Falha ao carregar os cursos.').then((data) => data.courses);
@@ -58,9 +65,18 @@ export const fetchCourses = () =>
 // { courses, conversations, loadError? }
 export const fetchMessagesInbox = () => fetchJson('/api/canvas/messages', 'Falha ao carregar as mensagens.');
 
-export const fetchCourseAssignments = (courseId) =>
-  fetchJson(`/api/canvas/courses/${courseId}/assignments`, 'Falha ao carregar as atividades do curso.').then(
-    (data) => data.assignments,
+export const fetchCourseAssignments = (courseId, { withSubmission = false } = {}) =>
+  fetchJson(
+    `/api/canvas/courses/${courseId}/assignments${withSubmission ? '?include=submission' : ''}`,
+    'Falha ao carregar as atividades do curso.',
+  ).then((data) => data.assignments);
+
+export const fetchCourseRecipients = (courseId) =>
+  fetchJson(`/api/canvas/courses/${courseId}/recipients`, 'Falha ao carregar os destinatários do curso.');
+
+export const fetchCourseStudentGrades = (courseId) =>
+  fetchJson(`/api/canvas/courses/${courseId}/student-grades`, 'Falha ao carregar as notas do curso.').then(
+    (data) => data.assignments || [],
   );
 
 export const fetchCourseStudents = (courseId) =>
@@ -78,6 +94,22 @@ export const fetchCourseMessages = (courseId) =>
 // { files, loadError? }
 export const fetchCourseFiles = (courseId) =>
   fetchJson(`/api/canvas/courses/${courseId}/files`, 'Falha ao carregar os arquivos deste curso.');
+
+// { role, scope?, groups?, items?, students?, generated? } — o papel vem do servidor.
+export const fetchCourseGrades = (courseId, { refresh = false } = {}) =>
+  fetchJson(
+    `/api/canvas/courses/${courseId}/grades${refresh ? '?refresh=1' : ''}`,
+    'Falha ao carregar as notas do curso.',
+  );
+
+// "Atualizar dados" da aba Notas: ignora o cache do servidor e do cliente e atualiza a
+// consulta (quem a observa re-renderiza sozinho).
+export const refreshCourseGrades = (courseId) =>
+  getQueryClient().fetchQuery({
+    queryKey: canvasKeys.courseGrades(courseId),
+    queryFn: () => fetchCourseGrades(courseId, { refresh: true }),
+    staleTime: 0,
+  });
 
 export const fetchGroupCategories = (courseId) =>
   fetchJson(`/api/canvas/courses/${courseId}/group-categories`, 'Falha ao carregar os conjuntos de grupos.').then(
@@ -160,11 +192,30 @@ export function useCourseQuery(courseId) {
   };
 }
 
+export function useCourseRecipientsQuery(courseId, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: canvasKeys.recipients(courseId),
+    queryFn: () => fetchCourseRecipients(courseId),
+    staleTime: STALE.stable,
+    enabled: Boolean(courseId) && enabled,
+  });
+}
+
 export function useCourseMessagesQuery(courseId, { enabled = true } = {}) {
   return useQuery({
     queryKey: canvasKeys.courseMessages(courseId),
     queryFn: () => fetchCourseMessages(courseId),
     staleTime: STALE.live,
+    meta: { persist: false }, // corpo de mensagens não vai para o IndexedDB
+    enabled: Boolean(courseId) && enabled,
+  });
+}
+
+export function useCourseStudentGradesQuery(courseId, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: canvasKeys.studentGrades(courseId),
+    queryFn: () => fetchCourseStudentGrades(courseId),
+    staleTime: STALE.volatile,
     enabled: Boolean(courseId) && enabled,
   });
 }
@@ -178,12 +229,21 @@ export function useCourseFilesQuery(courseId, { enabled = true } = {}) {
   });
 }
 
-export function useGroupCategoriesQuery(courseId) {
+export function useCourseGradesQuery(courseId, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: canvasKeys.courseGrades(courseId),
+    queryFn: () => fetchCourseGrades(courseId),
+    staleTime: STALE.volatile,
+    enabled: Boolean(courseId) && enabled,
+  });
+}
+
+export function useGroupCategoriesQuery(courseId, { enabled = true } = {}) {
   return useQuery({
     queryKey: canvasKeys.groupCategories(courseId),
     queryFn: () => fetchGroupCategories(courseId),
     staleTime: STALE.volatile,
-    enabled: Boolean(courseId),
+    enabled: Boolean(courseId) && enabled,
   });
 }
 
@@ -209,8 +269,13 @@ export function useConfiguredAiIntegrationsQuery({ enabled = true } = {}) {
   });
 }
 
-export function useDashboardSummaryQuery() {
-  return useQuery({ queryKey: canvasKeys.dashboardSummary, queryFn: fetchDashboardSummary, staleTime: STALE.live });
+export function useDashboardSummaryQuery(role = 'teacher', { enabled = true } = {}) {
+  return useQuery({
+    queryKey: canvasKeys.dashboardSummary(role),
+    queryFn: () => fetchDashboardSummary(role),
+    staleTime: STALE.live,
+    enabled,
+  });
 }
 
 // Lista de cursos traz contadores voláteis (needs_grading_count,
@@ -219,14 +284,35 @@ export function useCoursesQuery() {
   return useQuery({ queryKey: canvasKeys.courses, queryFn: fetchCourses, staleTime: STALE.volatile });
 }
 
-export function useMessagesInboxQuery() {
-  return useQuery({ queryKey: canvasKeys.messagesInbox, queryFn: fetchMessagesInbox, staleTime: STALE.live });
+export const fetchArchivedMessages = (courseId = null) =>
+  fetchJson(
+    `/api/canvas/messages/archived${courseId ? `?course=${courseId}` : ''}`,
+    'Falha ao carregar as mensagens arquivadas.',
+  );
+
+export function useArchivedMessagesQuery(courseId = null, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: canvasKeys.messagesArchived(courseId),
+    queryFn: () => fetchArchivedMessages(courseId),
+    staleTime: STALE.live,
+    meta: { persist: false },
+    enabled,
+  });
 }
 
-export function useCourseAssignmentsQuery(courseId, { enabled = true } = {}) {
+export function useMessagesInboxQuery() {
   return useQuery({
-    queryKey: canvasKeys.assignments(courseId),
-    queryFn: () => fetchCourseAssignments(courseId),
+    queryKey: canvasKeys.messagesInbox,
+    queryFn: fetchMessagesInbox,
+    staleTime: STALE.live,
+    meta: { persist: false }, // corpo de mensagens não vai para o IndexedDB
+  });
+}
+
+export function useCourseAssignmentsQuery(courseId, { enabled = true, withSubmission = false } = {}) {
+  return useQuery({
+    queryKey: withSubmission ? canvasKeys.assignmentsWithSubmission(courseId) : canvasKeys.assignments(courseId),
+    queryFn: () => fetchCourseAssignments(courseId, { withSubmission }),
     staleTime: STALE.volatile,
     enabled: Boolean(courseId) && enabled,
   });

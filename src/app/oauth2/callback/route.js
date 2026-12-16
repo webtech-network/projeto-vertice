@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
 import { exchangeCodeForToken } from '@/lib/canvasOAuth';
-import { createClient, getSelf } from '@/lib/canvasClient';
-import { findLinkedAccount } from '@/lib/canvasAccountLink';
+import { createClient, getSelfProfile, listSelfEnrollments } from '@/lib/canvasClient';
+import { buildRolesPatch } from '@/lib/courseRoles';
+import { deriveGranularRolesFromEnrollments } from '@/lib/roles/resolveRoles';
+import { resolveCanvasLogin, syntheticEmail } from '@/lib/canvasAccountLink';
 import { createSupabaseAdminClient } from '@/lib/supabaseAdminClient';
 import { createSupabaseServerClient } from '@/lib/supabaseServerClient';
 import { getAppBaseUrl } from '@/lib/appUrl';
+import { invalidateUserCanvasCache } from '@/lib/canvasServerCache';
 
 /**
  * Bridge de login do Canvas (Opção B do plano da Fase 1) — CONFIRMADA como
@@ -41,7 +44,14 @@ import { getAppBaseUrl } from '@/lib/appUrl';
  * tenha conectado este usuário do Canvas em /perfil (ADR-0026). Sem esse
  * vínculo, cada e-mail continua sendo uma conta Supabase separada.
  */
-async function upsertCanvasIntegration(admin, { userId, token, profile, canvasBaseUrl }) {
+async function upsertCanvasIntegration(admin, { userId, token, profile, rolesInfo, canvasBaseUrl }) {
+  // `rolesInfo` é null quando a consulta de matrículas falhou: nesse caso
+  // enviamos só `base_url` e deixamos o `jsonb ||` atômico da migration 18
+  // preservar os papéis já gravados sem corrida nem risco de zerá-los.
+  const metadataPayload = rolesInfo
+    ? { base_url: canvasBaseUrl, ...buildRolesPatch(rolesInfo) }
+    : { base_url: canvasBaseUrl };
+
   const { error } = await admin.rpc('upsert_integration_tokens', {
     p_user_id: userId,
     p_provider: 'canvas',
@@ -51,9 +61,11 @@ async function upsertCanvasIntegration(admin, { userId, token, profile, canvasBa
     p_display_name: token.user.name,
     p_avatar_url: profile?.avatar_url ?? null,
     p_access_token_expires_at: new Date(Date.now() + token.expires_in * 1000).toISOString(),
-    p_metadata: { base_url: canvasBaseUrl },
+    p_metadata: metadataPayload,
   });
   if (error) console.error('Falha ao gravar a integração Canvas:', error.message);
+  // Novo login/token: descarta leituras em cache do usuário (cursos etc.).
+  invalidateUserCanvasCache(userId);
 }
 
 export async function GET(request) {
@@ -95,13 +107,28 @@ export async function GET(request) {
   const canvasBaseUrl = process.env.CANVAS_DOMAIN.replace(/\/$/, '');
 
   // Best-effort, igual ao fluxo antigo: usado pro e-mail (identidade
-  // Supabase, só no modo login) e pro avatar; nada trava se isto falhar.
+  // Supabase, só no modo login), avatar e papéis (matrículas ativas no
+  // Canvas — ADR-0027); nada trava se isto falhar.
   let profile = null;
+  let rolesInfo = null; // null = não foi possível consultar (preserva papéis salvos)
   try {
     const client = createClient({ baseUrl: canvasBaseUrl, token: token.access_token });
-    profile = await getSelf(client);
+    const [profileResult, enrollmentsResult] = await Promise.allSettled([
+      getSelfProfile(client),
+      listSelfEnrollments(client),
+    ]);
+    if (profileResult.status === 'fulfilled') {
+      profile = profileResult.value;
+    } else {
+      console.error('Falha ao buscar o perfil do Canvas:', profileResult.reason?.message);
+    }
+    if (enrollmentsResult.status === 'fulfilled') {
+      rolesInfo = deriveGranularRolesFromEnrollments(enrollmentsResult.value);
+    } else {
+      console.error('Falha ao buscar matrículas do Canvas:', enrollmentsResult.reason?.message);
+    }
   } catch (err) {
-    console.error('Falha ao buscar o perfil do Canvas:', err.message);
+    console.error('Falha ao consultar dados iniciais do Canvas:', err.message);
   }
 
   const admin = createSupabaseAdminClient();
@@ -118,34 +145,26 @@ export async function GET(request) {
     if (!user) {
       return clearOAuthCookies(NextResponse.redirect(new URL('/login', baseUrl)));
     }
-    await upsertCanvasIntegration(admin, { userId: user.id, token, profile, canvasBaseUrl });
+    await upsertCanvasIntegration(admin, { userId: user.id, token, profile, rolesInfo, canvasBaseUrl });
     return clearOAuthCookies(NextResponse.redirect(new URL('/perfil?tab=plataformas&canvas=connected', baseUrl)));
   }
 
-  // Conta que já conectou este usuário do Canvas (ADR-0026). Se a busca
-  // falhar, o login segue pelo e-mail em vez de ser bloqueado.
-  let linkedAccount = null;
+  // Conta vinculada, conta própria ou e-mail do Canvas (ADR-0026/0031). Se a
+  // busca falhar, o login segue pelo e-mail em vez de ser bloqueado.
+  const canvasEmail = profile?.primary_email?.trim().toLowerCase() || null;
+  let login = { email: canvasEmail || syntheticEmail(token.user.id, canvasBaseUrl), linked: false };
   try {
-    linkedAccount = await findLinkedAccount(admin, { canvasUserId: token.user.id, canvasBaseUrl });
+    login = await resolveCanvasLogin(admin, { canvasUserId: token.user.id, canvasBaseUrl, canvasEmail });
   } catch (err) {
-    console.error('Falha ao buscar a conta vinculada ao Canvas:', err.message);
+    console.error('Falha ao buscar a conta do Canvas:', err.message);
   }
-
-  // Sem vínculo: e-mail real do Canvas quando disponível; sintético e
-  // determinístico (mesmo id do Canvas + mesma instituição = mesmo e-mail
-  // sempre) quando não — o mesmo usuário do Canvas sempre mapeia pro mesmo
-  // usuário Supabase entre logins, mesmo sem e-mail exposto pela API.
-  const email =
-    linkedAccount?.email ||
-    profile?.primary_email ||
-    profile?.email ||
-    `canvas-${token.user.id}@${new URL(canvasBaseUrl).hostname}.vertice.invalid`;
+  const { email, linked } = login;
 
   const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({
     type: 'magiclink',
     email,
-    // Numa conta vinculada, o nome vindo do Google/GitHub não é sobrescrito.
-    options: linkedAccount ? undefined : { data: { full_name: token.user.name } },
+    // Numa conta existente, o nome já gravado não é sobrescrito.
+    options: linked ? undefined : { data: { full_name: token.user.name } },
   });
 
   // O SDK tipa esses campos dentro de `properties`; a API REST crua
@@ -160,9 +179,16 @@ export async function GET(request) {
     return clearOAuthCookies(NextResponse.redirect(new URL('/login?error=oauth_falhou', baseUrl)));
   }
 
+  // Conta bloqueada não entra nem tem a integração atualizada. Se a consulta
+  // falhar, o GoTrue ainda recusa a sessão (banned_until).
+  const account = await admin.rpc('admin_get_account', { p_user_id: supabaseUserId }).maybeSingle();
+  if (account.data?.status === 'bloqueado') {
+    return clearOAuthCookies(NextResponse.redirect(new URL('/login?error=bloqueado', baseUrl)));
+  }
+
   // Grava a integração já aqui — o `id` do usuário Supabase já é conhecido,
   // não precisa esperar o passo client-side de /auth/canvas-session.
-  await upsertCanvasIntegration(admin, { userId: supabaseUserId, token, profile, canvasBaseUrl });
+  await upsertCanvasIntegration(admin, { userId: supabaseUserId, token, profile, rolesInfo, canvasBaseUrl });
 
   const verifyUrl = new URL(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/verify`);
   verifyUrl.searchParams.set('token', hashedToken);

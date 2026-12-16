@@ -7,6 +7,24 @@ import { getActiveWorkspaceId, getActiveWorkspaceIds, setActiveWorkspaceIds } fr
 import { BASE_WORKSPACE_ID } from '@/lib/workspaces/workspacesRepo';
 import { getStoredTheme, applyTheme } from '@/lib/theme';
 import { getSidebarCollapsed, setSidebarCollapsed } from '@/lib/sidebarPreference';
+import {
+  getStoredViewRole,
+  setStoredViewRole,
+  hasUserChangedViewRole,
+  getStoredRoleByCourse,
+  setStoredRoleByCourse,
+  hasUserChangedCourseRole,
+} from '@/lib/viewRolePreference';
+import {
+  getStoredStudentGradeSelections,
+  setStoredStudentGradeSelections,
+  hasUserChangedStudentGradeSelections,
+} from '@/lib/studentGradePreferences';
+import {
+  getStoredCourseTabsOrder,
+  setStoredCourseTabsOrder,
+  hasUserChangedCourseTabsOrder,
+} from '@/lib/courseTabsPreference';
 
 // Memoizado a nível de módulo (não React state) — a primeira chamada, de
 // QUALQUER consumidor, em QUALQUER ordem de mount, dispara a leitura real
@@ -83,24 +101,40 @@ async function performSync() {
       collapsedColumns: prefs.collapsedColumns,
     });
     setSidebarCollapsed(Boolean(prefs.sidebarCollapsed));
+    if (prefs.activeViewMode && !hasUserChangedViewRole()) {
+      setStoredViewRole(prefs.activeViewMode, { syncRemote: false });
+    }
+    if (prefs.activeRoleByCourse && !hasUserChangedCourseRole()) {
+      setStoredRoleByCourse(prefs.activeRoleByCourse, { syncRemote: false });
+    }
+    if (prefs.studentGradeSelections && !hasUserChangedStudentGradeSelections()) {
+      setStoredStudentGradeSelections(prefs.studentGradeSelections, { syncRemote: false });
+    }
+    if (Array.isArray(prefs.courseTabsOrder) && prefs.courseTabsOrder.length > 0 && !hasUserChangedCourseTabsOrder()) {
+      setStoredCourseTabsOrder(prefs.courseTabsOrder, { syncRemote: false });
+    }
   } else {
-    // Primeiro acesso deste usuário — semeia o Postgres com o que já está
-    // neste dispositivo (migração automática e silenciosa, sem precisar de
-    // um passo manual).
+    // Primeiro acesso deste usuário — semeia o Postgres em um único upsert com
+    // o que já está neste dispositivo.
     const taskPrefs = getDefaultPreferences();
-    await upsertUiPreferences({
+    const activeId = getActiveWorkspaceId();
+    const ids = getActiveWorkspaceIds();
+    const roleByCourse = getStoredRoleByCourse();
+    const gradeSelections = getStoredStudentGradeSelections();
+    const payload = {
       theme: getStoredTheme(),
-      active_workspace_id: (() => {
-        const id = getActiveWorkspaceId();
-        return id === BASE_WORKSPACE_ID ? null : id;
-      })(),
+      active_workspace_id: activeId === BASE_WORKSPACE_ID ? null : activeId,
       card_density: taskPrefs.cardDensity,
       tasks_view: taskPrefs.view,
       group_by_project: taskPrefs.groupByProject,
       collapsed_columns: taskPrefs.collapsedColumns,
       sidebar_collapsed: getSidebarCollapsed(),
-    }).catch(() => {});
-    const ids = getActiveWorkspaceIds();
-    if (ids[0] !== BASE_WORKSPACE_ID) await upsertUiPreferences({ active_workspace_ids: ids }).catch(() => {});
+      active_view_mode: getStoredViewRole(),
+      course_tabs_order: getStoredCourseTabsOrder(),
+    };
+    if (ids[0] !== BASE_WORKSPACE_ID) payload.active_workspace_ids = ids;
+    if (Object.keys(roleByCourse).length > 0) payload.active_role_by_course = roleByCourse;
+    if (Object.keys(gradeSelections).length > 0) payload.student_grade_selections = gradeSelections;
+    await upsertUiPreferences(payload).catch(() => {});
   }
 }

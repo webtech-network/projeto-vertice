@@ -1,7 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { ExternalLink, FileText } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ExternalLink, FileText, MessageSquarePlus } from 'lucide-react';
 import SortIcon from './SortIcon';
 
 function formatDateTime(iso) {
@@ -27,15 +27,23 @@ function formatSize(bytes) {
 // visual de AssignmentsTable (controles em .browser-controls, cabeçalhos
 // ordenáveis com SortIcon, coluna de ícone, nome com link externo ao lado e
 // coluna "Ações"). Racional: specs/decisions/0023-ordem-cronologica-no-curso.md.
+const PAGE_SIZE = 50;
+
 const SORTERS = {
   name: (f) => f.display_name?.toLowerCase() ?? '',
   date: (f) => (f.created_at ? new Date(f.created_at).getTime() : 0),
   size: (f) => f.size ?? -1,
 };
 
-export default function CourseFiles({ courseId, files, baseUrl }) {
+// `onMessage` (visão de aluno): ação "Mensagem ao professor" igual à de Atividades.
+export default function CourseFiles({ courseId, files, baseUrl, onMessage }) {
   const [sort, setSort] = useState({ key: 'date', direction: 'desc' });
   const [query, setQuery] = useState('');
+  const [shown, setShown] = useState(PAGE_SIZE); // renderiza em lotes, como MessageList
+
+  useEffect(() => {
+    setShown(PAGE_SIZE);
+  }, [courseId, query, sort.key, sort.direction]);
 
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -111,23 +119,23 @@ export default function CourseFiles({ courseId, files, baseUrl }) {
                     <SortIcon direction={sort.key === 'name' ? sort.direction : null} />
                   </button>
                 </th>
-                <th aria-sort={sortAria('date')}>
+                <th className="th-center" aria-sort={sortAria('date')}>
                   <button type="button" className="th-sort-btn" onClick={() => toggleSort('date')}>
                     Enviado em
                     <SortIcon direction={sort.key === 'date' ? sort.direction : null} />
                   </button>
                 </th>
-                <th aria-sort={sortAria('size')}>
+                <th className="th-center" aria-sort={sortAria('size')}>
                   <button type="button" className="th-sort-btn" onClick={() => toggleSort('size')}>
                     Tamanho
                     <SortIcon direction={sort.key === 'size' ? sort.direction : null} />
                   </button>
                 </th>
-                <th>Ações</th>
+                <th className={`th-actions${onMessage ? ' is-centered' : ''}`}>Ações</th>
               </tr>
             </thead>
             <tbody>
-              {visible.map((file) => {
+              {visible.slice(0, shown).map((file) => {
                 const fileUrl = baseUrl ? `${baseUrl}/courses/${courseId}/files/${file.id}` : null;
                 return (
                   <tr key={file.id}>
@@ -151,7 +159,7 @@ export default function CourseFiles({ courseId, files, baseUrl }) {
                     </td>
                     <td className="pending-cell">{formatDateTime(file.created_at)}</td>
                     <td className="pending-cell">{formatSize(file.size)}</td>
-                    <td className="actions-cell">
+                    <td className={`actions-cell${onMessage ? ' is-centered' : ''}`}>
                       {fileUrl && (
                         <a
                           href={fileUrl}
@@ -164,12 +172,30 @@ export default function CourseFiles({ courseId, files, baseUrl }) {
                           <ExternalLink size={18} strokeWidth={1.8} />
                         </a>
                       )}
+                      {onMessage && (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-icon"
+                          title="Mensagem ao professor"
+                          aria-label="Mensagem ao professor"
+                          onClick={() => onMessage(file)}
+                        >
+                          <MessageSquarePlus size={18} strokeWidth={1.8} />
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
+        </div>
+      )}
+      {visible.length > shown && (
+        <div className="load-more">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShown((n) => n + PAGE_SIZE)}>
+            Mostrar mais ({visible.length - shown} restantes)
+          </button>
         </div>
       )}
     </>

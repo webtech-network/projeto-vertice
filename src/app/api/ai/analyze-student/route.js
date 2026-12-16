@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createSupabaseServerClient } from '@/lib/supabaseServerClient';
+import { requireRole } from '@/lib/roles/guard';
 import { getProvider } from '@/lib/aiProviders';
 import { getConfiguredIntegrations, getAiIntegration } from '@/lib/aiIntegrations';
 import { STUDENT_ANALYSIS_SYSTEM_PROMPT, buildStudentAnalysisUserMessage } from '@/lib/aiProviders/studentAnalysisPrompt';
@@ -12,13 +12,8 @@ import { resolvePrompt } from '@/lib/promptResolution';
 // O que chega ao modelo é apenas o payload anônimo (ver
 // src/lib/studentEngagement/studentAnalysisPayload.js), nunca nome/e-mail/id.
 export async function POST(request) {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
-  }
+  const { user, error } = await requireRole(request, { action: 'useAI', requireCanvas: false });
+  if (error) return error;
 
   const integrations = await getConfiguredIntegrations(user.id);
   const defaultIntegration = integrations.find((i) => i.isDefault) || integrations[0];

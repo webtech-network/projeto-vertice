@@ -4,8 +4,10 @@ import { createSupabaseServerClient } from '@/lib/supabaseServerClient';
 import WebTechFooter from '@/components/WebTechFooter';
 import LoginButtons from '@/components/LoginButtons';
 import banner from '@/assets/images/banner_og.jpeg';
+import { BLOCKED_MESSAGE } from '@/lib/admin/rules';
 
 const ERROR_MESSAGES = {
+  bloqueado: BLOCKED_MESSAGE,
   state_invalido: 'Não foi possível validar o retorno do Canvas (state inválido). Tente novamente.',
   oauth_falhou: 'Falha ao concluir a autenticação. Tente novamente.',
 };

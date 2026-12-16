@@ -1,18 +1,20 @@
 import { ExternalLink } from 'lucide-react';
-import { requireCanvasIntegration } from '@/lib/canvasIntegration';
+import { requireRole } from '@/lib/roles/guard';
 import { getCourse, getQuiz } from '@/lib/canvasClient';
 import { getConfiguredIntegrations } from '@/lib/aiIntegrations';
 import CanvasNotConnected from '@/components/CanvasNotConnected';
 import BackButton from '@/components/BackButton';
 import QuizImportPanel from '@/components/QuizImportPanel';
 import ContextBanner from '@/components/ContextBanner';
+import TeacherOnlyGuard from '@/components/TeacherOnlyGuard';
 import { courseUrl, quizUrl } from '@/lib/canvasLinks';
 
 export default async function ImportPage({ params }) {
   const { courseId, quizId } = await params;
-  const { user, canvas } = await requireCanvasIntegration();
+  const { user, canvas, error } = await requireRole(null, { action: 'importQuestions', courseId });
   if (!user) return null;
   if (!canvas) return <CanvasNotConnected />;
+  if (error) return <TeacherOnlyGuard courseId={courseId} action="importQuestions" />;
 
   const client = canvas.client;
 
@@ -25,7 +27,8 @@ export default async function ImportPage({ params }) {
   ]);
 
   return (
-    <main className="page">
+    <TeacherOnlyGuard courseId={courseId}>
+      <main className="page">
       <BackButton
         fallbackHref={`/courses/${courseId}?tab=atividades`}
         backTo={['/courses', `/courses/${courseId}`]}
@@ -62,6 +65,7 @@ export default async function ImportPage({ params }) {
         ]}
       />
       <QuizImportPanel courseId={courseId} quizId={quizId} integrations={configuredIntegrations} />
-    </main>
+      </main>
+    </TeacherOnlyGuard>
   );
 }
