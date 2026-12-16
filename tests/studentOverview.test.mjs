@@ -1,0 +1,122 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  toItem,
+  toItems,
+  situation,
+  scoreboard,
+  scoreSentence,
+  summarySentence,
+  timelineItems,
+  nextDue,
+  dayOffset,
+  canMarkMissed,
+  applyMissedMarks,
+  gradeSelectionIds,
+} from '../src/lib/studentOverview.js';
+
+const today = new Date(2026, 11, 16); // 16 dez 2026, 00:00 local
+const at = (days, h = 23) => new Date(2026, 11, 16 + days, h, 59).toISOString();
+
+test('dayOffset conta dias de calendário', () => {
+  assert.equal(dayOffset(at(0), today), 0);
+  assert.equal(dayOffset(at(-2, 8), today), -2);
+  assert.equal(dayOffset(null, today), null);
+});
+
+test('toItem classifica corrigida, entregue, aberta e ignora o que não conta', () => {
+  assert.equal(toItem({ id: 1, points_possible: 10, due_at: at(-1), submission: { workflow_state: 'graded', score: 8 } }, today).s, 'nota');
+  assert.equal(toItem({ id: 2, points_possible: 10, due_at: at(2), submission: { workflow_state: 'submitted', submitted_at: at(0) } }, today).s, 'entregue');
+  assert.equal(toItem({ id: 3, points_possible: 10, due_at: at(-3), submission: { workflow_state: 'unsubmitted' } }, today).s, 'aberta');
+  assert.equal(toItem({ id: 4, points_possible: 10, due_at: at(-3), submission_types: ['on_paper'], submission: {} }, today).s, 'entregue');
+  assert.equal(toItem({ id: 5, published: false, points_possible: 10, due_at: at(1) }, today), null);
+  assert.equal(toItem({ id: 6, points_possible: 10, due_at: at(1), submission: { excused: true } }, today), null);
+  assert.equal(toItem({ id: 7, points_possible: 0 }, today), null);
+});
+
+test('situation: atrasada, urgente (hoje/amanhã) e aberta', () => {
+  assert.equal(situation({ s: 'aberta', d: -1 }), 'atrasada');
+  assert.equal(situation({ s: 'aberta', d: 1 }), 'urgente');
+  assert.equal(situation({ s: 'aberta', d: 5 }), 'aberta');
+  assert.equal(situation({ s: 'nota', d: -5 }), 'nota');
+});
+
+test('scoreboard e scoreSentence seguem a marca de 60%', () => {
+  const items = toItems(
+    [
+      { id: 1, points_possible: 30, due_at: at(-10), submission: { workflow_state: 'graded', score: 24 } },
+      { id: 2, points_possible: 30, due_at: at(-5), submission: { workflow_state: 'graded', score: 15 } },
+      { id: 3, points_possible: 40, due_at: at(5), submission: {} },
+    ],
+    today,
+  );
+  const p = scoreboard(items);
+  assert.equal(p.gained, 39);
+  assert.equal(p.worth, 60);
+  assert.equal(p.lost, 21);
+  assert.equal(p.inPlay, 40);
+  assert.equal(p.cut, 60);
+  assert.equal(p.missing, 21);
+  assert.equal(scoreSentence(p), 'Precisa de 53% do resto');
+  assert.equal(scoreSentence(scoreboard([])), 'Nenhuma nota ainda');
+});
+
+test('linha do tempo, próxima entrega e frase do topo', () => {
+  const items = toItems(
+    [
+      { id: 1, points_possible: 10, due_at: at(-2), submission: {} },
+      { id: 2, points_possible: 10, due_at: at(0), submission: {} },
+      { id: 3, points_possible: 10, due_at: at(20), submission: {} },
+      { id: 4, points_possible: 10, due_at: at(3), submission: { submitted_at: at(0) } },
+    ],
+    today,
+  );
+  assert.deepEqual(timelineItems(items).map((i) => i.id), ['1', '2', '4']);
+  assert.equal(nextDue(items).id, '1');
+  const urgent = items.filter((i) => i.s === 'aberta' && i.d < 14).map((item) => ({ item }));
+  assert.equal(summarySentence(urgent), 'Você tem 1 entrega atrasada e 1 para hoje.');
+  assert.equal(summarySentence([], ['Cálculo']), 'Nada para entregar nas próximas duas semanas. Faltam os prazos de Cálculo, que não carregaram.');
+});
+
+test('não entregue: só vencida sem entrega; marcada sai do topo e vira perdida no placar', () => {
+  const late = { id: 9, points_possible: 10, due_at: at(-3), submission: { workflow_state: 'unsubmitted' } };
+  assert.equal(canMarkMissed(late, today), true);
+  assert.equal(canMarkMissed({ ...late, due_at: at(2) }, today), false);
+  assert.equal(canMarkMissed({ ...late, submission: { submitted_at: at(-4) } }, today), false);
+  assert.equal(canMarkMissed({ ...late, submission: { workflow_state: 'graded', score: 0 } }, today), false);
+
+  const items = toItems([late], today, new Set(['9']));
+  assert.equal(items[0].s, 'perdida');
+  assert.equal(nextDue(items), null);
+  assert.deepEqual(timelineItems(items), []);
+  const p = scoreboard(items);
+  assert.equal(p.lost, 10);
+  assert.equal(p.inPlay, 0);
+  // Se o Canvas registrar a entrega depois, vale o Canvas.
+  assert.equal(toItem({ ...late, submission: { submitted_at: at(-1) } }, today, new Set(['9'])).s, 'entregue');
+});
+
+test('applyMissedMarks: marcada vira nota 0; entregue ou fora da lista não muda', () => {
+  const late = { id: 9, points_possible: 10, due_at: at(-3), submission: { workflow_state: 'unsubmitted' } };
+  const sent = { id: 8, points_possible: 10, due_at: at(-3), submission: { submitted_at: at(-4) } };
+  const [a, b] = applyMissedMarks([late, sent], new Set(['9', '8']), today);
+  assert.equal(a.submission.score, 0);
+  assert.equal(b.submission.score, undefined);
+  assert.equal(applyMissedMarks([late], new Set(), today)[0], late);
+});
+
+test('placar usa a seleção inteligente de 100 pts (ou a salva pelo aluno)', () => {
+  const raw = [
+    { id: 1, points_possible: 60, due_at: at(-10), submission: { workflow_state: 'graded', score: 50 } },
+    { id: 2, points_possible: 40, due_at: at(-5), submission: { workflow_state: 'graded', score: 30 } },
+    { id: 3, points_possible: 40, due_at: at(5), submission: {} },
+  ];
+  const smart = gradeSelectionIds(raw);
+  assert.deepEqual([...smart].sort(), ['1', '2']);
+  const p = scoreboard(toItems(raw, today), smart);
+  assert.equal(p.worth, 100);
+  assert.equal(p.inPlay, 0);
+  assert.equal(p.gained, 80);
+  // Seleção salva na aba Notas vale no lugar da inteligente.
+  assert.deepEqual([...gradeSelectionIds(raw, [1, 3, 99])].sort(), ['1', '3']);
+});

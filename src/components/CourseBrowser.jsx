@@ -32,7 +32,7 @@ import { BASE_WORKSPACE_ID } from '@/lib/workspaces/workspacesRepo';
 import { isPublished } from '@/lib/dashboard';
 import { canvasKeys, cacheStatus, useCoursesQuery } from '@/lib/query/canvasQueries';
 import { COURSE_ROLE_LABELS } from '@/lib/courseRoles';
-import RoleFilterDropdown from './RoleFilterDropdown';
+import StudentCourseOverview from './StudentCourseOverview';
 import { readCourseBrowserState, writeCourseBrowserState } from '@/lib/courseBrowserState';
 
 function formatDateTime(timestamp) {
@@ -79,7 +79,110 @@ function roleTitle(course) {
   return roles.map((r) => COURSE_ROLE_LABELS[r] ?? r).join(' + ');
 }
 
-export default function CourseBrowser() {
+// Papéis do Canvas que entram na visão Professor (course-roles.md).
+const TEACHER_ROLES = new Set(['teacher', 'ta', 'designer']);
+
+// A visão do Canvas Tools (switch do Topbar) decide a tela: Professor = a
+// tabela de cursos de docente; Aluno = StudentCourseOverview (ADR-0034).
+export default function CourseBrowser({ currentUserId = null }) {
+  const { viewRole, rolesLoaded } = useViewRole();
+  if (!rolesLoaded) {
+    return (
+      <div className="course-browser">
+        <p className="lede">Carregando cursos…</p>
+      </div>
+    );
+  }
+  return viewRole === 'student' ? (
+    <StudentCoursesView currentUserId={currentUserId} />
+  ) : (
+    <TeacherCourseBrowser />
+  );
+}
+
+function StudentCoursesView({ currentUserId }) {
+  const queryClient = useQueryClient();
+  const coursesQuery = useCoursesQuery();
+  // Mesmo recorte de workspace da tabela de professor (WorkspaceSwitcher).
+  const { activeWorkspaceId, getVisibleResourceIds } = useWorkspaceScope();
+  const scopedCourses = useMemo(() => {
+    const all = coursesQuery.data ?? [];
+    const visible = activeWorkspaceId === BASE_WORKSPACE_ID ? null : getVisibleResourceIds('course');
+    return visible ? all.filter((c) => visible.has(String(c.id))) : all;
+  }, [coursesQuery.data, activeWorkspaceId, getVisibleResourceIds]);
+  const workspaceEmpty = activeWorkspaceId !== BASE_WORKSPACE_ID && scopedCourses.length === 0;
+  const [pendingFavoriteId, setPendingFavoriteId] = useState(null);
+  const [favoriteError, setFavoriteError] = useState(null);
+  const { hasData, fetchedAt, stale } = cacheStatus(coursesQuery);
+  const loading = coursesQuery.isFetching || (coursesQuery.isPending && !hasData);
+
+  async function toggleFavorite(course) {
+    const next = !course.is_favorite;
+    const setCache = (value) =>
+      queryClient.setQueryData(canvasKeys.courses, (prev) =>
+        prev?.map((c) => (c.id === course.id ? { ...c, is_favorite: value } : c)),
+      );
+    setPendingFavoriteId(course.id);
+    setFavoriteError(null);
+    await queryClient.cancelQueries({ queryKey: canvasKeys.courses, exact: true });
+    setCache(next);
+    try {
+      const response = await fetch(`/api/canvas/courses/${course.id}/favorite`, { method: next ? 'POST' : 'DELETE' });
+      if (!response.ok) throw new Error();
+    } catch {
+      setCache(course.is_favorite);
+      setFavoriteError(`Não foi possível ${next ? 'favoritar' : 'desfavoritar'} "${course.name}". Tente novamente.`);
+    } finally {
+      setPendingFavoriteId(null);
+    }
+  }
+
+  if (loading && !hasData) {
+    return (
+      <div className="course-browser">
+        <p className="lede">Carregando cursos…</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="course-browser">
+      {coursesQuery.error && !hasData && (
+        <p className="alert alert-error" role="alert">
+          {coursesQuery.error.message}
+        </p>
+      )}
+      {favoriteError && (
+        <p className="alert alert-error" role="alert">
+          {favoriteError}
+        </p>
+      )}
+      {workspaceEmpty ? (
+        <p className="lede">O workspace selecionado no topo ainda não possui cursos vinculados.</p>
+      ) : (
+      <StudentCourseOverview
+        courses={scopedCourses}
+        currentUserId={currentUserId}
+        onToggleFavorite={toggleFavorite}
+        pendingFavoriteId={pendingFavoriteId}
+      />
+      )}
+      <div className="cache-footer">
+        <span className="cache-footer-info">
+          {fetchedAt
+            ? `Carregado em ${formatDateTime(fetchedAt)}${stale ? ' — dados salvos, atualizando em segundo plano…' : ''}`
+            : 'Carregando…'}
+        </span>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => coursesQuery.refetch()} disabled={loading}>
+          <RefreshCw size={14} strokeWidth={2} aria-hidden="true" />
+          {loading ? 'Atualizando…' : 'Recarregar'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function TeacherCourseBrowser() {
   const { activeWorkspaceId, getVisibleResourceIds, workspaces, getWorkspaceIdsForResource } = useWorkspaceScope();
   const { rolesStale, rolesFeatureEnabled } = useRole();
   // Clique nas pendências: abre o curso na aba Atividades e rola até a atividade
@@ -106,8 +209,6 @@ export default function CourseBrowser() {
   // professor is looking for on first load; "Todos" is still one click away.
   const [statusFilter, setStatusFilter] = useState('published');
   const [sort, setSort] = useState({ key: null, direction: 'asc' });
-  // Papéis marcados no filtro; vazio = todos os papéis.
-  const [roleFilter, setRoleFilter] = useState([]);
   // Tab open in the expanded course's CourseWorkspaceTabs — tracked here
   // (not only inside the tabs) so it survives a round trip to a drill-down
   // page; see courseBrowserState.js.
@@ -122,7 +223,11 @@ export default function CourseBrowser() {
   // mostra o carregamento em vez de uma tabela vazia.
   const queryClient = useQueryClient();
   const coursesQuery = useCoursesQuery();
-  const courseList = useMemo(() => coursesQuery.data ?? [], [coursesQuery.data]);
+  // Visão Professor: só cursos em que a pessoa é professora, tutora ou designer.
+  const courseList = useMemo(
+    () => (coursesQuery.data ?? []).filter((c) => (c.user_roles ?? [c.user_role]).some((r) => TEACHER_ROLES.has(r))),
+    [coursesQuery.data],
+  );
   const { hasData: hasCache, fetchedAt, stale } = cacheStatus(coursesQuery);
   const loading = coursesQuery.isFetching || (coursesQuery.isPending && !hasCache);
   const loadError = coursesQuery.error?.message ?? null;
@@ -130,12 +235,6 @@ export default function CourseBrowser() {
 
   const appliedDefaultFilterRef = useRef(false);
   const userToggledFavoritesRef = useRef(false);
-  // Só uma escolha explícita no dropdown de papéis (nesta sessão) vale como
-  // "papel escolhido pelo usuário" — o padrão de "papel único" abaixo não pode
-  // sobrescrevê-la. O estado salvo sempre traz `roles` (inclusive [] do padrão),
-  // por isso a presença dele sozinha NÃO indica escolha: precisa de `rolesChosen`.
-  const rolesChosenRef = useRef(false);
-  const appliedDefaultRoleRef = useRef(false);
 
   // Restore the list as it was this session (BackButton / back gesture from
   // correção, pares, importação). Runs before the default-favorites effect
@@ -154,10 +253,6 @@ export default function CourseBrowser() {
       }
       if (saved.statusFilter) setStatusFilter(saved.statusFilter);
       if (saved.sort) setSort(saved.sort);
-      if (saved.rolesChosen && Array.isArray(saved.roles)) {
-        rolesChosenRef.current = true;
-        setRoleFilter(saved.roles);
-      }
       if (saved.expandedCourseId != null) {
         setExpandedCourseId(saved.expandedCourseId);
         setExpandedTab(saved.expandedTab || null);
@@ -173,13 +268,11 @@ export default function CourseBrowser() {
       query,
       onlyFavorites,
       statusFilter,
-      roles: roleFilter,
-      rolesChosen: rolesChosenRef.current,
       sort,
       expandedCourseId,
       expandedTab,
     });
-  }, [query, onlyFavorites, statusFilter, roleFilter, sort, expandedCourseId, expandedTab]);
+  }, [query, onlyFavorites, statusFilter, sort, expandedCourseId, expandedTab]);
 
   // Bring the restored expanded row back into view once it's rendered.
   useEffect(() => {
@@ -189,11 +282,6 @@ export default function CourseBrowser() {
     scrollToExpandedRef.current = false;
     row.scrollIntoView({ block: 'start' });
   });
-
-  function handleRoleChange(next) {
-    rolesChosenRef.current = true;
-    setRoleFilter(next);
-  }
 
   function openWithFocus(courseId, kind) {
     setExpandedCourseId(courseId);
@@ -215,40 +303,10 @@ export default function CourseBrowser() {
     if (!coursesQuery.data.some((c) => c.is_favorite)) setOnlyFavorites(false);
   }, [coursesQuery.data]);
 
-  // Quem tem um papel só (só aluno, só professor, só tutor…) já abre filtrado
-  // nele, em vez de "Todos os papéis". Com mais de um papel, mantém "Todos"
-  // para não ocultar cursos ao clicar em "Todos".
-  useEffect(() => {
-    if (!coursesQuery.data || appliedDefaultRoleRef.current || rolesChosenRef.current) return;
-    appliedDefaultRoleRef.current = true;
-    const roles = new Set();
-    for (const c of coursesQuery.data) for (const r of c.user_roles ?? [c.user_role]) if (r) roles.add(r);
-    if (roles.size === 1) setRoleFilter([...roles]);
-  }, [coursesQuery.data]);
-
-  // Proteção contra roleFilter órfão (ex.: salvo no sessionStorage ou cache
-  // antigo com user_roles vazio): se nenhum curso da lista possui qualquer um
-  // dos papéis selecionados, limpa o filtro para não travar a tela vazia.
-  useEffect(() => {
-    if (!coursesQuery.data?.length || roleFilter.length === 0) return;
-    const hasMatch = coursesQuery.data.some((c) =>
-      (c.user_roles ?? [c.user_role]).some((r) => roleFilter.includes(r)),
-    );
-    if (!hasMatch) {
-      rolesChosenRef.current = false;
-      setRoleFilter([]);
-    }
-  }, [coursesQuery.data, roleFilter]);
-
   const favoritesCount = useMemo(() => courseList.filter((c) => c.is_favorite).length, [courseList]);
   const publishedCount = useMemo(() => courseList.filter(isPublished).length, [courseList]);
   const unpublishedCount = courseList.length - publishedCount;
 
-  const roleCounts = useMemo(() => {
-    const counts = {};
-    for (const c of courseList) for (const r of c.user_roles ?? [c.user_role]) if (r) counts[r] = (counts[r] ?? 0) + 1;
-    return counts;
-  }, [courseList]);
   // Papéis cujo carregamento falhou (carimbado pela rota em cada curso) — aviso
   // em vez de esconder em silêncio os cursos desse papel.
   const roleErrors = courseList[0]?.role_errors ?? [];
@@ -259,7 +317,6 @@ export default function CourseBrowser() {
     return courseList.filter((course) => {
       if (visibleCourseIds && !visibleCourseIds.has(String(course.id))) return false;
       if (onlyFavorites && !course.is_favorite) return false;
-      if (roleFilter.length && !(course.user_roles ?? [course.user_role]).some((r) => roleFilter.includes(r))) return false;
       if (statusFilter === 'published' && !isPublished(course)) return false;
       if (statusFilter === 'unpublished' && isPublished(course)) return false;
       if (!term) return true;
@@ -267,7 +324,7 @@ export default function CourseBrowser() {
         course.name?.toLowerCase().includes(term) || course.course_code?.toLowerCase().includes(term)
       );
     });
-  }, [courseList, query, onlyFavorites, statusFilter, roleFilter, activeWorkspaceId, getVisibleResourceIds]);
+  }, [courseList, query, onlyFavorites, statusFilter, activeWorkspaceId, getVisibleResourceIds]);
 
   function setFavoriteInCache(courseId, isFavorite) {
     queryClient.setQueryData(canvasKeys.courses, (prev) =>
@@ -354,11 +411,9 @@ export default function CourseBrowser() {
 
   function clearAllFilters() {
     userToggledFavoritesRef.current = true;
-    rolesChosenRef.current = false;
     setQuery('');
     setOnlyFavorites(false);
     setStatusFilter('all');
-    setRoleFilter([]);
   }
 
   const activeWorkspaceEmpty =
@@ -369,7 +424,6 @@ export default function CourseBrowser() {
   if (onlyFavorites) activeFilterLabels.push('Favoritos');
   if (statusFilter === 'published') activeFilterLabels.push('Publicados');
   else if (statusFilter === 'unpublished') activeFilterLabels.push('Não publicados');
-  if (roleFilter.length > 0) activeFilterLabels.push(`Papel: ${roleFilter.map((r) => COURSE_ROLE_LABELS[r] ?? r).join(', ')}`);
   if (query.trim()) activeFilterLabels.push(`Pesquisa: "${query.trim()}"`);
 
   return (
@@ -422,9 +476,6 @@ export default function CourseBrowser() {
             );
           })}
         </div>
-        <div className="browser-controls-row">
-          <RoleFilterDropdown selected={roleFilter} counts={roleCounts} onChange={handleRoleChange} />
-        </div>
       </div>
 
       {rolesFeatureEnabled && rolesStale && (
@@ -459,7 +510,7 @@ export default function CourseBrowser() {
               Filtros ativos: {activeFilterLabels.join(' · ')}
             </p>
           )}
-          {(onlyFavorites || statusFilter !== 'all' || roleFilter.length > 0 || query.trim()) && (
+          {(onlyFavorites || statusFilter !== 'all' || query.trim()) && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={clearAllFilters}>
               Limpar filtros
             </button>
@@ -602,7 +653,7 @@ export default function CourseBrowser() {
                     type="button"
                     className="course-name-btn"
                     onClick={() => toggleExpanded(course.id)}
-                    title="Ver curso (anotações, atividades, mensagens, alunos)"
+                    title="Ver curso sem sair da lista"
                     aria-expanded={expanded}
                   >
                     {course.name}

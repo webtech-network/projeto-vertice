@@ -1,0 +1,1661 @@
+/* ==========================================================================
+   Design System Bento — specs/platform/design-system-bento.md · ADR-0033
+   --------------------------------------------------------------------------
+   Três níveis: primitivo (hex, só aqui) → semântico (--ds-*) → componente
+   (regras dentro de .ds-bento, no fim deste arquivo).
+
+   Paletas: Bento verde (padrão) e Clássico (data-palette="classico" em
+   <html>). Modos: os mesmos 3 estados de data-theme do globals.css. Os blocos
+   claro/escuro abaixo listam os MESMOS tokens e são mantidos à mão, como no
+   globals.css (não há pré-processador).
+   ========================================================================== */
+
+:root {
+  /* Tipografia (variáveis do next/font em layout.jsx) */
+  --ds-font-serif: var(--font-ds-serif), Georgia, serif;
+  --ds-font-sans: var(--font-ds-sans), 'Segoe UI', system-ui, sans-serif;
+  --ds-font-mono: var(--font-ds-mono), ui-monospace, 'Cascadia Mono', monospace;
+
+  /* Espaço e forma (iguais nas duas paletas) */
+  --ds-space-1: 4px;
+  --ds-space-2: 8px;
+  --ds-space-3: 12px;
+  --ds-space-4: 16px;
+  --ds-space-5: 24px;
+  --ds-space-6: 32px;
+  --ds-space-7: 40px;
+  --ds-space-8: 48px;
+  --ds-radius: 5px;
+  --ds-target: 44px;
+  --ds-shadow-float: 0 2px 4px rgba(16, 40, 43, 0.08), 0 16px 32px -16px rgba(16, 40, 43, 0.35);
+  --ds-motion-fast: 140ms;
+  --ds-motion-panel: 200ms;
+
+  /* Bento verde · claro */
+  --ds-page: #f7f5ed;
+  --ds-surface: #ffffff;
+  --ds-surface-support: #dde6d5;
+  --ds-divider: #b9c4b8;
+  --ds-control-border: #66776f;
+  --ds-nav: #10282b;
+  --ds-nav-fg: #f3f1e8;
+  --ds-nav-fg-soft: rgba(243, 241, 232, 0.72);
+  --ds-text: #132e32;
+  --ds-text-soft: #475b56;
+
+  --ds-action-bg: #d4ee87;
+  --ds-action-fg: #132e32;
+  --ds-action-hover: #c4e46e;
+  --ds-action-pressed: #b5d75c;
+  --ds-secondary: #375849;
+  --ds-secondary-border: #557958;
+  --ds-danger-bg: #9c3b32;
+  --ds-danger-fg: #ffffff;
+  --ds-danger-hover: #7c2d26;
+  --ds-danger-pressed: #66231e;
+  --ds-link: #375849;
+  --ds-link-hover: #284337;
+  --ds-link-pressed: #223b30;
+  --ds-link-visited: #5c4774;
+  --ds-focus: #557958;
+  --ds-focus-on-dark: #d4ee87;
+  --ds-selected-fg: #132e32;
+  --ds-selected-bg: #dde6d5;
+  --ds-disabled-fg: #536863;
+  --ds-disabled-bg: #e8eee2;
+
+  --ds-info: #28535b;
+  --ds-info-bg: #e7f0ee;
+  --ds-success: #2f6b4f;
+  --ds-success-bg: #e8f3ec;
+  --ds-warning: #8a6417;
+  --ds-warning-bg: #fbf3df;
+  --ds-error: #9c3b32;
+  --ds-error-bg: #fbeae7;
+  --ds-pending: #536863;
+  --ds-pending-bg: #e8eee2;
+
+  /* Estados sobre superfícies escuras (petróleo/navegação), iguais nos dois temas */
+  --ds-info-on-dark: #9bcbd1;
+  --ds-warning-on-dark: #e3c073;
+  --ds-error-on-dark: #e8988f;
+}
+
+/* Clássico · claro */
+:root[data-palette='classico'] {
+  --ds-page: #eef3f9;
+  --ds-surface: #ffffff;
+  --ds-surface-support: #cadcf2;
+  --ds-divider: #b8c8db;
+  --ds-control-border: #66748b;
+  --ds-nav: #173a60;
+  --ds-nav-fg: #f3efe4;
+  --ds-nav-fg-soft: rgba(243, 239, 228, 0.72);
+  --ds-text: #1c2333;
+  --ds-text-soft: #414960;
+
+  --ds-action-bg: #f55e27;
+  --ds-action-fg: #1c2333;
+  --ds-action-hover: #fa784e;
+  --ds-action-pressed: #eb632d;
+  --ds-secondary: #173a60;
+  --ds-secondary-border: #173a60;
+  --ds-link: #173a60;
+  --ds-link-hover: #102943;
+  --ds-link-pressed: #0f2743;
+  --ds-focus: #c44b1f;
+  --ds-focus-on-dark: #ffab84;
+  --ds-selected-fg: #173a60;
+  --ds-selected-bg: #cadcf2;
+  --ds-disabled-fg: #4a5268;
+  --ds-disabled-bg: #e3eaf3;
+
+  --ds-info: #173a60;
+  --ds-info-bg: #d3e4f7;
+  --ds-pending: #4a5268;
+  --ds-pending-bg: #e3eaf3;
+}
+
+/* Escuro, seguindo o SO (sem data-theme explícito) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --ds-page: #0d1c1e;
+    --ds-surface: #13292c;
+    --ds-surface-support: #1a3533;
+    --ds-divider: #29423f;
+    --ds-control-border: #6a807b;
+    --ds-nav: #081517;
+    --ds-text: #ecf1e8;
+    --ds-text-soft: #a7b8b1;
+    --ds-action-bg: #d4ee87;
+    --ds-action-fg: #132e32;
+    --ds-action-hover: #c4e46e;
+    --ds-action-pressed: #b5d75c;
+    --ds-secondary: #d9e7d2;
+    --ds-secondary-border: #8fb08f;
+    --ds-link: #d4ee87;
+    --ds-link-hover: #e3f5ad;
+    --ds-link-pressed: #c4e46e;
+    --ds-link-visited: #c8b7e5;
+    --ds-focus: #d4ee87;
+    --ds-focus-on-dark: #d4ee87;
+    --ds-selected-fg: #ecf1e8;
+    --ds-selected-bg: #234441;
+    --ds-disabled-fg: #a7b8b1;
+    --ds-disabled-bg: #1a3533;
+    --ds-info: #9bcbd1;
+    --ds-info-bg: #16343b;
+    --ds-success: #7fcea8;
+    --ds-success-bg: #132920;
+    --ds-warning: #e3c073;
+    --ds-warning-bg: #2a2314;
+    --ds-error: #e8988f;
+    --ds-error-bg: #2c191d;
+    --ds-pending: #a7b8b1;
+    --ds-pending-bg: #1a3533;
+    --ds-shadow-float: 0 2px 4px rgba(0, 0, 0, 0.35), 0 16px 32px -16px rgba(0, 0, 0, 0.7);
+  }
+  :root:not([data-theme='light'])[data-palette='classico'] {
+    --ds-page: #0f1623;
+    --ds-surface: #172133;
+    --ds-surface-support: #1f2e47;
+    --ds-divider: #27354d;
+    --ds-control-border: #5b6e8c;
+    --ds-nav: #172133;
+    --ds-text: #edf2f8;
+    --ds-text-soft: #9fb0c7;
+    --ds-action-bg: #ff8a5c;
+    --ds-action-fg: #172133;
+    --ds-action-hover: #ffa27c;
+    --ds-action-pressed: #f0784a;
+    --ds-secondary: #8fb7e6;
+    --ds-secondary-border: #8fb7e6;
+    --ds-link: #8fb7e6;
+    --ds-link-hover: #b3cff0;
+    --ds-link-pressed: #7aa6db;
+    --ds-focus: #ffab84;
+    --ds-focus-on-dark: #ffab84;
+    --ds-selected-fg: #edf2f8;
+    --ds-selected-bg: #1f3a5e;
+    --ds-disabled-fg: #9fb0c7;
+    --ds-disabled-bg: #1f2e47;
+    --ds-info: #8fb7e6;
+    --ds-info-bg: #1f3a5e;
+    --ds-pending: #9fb0c7;
+    --ds-pending-bg: #1f2e47;
+  }
+}
+
+/* Escuro explícito (Preferências) — mesmos valores do bloco acima */
+:root[data-theme='dark'] {
+  --ds-page: #0d1c1e;
+  --ds-surface: #13292c;
+  --ds-surface-support: #1a3533;
+  --ds-divider: #29423f;
+  --ds-control-border: #6a807b;
+  --ds-nav: #081517;
+  --ds-text: #ecf1e8;
+  --ds-text-soft: #a7b8b1;
+  --ds-action-bg: #d4ee87;
+  --ds-action-fg: #132e32;
+  --ds-action-hover: #c4e46e;
+  --ds-action-pressed: #b5d75c;
+  --ds-secondary: #d9e7d2;
+  --ds-secondary-border: #8fb08f;
+  --ds-link: #d4ee87;
+  --ds-link-hover: #e3f5ad;
+  --ds-link-pressed: #c4e46e;
+  --ds-link-visited: #c8b7e5;
+  --ds-focus: #d4ee87;
+  --ds-focus-on-dark: #d4ee87;
+  --ds-selected-fg: #ecf1e8;
+  --ds-selected-bg: #234441;
+  --ds-disabled-fg: #a7b8b1;
+  --ds-disabled-bg: #1a3533;
+  --ds-info: #9bcbd1;
+  --ds-info-bg: #16343b;
+  --ds-success: #7fcea8;
+  --ds-success-bg: #132920;
+  --ds-warning: #e3c073;
+  --ds-warning-bg: #2a2314;
+  --ds-error: #e8988f;
+  --ds-error-bg: #2c191d;
+  --ds-pending: #a7b8b1;
+  --ds-pending-bg: #1a3533;
+  --ds-shadow-float: 0 2px 4px rgba(0, 0, 0, 0.35), 0 16px 32px -16px rgba(0, 0, 0, 0.7);
+}
+:root[data-theme='dark'][data-palette='classico'] {
+  --ds-page: #0f1623;
+  --ds-surface: #172133;
+  --ds-surface-support: #1f2e47;
+  --ds-divider: #27354d;
+  --ds-control-border: #5b6e8c;
+  --ds-nav: #172133;
+  --ds-text: #edf2f8;
+  --ds-text-soft: #9fb0c7;
+  --ds-action-bg: #ff8a5c;
+  --ds-action-fg: #172133;
+  --ds-action-hover: #ffa27c;
+  --ds-action-pressed: #f0784a;
+  --ds-secondary: #8fb7e6;
+  --ds-secondary-border: #8fb7e6;
+  --ds-link: #8fb7e6;
+  --ds-link-hover: #b3cff0;
+  --ds-link-pressed: #7aa6db;
+  --ds-focus: #ffab84;
+  --ds-focus-on-dark: #ffab84;
+  --ds-selected-fg: #edf2f8;
+  --ds-selected-bg: #1f3a5e;
+  --ds-disabled-fg: #9fb0c7;
+  --ds-disabled-bg: #1f2e47;
+  --ds-info: #8fb7e6;
+  --ds-info-bg: #1f3a5e;
+  --ds-pending: #9fb0c7;
+  --ds-pending-bg: #1f2e47;
+}
+
+/* ==========================================================================
+   Escopo .ds-bento — envolve as rotas que já adotaram o Bento
+   (courses/layout.jsx, mensagens/layout.jsx). Remapeia os tokens legados do
+   globals.css para os semânticos, então as primitivas existentes (.btn,
+   .data-table, .tab-folder…) passam a falar Bento sem mudar o JSX.
+   ========================================================================== */
+
+.ds-bento {
+  --paper: var(--ds-page);
+  --paper-raised: var(--ds-surface);
+  --ink: var(--ds-text);
+  --ink-soft: var(--ds-text-soft);
+  --line: var(--ds-divider);
+  --accent: var(--ds-focus);
+  --accent-strong: var(--ds-focus);
+  --brand: var(--ds-nav);
+  --brand-strong: var(--ds-nav);
+  --brand-fg: var(--ds-link);
+  --brand-bg-strong: var(--ds-surface-support);
+  --ok: var(--ds-success);
+  --ok-bg: var(--ds-success-bg);
+  --err: var(--ds-error);
+  --err-bg: var(--ds-error-bg);
+  --warn: var(--ds-warning);
+  --warn-bg: var(--ds-warning-bg);
+  --radius: var(--ds-radius);
+  --font-display: var(--font-ds-serif);
+  --font-body: var(--font-ds-sans);
+
+  font-family: var(--ds-font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ds-text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* O fundo creme ocupa a área de conteúdo do shell nas rotas Bento. */
+.dashboard-content:has(> .ds-bento) {
+  background: var(--ds-page);
+}
+
+/* ---- Tipografia ---------------------------------------------------------- */
+
+.ds-bento h1,
+.ds-bento h2 {
+  font-family: var(--ds-font-serif);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--ds-text);
+}
+.ds-bento h1 {
+  font-size: 30px;
+  line-height: 38px;
+}
+.ds-bento h2 {
+  font-size: 25px;
+  line-height: 32px;
+}
+.ds-bento h3 {
+  font-family: var(--ds-font-sans);
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.ds-bento .ds-eyebrow,
+.ds-bento .data-table th,
+.ds-bento .context-banner-label,
+.ds-bento .cache-footer,
+.ds-bento .thread-message-date {
+  font-family: var(--ds-font-mono);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}
+.ds-bento .ds-eyebrow {
+  font-size: 11px;
+  line-height: 14px;
+  text-transform: uppercase;
+}
+.ds-bento .page p.lede,
+.ds-bento .lede {
+  color: var(--ds-text-soft);
+}
+
+@media (max-width: 640px) {
+  .ds-bento h1 {
+    font-size: 26px;
+    line-height: 34px;
+  }
+  .ds-bento h2 {
+    font-size: 22px;
+    line-height: 28px;
+  }
+}
+
+/* ---- Composição ---------------------------------------------------------- */
+
+/* A página deixa de ser um card único: os blocos (hero, tabelas, grupos,
+   painéis) é que são cards brancos sobre o creme — composição Bento. */
+.ds-bento .page {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+.ds-bento .course-browser,
+.ds-bento .message-browser {
+  margin-top: 0;
+}
+
+/* Hero (PageHero.jsx): faixa petróleo com rótulo, título e ações. */
+.ds-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-4);
+  flex-wrap: wrap;
+  min-height: 132px;
+  margin-bottom: var(--ds-space-5);
+  padding: var(--ds-space-5) var(--ds-space-6);
+  border-radius: var(--ds-radius);
+  background: var(--ds-nav);
+  color: var(--ds-nav-fg);
+}
+.ds-hero-decor {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.ds-hero-decor::before,
+.ds-hero-decor::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 220px;
+  height: 220px;
+  border: 2px solid rgba(212, 238, 135, 0.16);
+  transform: translateY(-50%) rotate(45deg);
+}
+.ds-hero-decor::before {
+  right: -40px;
+}
+.ds-hero-decor::after {
+  right: 90px;
+  width: 150px;
+  height: 150px;
+  border-color: rgba(243, 241, 232, 0.08);
+}
+.ds-hero-text {
+  position: relative;
+  min-width: 0;
+}
+.ds-hero .ds-eyebrow {
+  display: block;
+  margin-bottom: var(--ds-space-2);
+  color: var(--ds-nav-fg-soft);
+}
+.ds-bento .ds-hero h1 {
+  margin: 0;
+  color: var(--ds-nav-fg);
+  overflow-wrap: anywhere;
+}
+.ds-hero-subtitle {
+  margin: var(--ds-space-1) 0 0;
+  color: var(--ds-nav-fg-soft);
+  font-size: 14px;
+}
+.ds-hero-actions {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+.ds-hero .info-hint-trigger {
+  width: var(--ds-target);
+  height: var(--ds-target);
+  color: var(--ds-nav-fg-soft);
+}
+.ds-hero .info-hint-trigger:hover {
+  background: rgba(243, 241, 232, 0.1);
+  color: var(--ds-nav-fg);
+}
+.ds-hero :focus-visible {
+  outline-color: var(--ds-focus-on-dark);
+}
+@media (max-width: 640px) {
+  .ds-hero {
+    min-height: 0;
+    padding: var(--ds-space-4);
+  }
+  .ds-hero-decor::after {
+    display: none;
+  }
+}
+
+/* ---- Foco ---------------------------------------------------------------- */
+
+.ds-bento a:focus-visible,
+.ds-bento button:focus-visible,
+.ds-bento input:focus-visible,
+.ds-bento select:focus-visible,
+.ds-bento textarea:focus-visible,
+.ds-bento [tabindex]:focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 2px;
+}
+
+/* ---- Botões e links ------------------------------------------------------ */
+
+.ds-bento .btn {
+  min-height: 40px;
+  border-radius: var(--ds-radius);
+  font-family: var(--ds-font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  transition: background var(--ds-motion-fast) ease, border-color var(--ds-motion-fast) ease,
+    color var(--ds-motion-fast) ease;
+}
+.ds-bento .btn-lg {
+  min-height: var(--ds-target);
+}
+.ds-bento .btn-sm {
+  min-height: 32px;
+}
+.ds-bento .btn-icon {
+  min-width: 32px;
+  min-height: 32px;
+}
+.ds-bento .btn-primary {
+  background: var(--ds-action-bg);
+  color: var(--ds-action-fg);
+  box-shadow: none;
+}
+.ds-bento .btn-primary:hover:not(:disabled) {
+  background: var(--ds-action-hover);
+}
+.ds-bento .btn-primary:active:not(:disabled) {
+  background: var(--ds-action-pressed);
+}
+.ds-bento .btn-secondary {
+  background: transparent;
+  border-color: var(--ds-secondary-border);
+  color: var(--ds-secondary);
+}
+.ds-bento .btn-secondary:hover:not(:disabled) {
+  border-color: var(--ds-secondary-border);
+  background: var(--ds-surface-support);
+}
+.ds-bento .btn-secondary.active {
+  background: var(--ds-selected-bg);
+  border-color: var(--ds-selected-fg);
+  color: var(--ds-selected-fg);
+}
+.ds-bento .btn-ghost {
+  color: var(--ds-secondary);
+}
+.ds-bento .btn-ghost:hover {
+  color: var(--ds-text);
+  background: var(--ds-surface-support);
+}
+.ds-bento .btn-danger,
+.ds-bento .btn-destructive {
+  background: var(--ds-danger-bg);
+  color: var(--ds-danger-fg);
+  border-color: transparent;
+}
+.ds-bento .btn:disabled {
+  opacity: 1;
+  background: var(--ds-disabled-bg);
+  border-color: transparent;
+  color: var(--ds-disabled-fg);
+}
+
+/* Uma ação primária por contexto: a ação de cada linha (ex.: Responder)
+   não compete com "Nova mensagem" e vira secundária. */
+.ds-bento .data-table .btn-primary {
+  background: transparent;
+  border-color: var(--ds-secondary-border);
+  color: var(--ds-secondary);
+}
+.ds-bento .data-table .btn-primary:hover:not(:disabled) {
+  background: var(--ds-surface-support);
+}
+
+.ds-bento .page a:not(.btn):not(.page-back):not(.external-link-icon) {
+  color: var(--ds-link);
+}
+.ds-bento .page a:not(.btn):not(.page-back):not(.external-link-icon):hover {
+  color: var(--ds-link-hover);
+}
+.ds-bento .external-link-icon {
+  color: var(--ds-text-soft);
+}
+.ds-bento .external-link-icon:hover {
+  color: var(--ds-link);
+}
+.ds-bento .page-back {
+  border-radius: var(--ds-radius);
+  color: var(--ds-secondary);
+}
+.ds-bento .page-back:hover {
+  background: var(--ds-surface-support);
+}
+
+/* ---- Campos -------------------------------------------------------------- */
+
+.ds-bento .search-input,
+.ds-bento .provider-select select,
+.ds-bento .message-detail-actions select,
+.ds-bento .compose-message-field input,
+.ds-bento .compose-message-field textarea,
+.ds-bento .compose-message-field select,
+.ds-bento .compose-message-actions select {
+  border-radius: var(--ds-radius);
+  border-color: var(--ds-control-border);
+  background: var(--ds-surface);
+  color: var(--ds-text);
+  font-family: var(--ds-font-sans);
+}
+.ds-bento .search-input:focus,
+.ds-bento .compose-message-field input:focus,
+.ds-bento .compose-message-field textarea:focus {
+  border-color: var(--ds-focus);
+}
+.ds-bento .provider-select label,
+.ds-bento .compose-message-field span {
+  color: var(--ds-text);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* ---- Abas e segmentado --------------------------------------------------- */
+
+.ds-bento .segmented {
+  border-radius: var(--ds-radius);
+  border-color: var(--ds-divider);
+  background: var(--ds-surface);
+}
+.ds-bento .segmented-btn {
+  border-radius: 3px;
+  color: var(--ds-text-soft);
+  font-size: 14px;
+}
+.ds-bento .segmented-btn.active {
+  background: var(--ds-selected-bg);
+  color: var(--ds-selected-fg);
+  box-shadow: inset 0 -2px 0 var(--ds-selected-fg);
+}
+.ds-bento .tab-folder-btn {
+  border-radius: var(--ds-radius) var(--ds-radius) 0 0;
+  background: var(--ds-surface-support);
+  color: var(--ds-text-soft);
+  font-size: 14px;
+}
+.ds-bento .tab-folder-btn:hover {
+  background: color-mix(in srgb, var(--ds-surface-support) 55%, var(--ds-surface));
+  color: var(--ds-text);
+}
+.ds-bento .tab-folder-btn.active {
+  background: var(--ds-surface);
+  color: var(--ds-selected-fg);
+  box-shadow: inset 0 3px 0 var(--ds-selected-fg);
+}
+.ds-bento .tab-folder-panel {
+  border-radius: 0 var(--ds-radius) var(--ds-radius) var(--ds-radius);
+  box-shadow: none;
+  padding: var(--ds-space-5);
+}
+
+/* ---- Tabelas, badges e cards --------------------------------------------- */
+
+.ds-bento .data-table-wrap,
+.ds-bento .data-table {
+  border-radius: var(--ds-radius);
+  font-size: 14px;
+}
+.ds-bento .data-table th {
+  background: var(--ds-surface-support);
+  color: var(--ds-text-soft);
+  font-size: 11px;
+  line-height: 14px;
+}
+.ds-bento .data-table tbody tr:hover {
+  background: color-mix(in srgb, var(--ds-surface-support) 45%, var(--ds-surface));
+}
+.ds-bento .badge {
+  border-radius: 999px;
+  background: var(--ds-surface-support);
+  color: var(--ds-text-soft);
+  font-family: var(--ds-font-mono);
+  font-weight: 500;
+}
+.ds-bento .pending-badge {
+  background: var(--ds-surface-support);
+  color: var(--ds-text-soft);
+  font-family: var(--ds-font-mono);
+  font-weight: 500;
+}
+/* Lima marca o ponto de atenção, sempre com texto petróleo. */
+.ds-bento .pending-badge.has-pending {
+  background: var(--ds-action-bg);
+  color: var(--ds-action-fg);
+}
+.ds-bento .unread-dot {
+  background: var(--ds-text);
+}
+
+/* ---- Estados (alertas) --------------------------------------------------- */
+
+.ds-bento .alert {
+  border-radius: var(--ds-radius);
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  font-size: 14px;
+}
+.ds-bento .alert-info {
+  background: var(--ds-info-bg);
+  color: var(--ds-info);
+}
+.ds-bento .alert-success {
+  background: var(--ds-success-bg);
+  color: var(--ds-success);
+}
+.ds-bento .alert-warning {
+  background: var(--ds-warning-bg);
+  color: var(--ds-warning);
+}
+.ds-bento .alert-error {
+  background: var(--ds-error-bg);
+  color: var(--ds-error);
+}
+
+/* ---- Contexto ------------------------------------------------------------ */
+
+.ds-bento .context-banner {
+  border-radius: var(--ds-radius);
+  background: var(--ds-surface);
+  border-color: var(--ds-divider);
+}
+.ds-bento .context-banner-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  color: var(--ds-text-soft);
+}
+.ds-bento .cache-footer {
+  font-size: 11px;
+  color: var(--ds-text-soft);
+}
+
+/* ---- Mensagens ----------------------------------------------------------- */
+
+/* Cada grupo (curso, Mensagens diretas, favoritadas, arquivadas) é um card. */
+.ds-bento .message-group {
+  margin: var(--ds-space-4) 0;
+  background: var(--ds-surface);
+  border-color: var(--ds-divider);
+}
+.ds-bento .message-group-header {
+  min-height: var(--ds-target);
+  padding: var(--ds-space-3) var(--ds-space-4);
+  background: var(--ds-surface);
+}
+.ds-bento .message-group-header:hover {
+  background: color-mix(in srgb, var(--ds-surface-support) 45%, var(--ds-surface));
+}
+.ds-bento .message-group-toggle {
+  font-family: var(--ds-font-serif);
+  font-weight: 400;
+  font-size: 18px;
+  line-height: 24px;
+}
+.ds-bento .message-group-body .data-table {
+  border-top-color: var(--ds-divider);
+}
+.ds-bento .message-detail-row td {
+  background: var(--ds-page);
+}
+
+/* Não lida = título em peso maior (+ texto sr-only no JSX); lidas em 400. */
+.ds-bento .subject-toggle-btn {
+  font-weight: 400;
+}
+.ds-bento tr.is-unread .subject-toggle-btn {
+  font-weight: 600;
+  color: var(--ds-text);
+}
+.ds-bento .thread-message-date {
+  font-size: 11px;
+  color: var(--ds-text-soft);
+}
+.ds-bento .compose-message {
+  border-radius: var(--ds-radius);
+}
+
+/* ---- Movimento ----------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-bento *,
+  .ds-bento *::before,
+  .ds-bento *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* ==========================================================================
+   Cursos na visão do aluno — StudentCourseOverview.jsx
+   (specs/capabilities/student-course-overview.md)
+   ========================================================================== */
+
+.ds-bento .so {
+  --so-late: var(--ds-error);
+  --so-soon: var(--ds-warning);
+  --so-open: var(--ds-info);
+  --so-done: var(--ds-success);
+  /* Claro: fim de semana, hoje e "em jogo" precisam aparecer sobre o branco
+     (o verde-limão de ação some no fundo claro). O escuro volta aos tons de
+     ação logo abaixo. */
+  --so-weekend: rgba(19, 46, 50, 0.07);
+  --so-today: rgba(111, 143, 31, 0.2);
+  --so-today-line: #6f8f1f;
+  --so-inplay: #6f8f1f;
+  --so-map-cols: minmax(200px, 1.2fr) minmax(330px, 2.1fr) minmax(160px, 1fr) minmax(120px, 0.85fr)
+    minmax(120px, 0.85fr) minmax(112px, 0.7fr);
+}
+.ds-bento .so.is-split {
+  display: grid;
+  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  gap: var(--ds-space-5);
+  align-items: start;
+}
+.ds-bento .so.is-split.is-enlarged {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ds-bento .so.is-split.is-enlarged .so-overview {
+  display: none;
+}
+
+.ds-bento .so-summary {
+  margin: 0 0 var(--ds-space-4);
+  color: var(--ds-text-soft);
+  font-size: 16px;
+}
+
+:root[data-palette='classico'] .ds-bento .so {
+  --so-weekend: rgba(28, 35, 51, 0.07);
+  --so-today: rgba(196, 75, 31, 0.14);
+  --so-today-line: #c44b1f;
+  --so-inplay: #c44b1f;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .ds-bento .so {
+    --so-weekend: color-mix(in srgb, var(--ds-surface-support) 55%, transparent);
+    --so-today: color-mix(in srgb, var(--ds-action-bg) 22%, transparent);
+    --so-today-line: var(--ds-action-bg);
+    --so-inplay: var(--ds-action-bg);
+  }
+}
+:root[data-theme='dark'] .ds-bento .so {
+  --so-weekend: color-mix(in srgb, var(--ds-surface-support) 55%, transparent);
+  --so-today: color-mix(in srgb, var(--ds-action-bg) 22%, transparent);
+  --so-today-line: var(--ds-action-bg);
+  --so-inplay: var(--ds-action-bg);
+}
+
+/* Comece por aqui: faixa petróleo com as 3 entregas mais urgentes. */
+.ds-bento .so-first {
+  display: grid;
+  grid-template-columns: auto repeat(3, minmax(0, 1fr));
+  margin-bottom: var(--ds-space-4);
+  border-radius: var(--ds-radius);
+  background: var(--ds-nav);
+  color: var(--ds-nav-fg);
+  overflow: hidden;
+  --so-late: var(--ds-error-on-dark);
+  --so-soon: var(--ds-warning-on-dark);
+  --so-open: var(--ds-info-on-dark);
+}
+.ds-bento .so-first-title {
+  margin: 0;
+  padding: var(--ds-space-4) var(--ds-space-5);
+  align-self: center;
+  color: var(--ds-nav-fg);
+  font-size: 20px;
+  line-height: 1.2;
+}
+.ds-bento .so-first-item {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+  min-width: 0;
+  padding: var(--ds-space-3) var(--ds-space-4);
+  border: 0;
+  border-left: 1px solid rgba(243, 241, 232, 0.16);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ds-bento .so-first-item:hover {
+  background: rgba(243, 241, 232, 0.08);
+}
+.ds-bento .so-first-item:focus-visible {
+  outline-color: var(--ds-focus-on-dark);
+  outline-offset: -3px;
+}
+.ds-bento .so-first-item .so-dot {
+  margin-inline: calc((34px - var(--t)) / 2);
+}
+.ds-bento .so-first-text {
+  display: grid;
+  min-width: 0;
+}
+.ds-bento .so-first-text b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.ds-bento .so-first-text strong {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ds-bento .so-first-text small {
+  color: var(--ds-nav-fg-soft);
+  font-size: 13px;
+}
+.ds-bento .so-first-text b.is-atrasada { color: var(--so-late); }
+.ds-bento .so-first-text b.is-urgente { color: var(--so-soon); }
+.ds-bento .so-first-text b.is-aberta { color: var(--so-open); }
+
+/* Tudo em dia (sem entregas na janela) */
+.ds-bento .so-first.is-clear {
+  grid-template-columns: auto minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
+}
+.ds-bento .so-clear-main {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-3) var(--ds-space-4);
+  border-left: 1px solid rgba(243, 241, 232, 0.16);
+}
+.ds-bento .so-clear-check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--ds-focus-on-dark);
+  color: var(--ds-nav);
+}
+.ds-bento .so-first-item.is-static {
+  cursor: default;
+}
+.ds-bento .so-first-item.is-static:hover {
+  background: transparent;
+}
+
+/* Controles */
+.ds-bento .so-controls {
+  margin: 0 0 var(--ds-space-4);
+}
+.ds-bento .so-search {
+  position: relative;
+  /* 40% da linha (era a linha toda); ordenação e Mapa | Cartões vão para a direita. */
+  flex: 0 1 40%;
+  min-width: min(100%, 240px);
+  display: flex;
+  min-width: 0;
+}
+.ds-bento .so-search svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ds-text-soft);
+  pointer-events: none;
+}
+.ds-bento .so-search .search-input {
+  padding-left: 36px;
+}
+.ds-bento .so-order {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  margin: 0;
+}
+/* Busca, ordenação e Mapa | Cartões na mesma altura e na mesma linha de base. */
+.ds-bento .so-controls {
+  align-items: center;
+  gap: var(--ds-space-4) var(--ds-space-5);
+}
+/* Telas largas: os controles usam as mesmas colunas do mapa, para alinhar
+   com ele — busca nas duas primeiras (cerca de 40% da linha), ordenação a
+   partir da coluna Notas e Mapa | Cartões centralizado sobre Anotações. */
+@media (min-width: 1240px) {
+  .ds-bento .so-controls {
+    display: grid;
+    /* Mesmas colunas do mapa; a última nunca fica mais estreita que o
+       Mapa | Cartões, para ele não ser cortado. */
+    grid-template-columns:
+      minmax(200px, 1.2fr) minmax(330px, 2.1fr) minmax(160px, 1fr) minmax(120px, 0.85fr)
+      minmax(120px, 0.85fr) minmax(max-content, 0.7fr);
+    column-gap: 0;
+  }
+  .ds-bento .so-controls .so-search {
+    grid-column: 1 / 3;
+    width: 82%;
+  }
+  .ds-bento .so-controls .so-order {
+    grid-column: 3 / 6;
+    justify-self: start;
+    margin-left: calc(-1 * var(--ds-space-3));
+  }
+  .ds-bento .so-controls .segmented {
+    grid-column: 6;
+    justify-self: center;
+    width: max-content;
+  }
+}
+.ds-bento .so-controls .search-input,
+.ds-bento .so-controls .so-order select,
+.ds-bento .so-controls .segmented {
+  box-sizing: border-box;
+  height: var(--ds-target);
+  margin: 0;
+}
+.ds-bento .so-controls .so-order select {
+  padding-block: 0;
+}
+.ds-bento .so-controls .segmented {
+  align-items: stretch;
+}
+.ds-bento .so-controls .segmented-btn {
+  padding-block: 0;
+}
+
+/* Círculos (entregas) */
+.ds-bento .so-dot {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--t, 13px);
+  height: var(--t, 13px);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--so-open);
+  color: var(--so-done);
+}
+.ds-bento .so-dot.is-atrasada { background: var(--so-late); }
+.ds-bento .so-dot.is-urgente { background: var(--so-soon); }
+.ds-bento .so-dot.is-entregue {
+  background: var(--ds-success-bg);
+  box-shadow: inset 0 0 0 1.5px var(--so-done);
+}
+.ds-bento .so-dot.is-nota {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--ds-divider);
+}
+
+/* Quadro (mapa / cartões) */
+.ds-bento .so-board {
+  margin-bottom: var(--ds-space-4);
+  border: 1px solid var(--ds-divider);
+  border-radius: var(--ds-radius);
+  background: var(--ds-surface);
+}
+.ds-bento .so-board ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ds-bento .so-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: var(--ds-space-4);
+  padding: var(--ds-space-4) !important;
+  align-items: start;
+}
+.ds-bento .so-board:has(.so-cards) {
+  border: 0;
+  background: transparent;
+}
+.ds-bento .so-board:has(.so-cards) .so-cards {
+  padding: 0 !important;
+}
+
+.ds-bento .so-map-head,
+.ds-bento .so-map-row {
+  display: grid;
+  grid-template-columns: var(--so-map-cols);
+}
+.ds-bento .so-map-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  border-bottom: 1px solid var(--ds-divider);
+  border-radius: var(--ds-radius) var(--ds-radius) 0 0;
+  background: var(--ds-surface-support);
+  color: var(--ds-text-soft);
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ds-bento .so-map-head > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--ds-space-2) var(--ds-space-3);
+}
+.ds-bento .so-map-row + .so-map-row {
+  border-top: 1px solid var(--ds-divider);
+}
+
+.ds-bento .so-course {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  min-width: 0;
+  padding: var(--ds-space-3);
+}
+.ds-bento .so-course-name {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ds-text);
+  font: inherit;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.ds-bento .so-course-name:hover {
+  color: var(--ds-link);
+  text-decoration: underline;
+}
+.ds-bento .so-badge {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--ds-radius);
+  background: color-mix(in srgb, var(--so-hue) 24%, var(--ds-surface));
+  color: color-mix(in srgb, var(--so-hue) 55%, var(--ds-text));
+  font-family: var(--ds-font-mono);
+  font-size: 13px;
+  font-weight: 500;
+}
+.ds-bento .so-hue-0 { --so-hue: var(--chart-1); }
+.ds-bento .so-hue-1 { --so-hue: var(--chart-2); }
+.ds-bento .so-hue-2 { --so-hue: var(--chart-3); }
+.ds-bento .so-hue-3 { --so-hue: var(--chart-6); }
+.ds-bento .so-hue-4 { --so-hue: var(--chart-7); }
+.ds-bento .so-hue-5 { --so-hue: var(--chart-5); }
+.ds-bento .so-star {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--ds-radius);
+  background: none;
+  color: var(--ds-text-soft);
+  cursor: pointer;
+}
+.ds-bento .so-star.is-on {
+  color: var(--ds-warning);
+}
+.ds-bento .so-star:hover {
+  background: var(--ds-surface-support);
+}
+
+/* Linha do tempo */
+.ds-bento .so-days,
+.ds-bento .so-track {
+  display: grid;
+  grid-template-columns: 1.35fr repeat(14, minmax(0, 1fr));
+}
+.ds-bento .so-map-head .so-days {
+  padding: 0;
+  align-items: end;
+  border-inline: 1px solid transparent;
+}
+.ds-bento .so-days {
+  font-family: var(--ds-font-mono);
+  font-size: 12px;
+  text-align: center;
+  color: var(--ds-text-soft);
+}
+.ds-bento .so-days span {
+  display: grid;
+  padding: 4px 0;
+}
+.ds-bento .so-days small {
+  font-size: 10px;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+.ds-bento .so-days .is-before {
+  font-size: 10px;
+  align-self: end;
+  text-transform: uppercase;
+}
+.ds-bento .so-days .is-today {
+  color: var(--ds-text);
+  font-weight: 600;
+}
+.ds-bento .so-track-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-inline: 1px solid var(--ds-divider);
+}
+.ds-bento .so-track {
+  position: relative;
+  min-height: 42px;
+}
+/* A linha do tempo fica com o espaço que a célula da próxima entrega cede:
+   essa célula recebe 85% da sobra da linha (15% menor) ou 50% quando não há
+   nenhuma entrega prevista. */
+.ds-bento .so-map-row .so-track {
+  flex: 0.15 1 42px;
+}
+.ds-bento .so-map-row .so-track-cell:has(.so-cell.is-none) .so-track {
+  flex-grow: 1;
+}
+.ds-bento .so-track.is-blank {
+  display: block;
+}
+.ds-bento .so-day {
+  grid-row: 1;
+  height: 100%;
+}
+.ds-bento .so-day.is-weekend {
+  background: var(--so-weekend);
+}
+.ds-bento .so-day.is-today {
+  background: var(--so-today);
+  box-shadow: inset 1px 0 0 var(--so-today-line), inset -1px 0 0 var(--so-today-line);
+}
+.ds-bento .so-day.is-before {
+  border-right: 1px dashed var(--ds-divider);
+}
+.ds-bento .so-track .so-dot {
+  grid-row: 1;
+  justify-self: center;
+  align-self: center;
+  z-index: 1;
+  cursor: pointer;
+  transition: transform var(--ds-motion-fast) ease;
+}
+.ds-bento .so-track .so-dot:hover {
+  transform: scale(1.15);
+}
+
+/* Células de seção */
+.ds-bento .so-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border: 0;
+  background: none;
+  color: var(--ds-text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+.ds-bento .so-cell:hover {
+  background: color-mix(in srgb, var(--ds-surface-support) 55%, transparent);
+}
+.ds-bento .so-cell:focus-visible {
+  outline-offset: -3px;
+}
+.ds-bento .so-cell-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.ds-bento .so-cell-text.is-strong {
+  font-family: var(--ds-font-mono);
+  font-weight: 500;
+}
+.ds-bento .so-cell-text.is-unread {
+  font-weight: 600;
+}
+.ds-bento .so-cell-text b {
+  font-weight: 600;
+}
+.ds-bento .so-cell-text b.is-atrasada { color: var(--so-late); }
+.ds-bento .so-cell-text b.is-urgente { color: var(--so-soon); }
+.ds-bento .so-cell-sub {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ds-text-soft);
+  font-size: 13px;
+}
+.ds-bento .so-cell-sub.is-risk {
+  color: var(--ds-warning);
+  font-weight: 600;
+}
+.ds-bento .so-cell.is-empty .so-cell-text {
+  color: var(--ds-text-soft);
+}
+.ds-bento .so-cell.is-failed .so-cell-text {
+  color: var(--ds-error);
+  font-weight: 600;
+}
+/* Mapa: Notas, Mensagens, Arquivos e Anotações centralizados na própria
+   célula (a próxima entrega, sob a linha do tempo, continua à esquerda). */
+.ds-bento .so-map-row > .so-cell {
+  align-items: center;
+  text-align: center;
+}
+.ds-bento .so-map-row > .so-cell .so-bar {
+  align-self: stretch;
+}
+.ds-bento .so-map-row > .so-cell .so-cell-sub {
+  justify-content: center;
+}
+.ds-bento .so-map-head > span:nth-child(n + 3) {
+  justify-content: center;
+}
+/* Notas fica alinhada à esquerda (número, barra e frase em coluna). */
+.ds-bento .so-map-row > .so-cell.is-notas {
+  align-items: stretch;
+  text-align: left;
+}
+.ds-bento .so-map-row > .so-cell.is-notas .so-cell-sub {
+  justify-content: flex-start;
+}
+.ds-bento .so-map-head > span:nth-child(3) {
+  justify-content: flex-start;
+}
+.ds-bento .so-map-row .so-cell.is-atividades {
+  flex: 0.85 1 0;
+  padding-top: 4px;
+  border-top: 1px solid var(--ds-divider);
+}
+.ds-bento .so-map-row .so-cell.is-atividades .so-cell-text {
+  -webkit-line-clamp: 1;
+}
+.ds-bento .so-map-row .so-cell.is-atividades.is-none {
+  flex-grow: 1;
+  align-items: center;
+  padding-top: var(--ds-space-2);
+  text-align: center;
+}
+
+/* Barra de pontos: ganhos | em jogo | perdidos, marca de 60% */
+.ds-bento .so-bar {
+  position: relative;
+  display: flex;
+  height: 9px;
+  margin: 4px 0 3px;
+  border-radius: 999px;
+  background: var(--ds-surface-support);
+  box-shadow: inset 0 0 0 1px var(--ds-divider);
+}
+.ds-bento .so-bar i {
+  height: 100%;
+}
+.ds-bento .so-bar i:first-child {
+  border-radius: 999px 0 0 999px;
+}
+.ds-bento .so-bar .is-gained,
+.ds-bento .so-swatch.is-gained { background: var(--ds-text); }
+.ds-bento .so-bar .is-inplay,
+.ds-bento .so-swatch.is-inplay { background: var(--so-inplay); }
+.ds-bento .so-bar .is-lost,
+.ds-bento .so-swatch.is-lost {
+  background: repeating-linear-gradient(-45deg, var(--ds-error-bg) 0 2px, color-mix(in srgb, var(--ds-error) 75%, transparent) 2px 5px);
+}
+.ds-bento .so-bar em {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ds-text);
+  box-shadow: 0 0 0 1.5px var(--ds-surface);
+}
+
+/* Cartões */
+.ds-bento .so-card {
+  border: 1px solid var(--ds-divider);
+  border-radius: var(--ds-radius);
+  background: var(--ds-surface);
+  overflow: hidden;
+}
+.ds-bento .so-card-track {
+  border-top: 1px solid var(--ds-divider);
+}
+.ds-bento .so-card .so-cell {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  gap: 1px var(--ds-space-3);
+  width: 100%;
+  min-height: 48px;
+  align-content: center;
+  border-top: 1px solid var(--ds-divider);
+}
+.ds-bento .so-card .so-cell > :not(.so-cell-title) {
+  grid-column: 2;
+}
+/* Cartões: estados vazios ("Nenhuma mensagem", "Nenhuma entrega prevista",
+   "Escrever"…) centralizados no espaço ao lado do nome da seção, também na
+   altura — ali o nome ocupa só uma linha da grade (nas outras, 3 linhas, o
+   que empurrava o texto para cima). */
+.ds-bento .so-card .so-cell:is(.is-empty, .is-none) {
+  justify-items: center;
+  align-items: center;
+  text-align: center;
+}
+.ds-bento .so-card .so-cell:is(.is-empty, .is-none) .so-cell-title {
+  justify-self: start;
+}
+.ds-bento .so-cell-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  grid-row: 1 / span 3;
+  color: var(--ds-text-soft);
+  white-space: nowrap;
+}
+.ds-bento .so-card .so-cell:is(.is-empty, .is-none) .so-cell-title {
+  grid-row: 1;
+}
+.ds-bento .so-card .so-cell-text {
+  -webkit-line-clamp: 1;
+}
+
+/* Outros cursos, vazio, legenda */
+.ds-bento .so-others {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--ds-target);
+  margin-bottom: var(--ds-space-2);
+  padding: 0 var(--ds-space-2);
+  border: 0;
+  border-radius: var(--ds-radius);
+  background: none;
+  color: var(--ds-secondary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ds-bento .so-others:hover {
+  background: var(--ds-surface-support);
+}
+.ds-bento .so-empty {
+  padding: var(--ds-space-5);
+  border: 1px dashed var(--ds-divider);
+  border-radius: var(--ds-radius);
+  text-align: center;
+}
+.ds-bento .so-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2) var(--ds-space-4);
+  margin: 0 0 var(--ds-space-4);
+  padding: 0;
+  list-style: none;
+  color: var(--ds-text-soft);
+  font-size: 13px;
+}
+.ds-bento .so-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ds-bento .so-legend li.is-sep {
+  padding-left: var(--ds-space-4);
+  border-left: 1px solid var(--ds-divider);
+}
+.ds-bento .so-legend .so-dot {
+  --t: 11px;
+}
+.ds-bento .so-swatch {
+  display: inline-block;
+  width: 16px;
+  height: 9px;
+  border-radius: 2px;
+}
+.ds-bento .so-swatch.is-cut {
+  width: 2px;
+  height: 14px;
+  background: var(--ds-text);
+}
+
+/* Lista compacta (com o painel aberto) */
+.ds-bento .so-compact-list {
+  position: sticky;
+  top: var(--ds-space-4);
+  max-height: calc(100vh - 160px);
+  overflow-y: auto;
+}
+.ds-bento .so-compact {
+  padding: var(--ds-space-2) var(--ds-space-3);
+}
+.ds-bento .so-compact + .so-compact {
+  border-top: 1px solid var(--ds-divider);
+}
+.ds-bento .so-compact.is-current {
+  background: var(--ds-selected-bg);
+  box-shadow: inset 3px 0 0 var(--ds-selected-fg);
+}
+.ds-bento .so-compact-name {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ds-text);
+  font: inherit;
+  font-weight: 600;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+.ds-bento .so-compact-name > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+.ds-bento .so-compact-name small {
+  overflow: hidden;
+  color: var(--ds-text-soft);
+  font-size: 13px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ds-bento .so-compact-shortcuts {
+  display: flex;
+  gap: 2px;
+  margin: var(--ds-space-1) 0 0 46px;
+}
+.ds-bento .so-compact-shortcuts button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--ds-radius);
+  background: none;
+  color: var(--ds-text-soft);
+  cursor: pointer;
+}
+.ds-bento .so-compact-shortcuts button:hover {
+  background: var(--ds-surface-support);
+  color: var(--ds-text);
+}
+.ds-bento .so-compact-shortcuts button.is-on {
+  background: var(--ds-selected-bg);
+  color: var(--ds-selected-fg);
+  box-shadow: inset 0 -2px 0 var(--ds-selected-fg);
+}
+.ds-bento .so-flag {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--ds-error);
+  color: var(--ds-danger-fg);
+  font-size: 10px;
+  line-height: 14px;
+}
+
+/* Painel do curso */
+.ds-bento .so-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--ds-divider);
+  border-radius: var(--ds-radius);
+  background: var(--ds-surface);
+}
+.ds-bento .so-panel.is-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  border: 0;
+  border-radius: 0;
+  overflow-y: auto;
+}
+.ds-bento .so-panel-head {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+  flex-wrap: wrap;
+  padding: var(--ds-space-3) var(--ds-space-4);
+  border-bottom: 1px solid var(--ds-divider);
+}
+.ds-bento .so-panel-name {
+  flex: 1;
+  min-width: 0;
+}
+.ds-bento .so-panel-name h2 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 28px;
+  overflow-wrap: anywhere;
+}
+.ds-bento .so-panel-name h2:focus {
+  outline: none;
+}
+.ds-bento .so-panel-name small {
+  color: var(--ds-text-soft);
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+.ds-bento .so-panel-actions {
+  display: flex;
+  gap: var(--ds-space-1);
+}
+.ds-bento .so-panel-body {
+  padding: var(--ds-space-4);
+  min-width: 0;
+}
+
+@media (max-width: 1400px) {
+  .ds-bento .so-badge {
+    width: 34px;
+    height: 34px;
+    font-size: 12px;
+  }
+  .ds-bento .so-course,
+  .ds-bento .so-cell,
+  .ds-bento .so-map-head > span {
+    padding-inline: var(--ds-space-2);
+  }
+}
+@media (max-width: 960px) {
+  .ds-bento .so-first {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ds-bento .so-first-title br {
+    display: none;
+  }
+  .ds-bento .so-first-title {
+    padding: var(--ds-space-3) var(--ds-space-4) var(--ds-space-2);
+  }
+  .ds-bento .so-first.is-clear {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ds-bento .so-first-item,
+  .ds-bento .so-clear-main {
+    border-left: 0;
+    border-top: 1px solid rgba(243, 241, 232, 0.16);
+  }
+}
+@media (max-width: 640px) {
+  .ds-bento .so-card {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ds-bento .so-card > * {
+    grid-column: 1 / -1;
+  }
+  .ds-bento .so-card .so-cell:is(.is-mensagens, .is-arquivos, .is-anotacoes) {
+    grid-column: auto;
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    padding-inline: 4px;
+  }
+  .ds-bento .so-card .so-cell:is(.is-mensagens, .is-arquivos, .is-anotacoes) > :not(.so-cell-title) {
+    display: none;
+  }
+  .ds-bento .so-card .so-cell:is(.is-arquivos, .is-anotacoes) {
+    border-left: 1px solid var(--ds-divider);
+  }
+  .ds-bento .so-legend li.is-sep {
+    padding-left: 0;
+    border-left: 0;
+  }
+}

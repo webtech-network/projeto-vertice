@@ -439,7 +439,10 @@ export default function MessageList({
             const thread = threads[conversation.id];
             return (
               <Fragment key={conversation.id}>
-                <tr data-conversation-row={conversation.id}>
+                <tr
+                  data-conversation-row={conversation.id}
+                  className={conversation.workflow_state === 'unread' ? 'is-unread' : undefined}
+                >
                   <td className="expand-cell">
                     <button
                       type="button"
@@ -478,6 +481,7 @@ export default function MessageList({
                       onClick={() => toggleExpanded(conversation.id)}
                       aria-expanded={expanded}
                     >
+                      {conversation.workflow_state === 'unread' && <span className="sr-only">Não lida: </span>}
                       {conversation.subject || '(sem assunto)'}
                     </button>
                   </td>

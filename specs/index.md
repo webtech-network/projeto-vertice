@@ -20,6 +20,7 @@ Legenda: `canvas` · `ai` · `data` · `frontend` (domínios de produto) · `bac
 | [validation-model.md](platform/validation-model.md) | data | implemented | Validação em duas camadas (estrutural × schema) |
 | [api-routes.md](platform/api-routes.md) | backend | implemented | Mapa das rotas `src/app/api/**`, runtime de servidor e CLI |
 | [design-system.md](platform/design-system.md) | ux | implemented | Tokens CSS, tema (3 estados) e primitivas de componente |
+| [design-system-bento.md](platform/design-system-bento.md) | ux | implemented | Bento verde (tokens `--ds-*`, paletas Bento/Clássico) por escopo de rota: Cursos e Mensagens |
 | [deployment-and-infra.md](platform/deployment-and-infra.md) | devops | implemented | Supabase self-hosted, containers, env e deploy |
 
 ## Contracts (interfaces)
@@ -38,8 +39,9 @@ Legenda: `canvas` · `ai` · `data` · `frontend` (domínios de produto) · `bac
 | [dashboard-shell.md](capabilities/dashboard-shell.md) | frontend | implemented | Sidebar, Topbar, tema, mobile e instalação PWA |
 | [login-and-landing.md](capabilities/login-and-landing.md) | frontend | implemented | Tela de login × capa; `/sobre` como página institucional |
 | [dashboard.md](capabilities/dashboard.md) | frontend | implemented | Home = painel de widgets (stats, tarefas, atalhos, calendário, pendências) |
-| [course-browser.md](capabilities/course-browser.md) | canvas | implemented | Cursos favoritos, filtro por papel (dropdown), pendências, status |
-| [course-roles.md](capabilities/course-roles.md) | canvas | implemented | Papel só na visão do curso: selo com ícone do papel no Topbar em `/courses/[id]` ou curso expandido em `/courses` |
+| [course-browser.md](capabilities/course-browser.md) | canvas | implemented | Visão Professor: cursos de docente, favoritos, pendências, status |
+| [course-roles.md](capabilities/course-roles.md) | canvas | implemented | Visão Professor/Aluno do Canvas Tools: switch no Topbar (dois papéis) ou selo cravado (um papel) |
+| [student-course-overview.md](capabilities/student-course-overview.md) | canvas | implemented | `/courses` na visão Aluno: mapa de 14 dias, notas, mensagens, arquivos e painel por seção |
 | [pendencias.md](capabilities/pendencias.md) | canvas | implemented | Pendências: a corrigir (professor) e a fazer (aluno) |
 | [course-workspace.md](capabilities/course-workspace.md) | canvas | implemented | Página do curso + `CourseWorkspaceTabs` (notas/atividades/mensagens/alunos/arquivos) |
 | [course-grades.md](capabilities/course-grades.md) | canvas | implemented | Aba Notas (professor): consolidação da turma, análise individual e PDF |

@@ -72,6 +72,7 @@ export default function CourseWorkspaceTabs({
   expandHref,
   onTabChange,
   focusNearest = false,
+  focusAssignmentId = null,
   focusLatestMessage = false,
 }) {
   const { rolesLoaded } = useViewRole();
@@ -351,6 +352,7 @@ export default function CourseWorkspaceTabs({
               courseId={courseId}
               assignments={assignments.data}
               focusNearest={focusNearest}
+              focusAssignmentId={focusAssignmentId}
               baseUrl={session.baseUrl}
               currentUserId={session.currentUserId}
               onMessage={canMessageTeacher ? handleMessageAboutAssignment : undefined}

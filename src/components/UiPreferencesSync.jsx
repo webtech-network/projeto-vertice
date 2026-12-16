@@ -21,6 +21,11 @@ import {
   hasUserChangedStudentGradeSelections,
 } from '@/lib/studentGradePreferences';
 import {
+  getStoredMissedAssignments,
+  hasUserChangedMissedAssignments,
+  setStoredMissedAssignments,
+} from '@/lib/missedAssignments';
+import {
   getStoredCourseTabsOrder,
   setStoredCourseTabsOrder,
   hasUserChangedCourseTabsOrder,
@@ -110,6 +115,9 @@ async function performSync() {
     if (prefs.studentGradeSelections && !hasUserChangedStudentGradeSelections()) {
       setStoredStudentGradeSelections(prefs.studentGradeSelections, { syncRemote: false });
     }
+    if (prefs.missedAssignments && !hasUserChangedMissedAssignments()) {
+      setStoredMissedAssignments(prefs.missedAssignments, { syncRemote: false });
+    }
     if (Array.isArray(prefs.courseTabsOrder) && prefs.courseTabsOrder.length > 0 && !hasUserChangedCourseTabsOrder()) {
       setStoredCourseTabsOrder(prefs.courseTabsOrder, { syncRemote: false });
     }
@@ -121,6 +129,7 @@ async function performSync() {
     const ids = getActiveWorkspaceIds();
     const roleByCourse = getStoredRoleByCourse();
     const gradeSelections = getStoredStudentGradeSelections();
+    const missed = getStoredMissedAssignments();
     const payload = {
       theme: getStoredTheme(),
       active_workspace_id: activeId === BASE_WORKSPACE_ID ? null : activeId,
@@ -136,5 +145,8 @@ async function performSync() {
     if (Object.keys(roleByCourse).length > 0) payload.active_role_by_course = roleByCourse;
     if (Object.keys(gradeSelections).length > 0) payload.student_grade_selections = gradeSelections;
     await upsertUiPreferences(payload).catch(() => {});
+    // Separado: se a coluna ainda não existir (migração 20), só este falha e o
+    // resto das preferências é semeado mesmo assim.
+    if (Object.keys(missed).length > 0) await upsertUiPreferences({ missed_assignments: missed }).catch(() => {});
   }
 }

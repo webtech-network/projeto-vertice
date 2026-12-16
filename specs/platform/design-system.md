@@ -2,7 +2,7 @@
 title: Sistema de design (tokens e primitivas)
 status: implemented
 domain: ux
-updated: 2026-09-17
+updated: 2026-12-16
 ---
 
 # Sistema de design (tokens e primitivas)
@@ -10,6 +10,8 @@ updated: 2026-09-17
 > A linguagem visual do Vértice: tokens CSS, o mecanismo de tema (3 estados) e as
 > primitivas de componente reutilizáveis. O *layout* do shell (Sidebar/Topbar, route
 > groups) vive em [routing-and-shell.md](routing-and-shell.md); aqui é o "como parece".
+> A direção nova (**Bento verde**) e seus tokens `--ds-*` estão em
+> [design-system-bento.md](design-system-bento.md); estes tokens legados equivalem à paleta Clássico.
 
 ## Tokens (`:root`, em `globals.css`)
 

@@ -3,7 +3,7 @@ title: Sistema de roles e visão ativa (Professor vs. Aluno)
 status: accepted
 date: 2026-11-28
 supersedes: []
-superseded_by: []
+superseded_by: [0034]
 ---
 
 # ADR-0027: Sistema de roles e visão ativa (Professor vs. Aluno)
@@ -19,6 +19,10 @@ O Vértice nasceu focado em professores, mas passou a atender também alunos ([A
    - `availableRoles` (lido de `integrations.metadata.roles` via `/api/canvas/status`) define o que o usuário **pode** acessar.
    - `activeViewMode` (`'teacher' | 'student'`) define **qual visão está ativa** na UI, persistida em `localStorage` (`vertice:active-view-role`) e sincronizada em `ui_preferences.active_view_mode`.
 3. **Alternância individual**: quem possui papel `teacher` pode alternar livremente entre **Professor** e **Aluno** pelo `ViewRoleSwitcher` no Topbar (útil para quem tem ambos os papéis ou quer pré-visualizar como aluno). Quem possui exclusivamente `student` no Canvas permanece na visão `student`.
+
+> **Substituído em 2026-12-16 pelo [ADR-0034](0034-visao-global-do-canvas-tools.md)**: visão
+> única por conta no Topbar, sem pré-visualização como aluno para quem é só professor. O texto
+> abaixo fica como histórico.
 
 > **Atualização 2026-12-08 — o papel vale só na visão do curso.** O `ViewRoleSwitcher` passa a
 > aparecer **apenas** em `/courses/[courseId]` (nada no Dashboard, Tarefas, Mensagens ou Perfil),

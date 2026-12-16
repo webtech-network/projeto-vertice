@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useCanvasStatusQuery } from '@/lib/query/canvasQueries';
-import { resolveViewRole } from '@/lib/courseRoles';
+import { resolveCourseView, resolveViewRole } from '@/lib/courseRoles';
 import {
   getStoredRoleByCourse,
   getStoredViewRole,
@@ -54,16 +54,22 @@ export function useRole(courseId = null, workspaceCourseIds = null) {
 
   const resolved = useMemo(() => {
     if (!ctx.rolesFeatureEnabled) {
-      // Modo legado: a visão (teacher | student) também é por curso. A escolha
-      // feita num curso não vale para os outros; sem escolha, vale a global.
-      const coursePref = courseId != null ? ctx.storedRoleByCourse?.[String(courseId)] : null;
-      const canUsePref =
-        ctx.canSwitchRole && (coursePref === 'teacher' || coursePref === 'student');
-      return {
-        role: canUsePref ? coursePref : ctx.viewRole,
-        scopedRoles: ctx.availableRoles.length > 0 ? ctx.availableRoles : ['teacher'],
-        canSwitch: ctx.canSwitchRole,
-      };
+      // Modo padrão: uma visão do Canvas Tools para a conta (switch do Topbar).
+      // Num curso em que a pessoa tem um papel só, vale o desse curso.
+      const courseRoles = courseId != null ? ctx.rolesByCourse?.[String(courseId)] : null;
+      if (courseId == null) {
+        return {
+          role: ctx.viewRole,
+          scopedRoles: ctx.canSwitchRole ? ['teacher', 'student'] : [ctx.viewRole],
+          canSwitch: ctx.canSwitchRole,
+        };
+      }
+      const view = resolveCourseView({
+        courseRoles,
+        viewRole: ctx.viewRole,
+        canSwitchRole: ctx.canSwitchRole,
+      });
+      return { role: view.role, scopedRoles: view.views, canSwitch: view.canSwitch };
     }
     return getActiveRole({
       granularRoles: ctx.granularRoles,
@@ -78,7 +84,9 @@ export function useRole(courseId = null, workspaceCourseIds = null) {
 
   const setRole = useCallback(
     (nextRole) => {
-      ctx.setGranularRole(nextRole, courseId);
+      // Modo padrão: o switch é da conta (vale para todo o Canvas Tools).
+      if (!ctx.rolesFeatureEnabled) ctx.setViewRole(nextRole);
+      else ctx.setGranularRole(nextRole, courseId);
     },
     [ctx, courseId],
   );

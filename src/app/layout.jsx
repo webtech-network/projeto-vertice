@@ -1,10 +1,11 @@
-import { Fraunces, IBM_Plex_Sans } from 'next/font/google';
+import { Fraunces, IBM_Plex_Sans, IBM_Plex_Mono, Inter, Libre_Baskerville } from 'next/font/google';
 import Script from 'next/script';
 import bannerOg from '@/assets/images/banner_og.jpeg';
 import { THEME_INIT_SCRIPT } from '@/lib/theme';
 import { INSTALL_PROMPT_CAPTURE_SCRIPT } from '@/lib/pwaInstall';
 import InstantTooltip from '@/components/InstantTooltip';
 import './globals.css';
+import './design-system.css';
 
 const GA_MEASUREMENT_ID = 'G-P5YTWPHMFR';
 const SITE_URL = 'https://vertice.apps.webtech.network/';
@@ -19,6 +20,28 @@ const body = IBM_Plex_Sans({
   subsets: ['latin'],
   variable: '--font-body',
   weight: ['400', '500', '600'],
+});
+
+// Design System Bento (specs/platform/design-system-bento.md): só as rotas
+// dentro de `.ds-bento` usam estas três famílias; o restante segue com
+// Fraunces/IBM Plex Sans acima até adotar o Bento (ADR-0033).
+const dsSerif = Libre_Baskerville({
+  subsets: ['latin'],
+  variable: '--font-ds-serif',
+  weight: ['400'],
+  style: ['normal', 'italic'],
+});
+
+const dsSans = Inter({
+  subsets: ['latin'],
+  variable: '--font-ds-sans',
+  weight: ['400', '500', '600'],
+});
+
+const dsMono = IBM_Plex_Mono({
+  subsets: ['latin'],
+  variable: '--font-ds-mono',
+  weight: ['500'],
 });
 
 export const metadata = {
@@ -59,7 +82,7 @@ export default function RootLayout({ children }) {
     // that's an expected, intentional mismatch versus the server-rendered
     // markup (which can't know the client's localStorage preference), not a
     // real bug for React to warn about.
-    <html lang="pt-BR" className={`${display.variable} ${body.variable}`} suppressHydrationWarning>
+    <html lang="pt-BR" className={`${display.variable} ${body.variable} ${dsSerif.variable} ${dsSans.variable} ${dsMono.variable}`} suppressHydrationWarning>
       <body>
         {/* Sets data-theme on <html> from localStorage before first paint, so a
             saved dark/light preference never flashes the wrong theme on load —

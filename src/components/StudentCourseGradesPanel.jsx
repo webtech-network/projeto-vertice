@@ -18,6 +18,8 @@ import {
   X,
 } from 'lucide-react';
 import { useCourseStudentGradesQuery } from '@/lib/query/canvasQueries';
+import { useMissedAssignments } from '@/lib/missedAssignments';
+import { applyMissedMarks } from '@/lib/studentOverview';
 import {
   isQuizAssignment,
   splitCourseAssignments,
@@ -63,9 +65,12 @@ export default function StudentCourseGradesPanel({
     enabled: Boolean(courseId) && !isRestoring,
   });
 
+  // "Não entregue" (aba Atividades) conta como nota 0, como no mapa de cursos.
+  const { map: missedMap } = useMissedAssignments();
+  const missedForCourse = missedMap[String(courseId)];
   const { eligible, quizzes, zeroPoint } = useMemo(
-    () => splitCourseAssignments(gradesQuery.data || []),
-    [gradesQuery.data],
+    () => splitCourseAssignments(applyMissedMarks(gradesQuery.data || [], new Set(missedForCourse ?? []))),
+    [gradesQuery.data, missedForCourse],
   );
 
   const smartResult = useMemo(() => selectSmart100Points(eligible, 100), [eligible]);
