@@ -2313,6 +2313,41 @@ tr.is-focused-row > td {
   margin: 0 0 1.25rem;
 }
 
+/* Janela de uma conversa (/mensagens/janela): a thread rola, a resposta fica embaixo. */
+.message-window {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  height: 100dvh;
+  overflow-y: auto;
+  padding: 1rem;
+}
+.message-window-header h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.message-window-participants {
+  margin: 0.25rem 0 0;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+.message-window-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+.message-window-thread {
+  flex: 1;
+  min-height: 10rem;
+  overflow-y: auto;
+}
+.message-window-reply {
+  flex: none;
+}
+
 .context-banner {
   display: flex;
   flex-wrap: wrap;

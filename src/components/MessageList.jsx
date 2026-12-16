@@ -2,11 +2,13 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight, Paperclip, ExternalLink, Archive, Reply, Wand2, Send, Copy, Star, ArchiveRestore } from 'lucide-react';
+import { ChevronRight, ExternalLink, Archive, Reply, Star, ArchiveRestore, AppWindow } from 'lucide-react';
 import SortIcon from './SortIcon';
 import Modal from './Modal';
-import { getCustomPrompt } from '@/lib/customPrompts';
-import { courseMessagesUrl } from '@/lib/canvasLinks';
+import ReplyComposer from './ReplyComposer';
+import ThreadList from './ThreadList';
+import { conversationDate, conversationUrl, formatDate, senderName, sortThread } from '@/lib/messageThread';
+import { openMessageWindow, subscribeMessaging } from '@/lib/messageWindow';
 import { invalidateAfterMessaging } from '@/lib/query/invalidation';
 import { getQueryClient } from '@/lib/query/queryClient';
 import { forgetReadState, recallReadState, rememberReadState } from '@/lib/archivedReadState';
@@ -16,76 +18,6 @@ import {
   removeConversationFromArchivedCaches,
 } from '@/lib/query/messageCache';
 import { useRole } from './ViewRoleProvider';
-
-function formatDate(iso) {
-  if (!iso) return '—';
-  try {
-    return new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-  } catch {
-    return '—';
-  }
-}
-
-// The Conversation list endpoint doesn't reliably populate `start_at` in
-// every Canvas instance — `last_message_at` (when the last message was
-// actually sent) is the field that's consistently present, so it's tried
-// first with `start_at` only as a fallback.
-function conversationDate(conversation) {
-  return conversation.last_message_at || conversation.start_at || null;
-}
-
-// The list endpoint doesn't give a clean "author of the last message" field
-// for group threads — `properties` includes 'last_author' when the CURRENT
-// user wrote it (so "Você"); otherwise we fall back to the other
-// participant(s), which is exact for the common 1:1 case and an honest
-// approximation ("Fulano +N") for group conversations, without needing an
-// extra per-conversation API call just to read message authorship.
-function senderName(conversation, currentUserId) {
-  if (conversation.properties?.includes('last_author')) return 'Você';
-  const participants = conversation.participants || [];
-  const others = currentUserId ? participants.filter((p) => p.id !== currentUserId) : participants;
-  const pool = others.length ? others : participants;
-  if (pool.length === 0) return '—';
-  if (pool.length === 1) return pool[0].name;
-  return `${pool[0].name} +${pool.length - 1}`;
-}
-
-// Once the full thread is fetched, each individual message has a real
-// author_id — no approximation needed like senderName() above.
-function authorName(message, participants, currentUserId) {
-  if (message.author_id === currentUserId) return 'Você';
-  return participants?.find((p) => p.id === message.author_id)?.name || 'Desconhecido';
-}
-
-// Only flags that attachments exist (icon + count), per request — never
-// lists filenames or offers a download, this app has no file-serving story
-// for Canvas attachments.
-function attachmentFlag(message) {
-  const fileCount = message.attachments?.length || 0;
-  const hasMedia = Boolean(message.media_comment);
-  if (!fileCount && !hasMedia) return null;
-  const parts = [];
-  if (fileCount) parts.push(`${fileCount} anexo${fileCount > 1 ? 's' : ''}`);
-  if (hasMedia) parts.push('mídia anexada');
-  return parts.join(', ');
-}
-
-// Canvas's Inbox is a single-page app with no confirmed, documented way to
-// deep-link to one specific conversation (unlike courses/quizzes, which have
-// stable REST-backed URLs) — a `conversationId` hash param was tried and
-// didn't work against a real Canvas instance. The next best, verifiable
-// thing: land on the Inbox already filtered to the message's course.
-// `&course=course_<id>` (not the comma-joined `,course_<id>` form) is what
-// actually scopes the view by course on a real Canvas instance — same
-// format as canvasLinks.js's courseMessagesUrl, verified against
-// pucminas.instructure.com. `audience_contexts` is already on the
-// conversation object (see src/lib/messageGrouping.js), so no extra
-// prop/data is needed here.
-function conversationUrl(baseUrl, conversation) {
-  const courseId = Object.keys(conversation.audience_contexts?.courses || {})[0];
-  if (courseId) return courseMessagesUrl(baseUrl, courseId);
-  return `${baseUrl}/conversations#filter=type=inbox`;
-}
 
 // Linhas desenhadas por vez (e a cada "Mostrar mais").
 const PAGE_SIZE = 30;
@@ -123,16 +55,12 @@ export default function MessageList({
   const canSuggestReply = canSuggestReplyProp ?? (rolesFeatureEnabled ? can('useAI') : true);
   const canSendMessages = rolesFeatureEnabled ? can('sendMessages') : true;
   const focusedRef = useRef(false);
+  const expandedRef = useRef(new Set());
   const [sort, setSort] = useState({ key: 'date', direction: 'desc' });
   const [expandedIds, setExpandedIds] = useState(() => new Set());
   // conversation id -> { status: 'loading'|'loaded'|'error', messages, error }
   const [threads, setThreads] = useState({});
-  const [integrationId, setIntegrationId] = useState(
-    integrations.find((i) => i.isDefault)?.id || integrations[0]?.id || '',
-  );
-  // AI-assisted reply modal state, or null when closed. `status` walks
-  // 'draft' (collecting the professor's prior info) -> 'generating' ->
-  // 'ready' (editable suggestion, ready to send or regenerate).
+  // Popup "Responder": { conversation, text, notice } ou null quando fechado.
   const [assist, setAssist] = useState(null);
   // Renderiza em lotes: centenas de linhas de uma vez (cada uma com botões e estado)
   // pesam no primeiro desenho; "Mostrar mais" revela o próximo lote.
@@ -140,8 +68,10 @@ export default function MessageList({
   const [archiving, setArchiving] = useState(null); // conversation id currently archiving, or null
   const [starringIds, setStarringIds] = useState(() => new Set());
   const [archiveError, setArchiveError] = useState(null);
+  const [windowError, setWindowError] = useState(null);
 
   const visible = conversations;
+  expandedRef.current = expandedIds;
 
   const sorted = useMemo(() => {
     const getValue = SORTERS[sort.key];
@@ -201,9 +131,7 @@ export default function MessageList({
       const response = await fetch(`/api/canvas/conversations/${conversationId}`);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Falha ao carregar a conversa completa.');
-      const messages = [...(data.conversation.messages || [])].sort(
-        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
-      );
+      const messages = sortThread(data.conversation.messages);
       setThreads((prev) => ({
         ...prev,
         [conversationId]: { status: 'loaded', messages, participants: data.conversation.participants || [] },
@@ -227,100 +155,61 @@ export default function MessageList({
   }
 
   function openAssist(conversation) {
-    setAssist({
-      conversation,
-      text: '',
-      generating: false,
-      generateError: null,
-      sending: false,
-      sendError: null,
-      sent: false,
+    setAssist({ conversation, text: '', notice: null });
+  }
+
+  function handleSent(conversation) {
+    invalidateAfterMessaging();
+    loadThread(conversation.id);
+  }
+
+  // Esquece a thread carregada e recolhe a linha: a conversa passa a viver na
+  // outra janela, e reabrir aqui busca de novo.
+  function releaseThread(conversationId) {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      next.delete(conversationId);
+      return next;
+    });
+    setThreads((prev) => {
+      const copy = { ...prev };
+      delete copy[conversationId];
+      return copy;
     });
   }
 
-  // A single box doubles as both the eventual reply AND the input to the AI:
-  // whatever's typed here (nothing, a partial draft, or a full reply) is
-  // sent to suggest-reply as `guidance` — the prompt already treats guidance
-  // as material to incorporate directly (see replyPrompt.js), so an empty
-  // box generates a fresh reply from the original message alone, while a
-  // partial draft gets completed/polished around what's already there. The
-  // result overwrites the box, still editable before sending.
-  async function handleGenerateSuggestion() {
-    const conversation = assist?.conversation;
-    if (!conversation) return;
-    const draft = assist.text;
-    if (!canSuggestReply && !draft.trim()) return;
-    setAssist((prev) => (prev ? { ...prev, generating: true, generateError: null } : prev));
-    try {
-      if (canSuggestReply) {
-        const custom = await getCustomPrompt('suggestReply');
-        const response = await fetch(`/api/ai/integrations/${integrationId}/suggest-reply`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            subject: conversation.subject,
-            sender: senderName(conversation, currentUserId),
-            message: conversation.last_message,
-            guidance: draft,
-            customPromptText: custom?.text,
-            customPromptMode: custom?.mode,
-          }),
-        });
-        const data = await response.json();
-        if (!response.ok) {
-          setAssist((prev) =>
-            prev ? { ...prev, generating: false, generateError: data.error || 'Falha ao gerar sugestão de resposta.' } : prev,
-          );
-        } else {
-          setAssist((prev) => (prev ? { ...prev, generating: false, text: data.reply, sent: false, sendError: null } : prev));
-        }
-      } else if (canUseMessageAI) {
-        const custom = await getCustomPrompt('improveMessage');
-        const response = await fetch(`/api/ai/integrations/${integrationId}/improve-message`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            text: draft,
-            customPromptText: custom?.text,
-            customPromptMode: custom?.mode,
-            roleContext: role,
-          }),
-        });
-        const data = await response.json();
-        if (!response.ok) {
-          setAssist((prev) =>
-            prev ? { ...prev, generating: false, generateError: data.error || 'Falha ao melhorar a mensagem.' } : prev,
-          );
-        } else {
-          setAssist((prev) => (prev ? { ...prev, generating: false, text: data.improved, sent: false, sendError: null } : prev));
-        }
-      }
-    } catch (err) {
-      setAssist((prev) => (prev ? { ...prev, generating: false, generateError: err.message } : prev));
+  function handleOpenWindow(conversation, draft = '') {
+    setWindowError(null);
+    const result = openMessageWindow(conversation.id, { courseId, draft });
+    if (result === 'blocked') {
+      const message = 'O navegador bloqueou a nova janela. Libere os pop-ups do Vértice e tente de novo.';
+      if (assist) setAssist((prev) => (prev ? { ...prev, notice: message } : prev));
+      else setWindowError(message);
+      return;
+    }
+    releaseThread(conversation.id);
+    // Com rascunho, o popup só fecha quando a nova janela confirma o recebimento.
+    if (!draft.trim()) setAssist(null);
+    else if (result === 'focused') {
+      setAssist((prev) =>
+        prev ? { ...prev, notice: 'Esta conversa já estava aberta em outra janela. Seu rascunho continua aqui.' } : prev,
+      );
     }
   }
 
-  async function handleSendReply() {
-    const conversation = assist?.conversation;
-    if (!conversation || !assist.text.trim()) return;
-    if (!window.confirm('Enviar esta resposta pelo Canvas para esta conversa?')) return;
-
-    setAssist((prev) => (prev ? { ...prev, sending: true, sendError: null } : prev));
-    try {
-      const response = await fetch(`/api/canvas/conversations/${conversation.id}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ body: assist.text }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Falha ao enviar a resposta pelo Canvas.');
-      setAssist((prev) => (prev ? { ...prev, sending: false, sent: true } : prev));
-      invalidateAfterMessaging();
-      loadThread(conversation.id);
-    } catch (err) {
-      setAssist((prev) => (prev ? { ...prev, sending: false, sendError: err.message } : prev));
-    }
-  }
+  useEffect(
+    () =>
+      subscribeMessaging(({ type, conversationId }) => {
+        if (type === 'draft-taken') {
+          setAssist((prev) => (prev?.conversation.id === conversationId ? null : prev));
+        }
+        if (type !== 'replied') return;
+        // Resposta enviada na outra janela: a thread daqui ficou velha.
+        if (expandedRef.current.has(conversationId)) loadThread(conversationId);
+        else releaseThread(conversationId);
+      }),
+    [],
+  );
 
   // Estrela: favorita no Canvas (`starred`) para qualquer papel. Atualiza o
   // cache já (a estrela e "Mensagens favoritadas" reagem na hora) e desfaz se falhar.
@@ -488,6 +377,15 @@ export default function MessageList({
                     <td className="actions-cell is-centered">
                       <button
                         type="button"
+                        className="btn btn-secondary btn-icon"
+                        title="Abrir em nova janela"
+                        aria-label="Abrir mensagem em nova janela"
+                        onClick={() => handleOpenWindow(conversation)}
+                      >
+                        <AppWindow size={16} strokeWidth={1.8} />
+                      </button>
+                      <button
+                        type="button"
                         className="btn btn-primary btn-icon"
                         title="Responder"
                         aria-label="Responder mensagem"
@@ -526,6 +424,15 @@ export default function MessageList({
                     <td colSpan={canSendMessages ? 8 : 7}>
                       <div className="message-detail">
                         <div className="message-detail-actions">
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => handleOpenWindow(conversation)}
+                          >
+                            <AppWindow size={15} strokeWidth={1.8} />
+                            Abrir em nova janela
+                          </button>
+
                           <Link
                             href={conversationUrl(baseUrl, conversation)}
                             target="_blank"
@@ -556,28 +463,11 @@ export default function MessageList({
                             </p>
                           )}
                           {thread?.status === 'loaded' && (
-                            <ul className="thread-list">
-                              {thread.messages.map((message) => {
-                                const attachments = attachmentFlag(message);
-                                return (
-                                  <li key={message.id} className="thread-message">
-                                    <div className="thread-message-meta">
-                                      <span className="thread-message-sender">
-                                        {authorName(message, thread.participants, currentUserId)}
-                                      </span>
-                                      <span className="thread-message-date">{formatDate(message.created_at)}</span>
-                                    </div>
-                                    <p className="thread-message-text">{message.body}</p>
-                                    {attachments && (
-                                      <span className="thread-attachment-flag">
-                                        <Paperclip size={12} strokeWidth={2} />
-                                        {attachments}
-                                      </span>
-                                    )}
-                                  </li>
-                                );
-                              })}
-                            </ul>
+                            <ThreadList
+                              messages={thread.messages}
+                              participants={thread.participants}
+                              currentUserId={currentUserId}
+                            />
                           )}
                         </div>
                       </div>
@@ -604,6 +494,12 @@ export default function MessageList({
         </p>
       )}
 
+      {windowError && (
+        <p className="alert alert-error" role="alert">
+          {windowError}
+        </p>
+      )}
+
       {assist && (
         <Modal
           title="Responder"
@@ -617,84 +513,35 @@ export default function MessageList({
                 ? 'Escreva sua resposta e envie pelo Canvas. Se quiser, use "Melhorar com IA" para corrigir e aprimorar o texto antes de enviar.'
                 : 'Escreva sua resposta e envie pelo Canvas.'}
           </p>
-          <label className="compose-message-field">
-            <span>Sua resposta</span>
-            <textarea
-              rows={8}
-              value={assist.text}
-              onChange={(e) => setAssist((prev) => (prev ? { ...prev, text: e.target.value, sent: false } : prev))}
-              placeholder="Escreva a resposta (ou parte dela) aqui…"
-            />
-          </label>
-
-          {assist.generateError && (
-            <p className="alert alert-error" role="alert">
-              {assist.generateError}
-            </p>
-          )}
+          <ReplyComposer
+            key={assist.conversation.id}
+            conversation={assist.conversation}
+            currentUserId={currentUserId}
+            text={assist.text}
+            onTextChange={(text) => setAssist((prev) => (prev ? { ...prev, text } : prev))}
+            onSent={handleSent}
+            integrations={integrations}
+            role={role}
+            canSuggestReply={canSuggestReply}
+            canUseMessageAI={canUseMessageAI}
+          />
 
           <div className="compose-message-actions">
-            {integrations.length > 0 && (canSuggestReply || canUseMessageAI) && (
-              <>
-            {integrations.length > 1 && (
-              <select
-                aria-label="Integração de IA"
-                value={integrationId}
-                onChange={(e) => setIntegrationId(e.target.value)}
-              >
-                {integrations.map((i) => (
-                  <option key={i.id} value={i.id}>
-                    {i.name} — {i.providerLabel} ({i.model})
-                  </option>
-                ))}
-              </select>
-            )}
             <button
               type="button"
               className="btn btn-secondary btn-sm"
-              disabled={assist.generating || (!canSuggestReply && !assist.text.trim())}
-              onClick={handleGenerateSuggestion}
+              onClick={() => handleOpenWindow(assist.conversation, assist.text)}
             >
-              <Wand2 size={15} strokeWidth={1.8} />
-              {assist.generating ? 'Melhorando…' : 'Melhorar com IA'}
-            </button>
-              </>
-            )}
-            {assist.text.trim() && (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => navigator.clipboard.writeText(assist.text)}
-              >
-                <Copy size={15} strokeWidth={1.8} />
-                Copiar
-              </button>
-            )}
-          </div>
-
-          {assist.sendError && (
-            <p className="alert alert-error" role="alert">
-              {assist.sendError}
-            </p>
-          )}
-
-          {assist.sent && (
-            <p className="alert alert-success" role="status">
-              Resposta enviada pelo Canvas.
-            </p>
-          )}
-
-          <div className="compose-message-actions">
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={assist.sending || !assist.text.trim()}
-              onClick={handleSendReply}
-            >
-              <Send size={16} strokeWidth={1.8} />
-              {assist.sending ? 'Enviando…' : 'Enviar resposta pelo Canvas'}
+              <AppWindow size={15} strokeWidth={1.8} />
+              Abrir em nova janela
             </button>
           </div>
+
+          {assist.notice && (
+            <p className="alert alert-warning" role="status">
+              {assist.notice}
+            </p>
+          )}
         </Modal>
       )}
     </>

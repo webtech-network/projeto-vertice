@@ -69,12 +69,13 @@
     },
     {
       "id": "canvas-messages",
-      "keywords": ["mensagem", "mensagens", "conversa", "conversation", "inbox", "responder", "reply", "compor"],
+      "keywords": ["mensagem", "mensagens", "conversa", "conversation", "inbox", "responder", "reply", "compor", "nova janela"],
       "files": [
         "platform/canvas-integration.md",
         "contracts/canvas-api.md",
         "contracts/ai-adapter-contract.md",
-        "capabilities/messages.md"
+        "capabilities/messages.md",
+        "capabilities/message-window.md"
       ],
       "note": "Mensagens do Canvas + resposta com IA"
     },

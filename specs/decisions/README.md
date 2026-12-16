@@ -41,3 +41,4 @@ frontmatter (`accepted` ou `superseded`). Se uma decisão for revertida, marcar
 | [0028](0028-roles-granulares-e-guardas-api.md) | Roles granulares (5 papéis), matriz centralizada, guardas `requireRole` em APIs e `ROLES_ENABLED` |
 | [0029](0029-escopo-notas-sis-e-aprovacao.md) | Consolidação de notas: escopo SIS (com fallback), aprovação = 60 % dos pontos |
 | [0032](0032-pesos-e-descartes-nas-notas.md) | Notas: pesos de grupo e regras de descarte do Canvas (modo `canvas`, escala 0–100), refina a 0029 |
+| [0033](0033-mensagem-em-janela-propria.md) | Mensagem abre em janela própria do navegador, sem shell e sem persistir cache |
