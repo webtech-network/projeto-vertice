@@ -3510,6 +3510,42 @@
     inset 0 -1px 0 color-mix(in srgb, var(--cb-lime) 35%, transparent);
 }
 
+/* Selo Teórico / Lab a partir do course_code */
+.courses-bento .cb-course-subrow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.courses-bento .cb-modality-pill,
+.cb-modality-pill {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  font-family: var(--ds-font-mono, monospace);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 15px;
+}
+
+.cb-modality-pill.is-teorico {
+  background: var(--cb-info-bg, rgba(127, 179, 213, 0.16));
+  color: var(--cb-info-fg, #2d6f99);
+  border: 1px solid color-mix(in srgb, var(--cb-info-fg, #2d6f99) 28%, transparent);
+}
+
+.cb-modality-pill.is-lab {
+  background: var(--cb-warning-bg, rgba(226, 176, 94, 0.16));
+  color: var(--cb-warning-fg, #9a6400);
+  border: 1px solid color-mix(in srgb, var(--cb-warning-fg, #9a6400) 28%, transparent);
+}
+
 /* Rodapé do workspace (cache-footer) */
 .courses-bento .cache-footer {
   margin-top: 28px;

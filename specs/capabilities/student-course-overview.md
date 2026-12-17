@@ -16,7 +16,7 @@ updated: 2026-12-16
 - **Cabeçalho editorial**: eyebrow `CANVAS TOOLS / CURSOS`, título `Painel de Cursos` e, à direita, pílula de resumo com `Pendências` (total de entregas atrasadas) e `Aprovação 60+` (cursos que já atingiram 60 pontos dentre os avaliados), ao lado do botão de informações.
 - **Cursos**: os de `student` em `user_roles` (observador fica de fora até a Q-005), publicados e
   dentro do workspace ativo. Favoritos no quadro
-  principal; os demais em "Outros cursos" recolhível com badge numérico (abre automaticamente se a conta não tiver nenhum curso favoritado).
+  principal; os demais em "Outros cursos" recolhível com badge numérico (abre automaticamente se a conta não tiver nenhum curso favoritado). Quando o `course_code` iniciar com código numérico (4+ dígitos, ex.: `(4350100)`), exibe o selo **Teórico** (terminado em `00`) ou **Lab** (demais finais).
 - **Resumo** no topo: "Você tem N entregas atrasadas, M para hoje e K nas próximas duas semanas",
   só dos favoritos. Cursos cujas atividades não carregaram são citados.
 - **Comece por aqui**: as 3 entregas abertas mais urgentes (favoritos, janela de 14 dias).

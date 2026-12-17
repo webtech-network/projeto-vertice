@@ -40,6 +40,7 @@ import {
   WINDOW_DAYS,
   atRisk,
   capitalize,
+  courseModality,
   difficulty,
   dotSize,
   dueSentence,
@@ -715,7 +716,12 @@ export default function StudentCourseOverview({
               <h2 id="so-panel-title" tabIndex={-1} ref={panelTitleRef}>
                 {openRow.course.name}
               </h2>
-              {openRow.course.course_code && <small>{openRow.course.course_code}</small>}
+              {(openRow.course.course_code || courseModality(openRow.course)) && (
+                <div className="cb-course-subrow">
+                  <ModalityBadge course={openRow.course} />
+                  {openRow.course.course_code && <small>{openRow.course.course_code}</small>}
+                </div>
+              )}
             </div>
             <div className="so-panel-actions">
               <button type="button" className="btn btn-secondary btn-icon" onClick={() => step(-1)} aria-label="Curso anterior" title="Curso anterior">
@@ -784,6 +790,19 @@ export default function StudentCourseOverview({
 
 // ---------------------------------------------------------------------------
 // Peças
+
+function ModalityBadge({ course }) {
+  const mod = courseModality(course);
+  if (!mod) return null;
+  return (
+    <span
+      className={`cb-modality-pill is-${mod.key}`}
+      title={mod.key === 'teorico' ? 'Turma teórica (código terminado em 00)' : 'Turma de laboratório'}
+    >
+      {mod.label}
+    </span>
+  );
+}
 
 function CourseBadge({ course }) {
   const hue = (Number(course.id) * 47) % 6;
@@ -1157,7 +1176,12 @@ function MapRow({ row, today, weekDays, onOpen, onOpenMessagesModal, onToggleFav
               <button type="button" className="cb-map-course-name" onClick={() => onOpen(row.id, null)}>
                 {course.name}
               </button>
-              {course.course_code && <p className="cb-map-course-sub">{course.course_code}</p>}
+              {(course.course_code || courseModality(course)) && (
+                <div className="cb-course-subrow">
+                  <ModalityBadge course={course} />
+                  {course.course_code && <p className="cb-map-course-sub">{course.course_code}</p>}
+                </div>
+              )}
             </div>
           </div>
           {onToggleFavorite && (
@@ -1488,7 +1512,12 @@ function CourseCard({ row, today, onOpen, onOpenMessagesModal, onToggleFavorite,
               <button type="button" className="cb-course-title" onClick={() => onOpen(row.id, null)}>
                 {course.name}
               </button>
-              {course.course_code && <p className="cb-course-meta">{course.course_code}</p>}
+              {(course.course_code || courseModality(course)) && (
+                <div className="cb-course-subrow">
+                  <ModalityBadge course={course} />
+                  {course.course_code && <p className="cb-course-meta">{course.course_code}</p>}
+                </div>
+              )}
             </div>
           </div>
           {onToggleFavorite && (

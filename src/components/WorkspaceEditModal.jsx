@@ -7,6 +7,7 @@ import { useWorkspaceScope } from './WorkspaceScopeProvider';
 import { listProjects } from '@/lib/tasks/projectsRepo';
 import { useCoursesQuery } from '@/lib/query/canvasQueries';
 import { isPublished } from '@/lib/dashboard';
+import { courseModality } from '@/lib/studentOverview';
 import { PROJECT_COLORS } from '@/lib/tasks/projectColors';
 
 const TABS = [
@@ -243,18 +244,22 @@ export default function WorkspaceEditModal({ workspace, onClose }) {
                 <p className="lede">Nenhum curso encontrado.</p>
               ) : (
                 <ul className="workspace-multiselect-list">
-                  {filteredCourses.map((course) => (
-                    <li key={course.id} className="workspace-multiselect-row">
-                      <label className="task-detail-checkbox">
-                        <input
-                          type="checkbox"
-                          checked={selectedCourseIds.includes(String(course.id))}
-                          onChange={() => toggleCourse(course.id)}
-                        />
-                        {course.name}
-                      </label>
-                    </li>
-                  ))}
+                  {filteredCourses.map((course) => {
+                    const mod = courseModality(course);
+                    return (
+                      <li key={course.id} className="workspace-multiselect-row">
+                        <label className="task-detail-checkbox">
+                          <input
+                            type="checkbox"
+                            checked={selectedCourseIds.includes(String(course.id))}
+                            onChange={() => toggleCourse(course.id)}
+                          />
+                          {mod && <span className={`cb-modality-pill is-${mod.key}`}>{mod.label}</span>}
+                          <span>{course.name}</span>
+                        </label>
+                      </li>
+                    );
+                  })}
                 </ul>
               ))}
           </div>

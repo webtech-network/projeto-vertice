@@ -222,3 +222,18 @@ export function capitalize(s) {
 export function dotSize(pts) {
   return Math.round(11 + Math.min(pts, 40) * 0.55);
 }
+
+/**
+ * Identifica se a turma é teórica ou laboratório pelo código numérico inicial
+ * do `course_code` (ex.: `(4350100) ...` -> Teórico; `(4350101) ...` -> Lab).
+ * Retorna `{ key: 'teorico' | 'lab', label: 'Teórico' | 'Lab' }` ou `null`.
+ */
+export function courseModality(course) {
+  const code = String(course?.course_code ?? '').trim();
+  const match = code.match(/^\(?(\d{4,})\)?(?:\b|[^/\d])/);
+  if (!match) return null;
+  const num = match[1];
+  return num.endsWith('00')
+    ? { key: 'teorico', label: 'Teórico' }
+    : { key: 'lab', label: 'Lab' };
+}

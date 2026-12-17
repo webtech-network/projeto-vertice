@@ -13,6 +13,7 @@ import {
   canMarkMissed,
   applyMissedMarks,
   gradeSelectionIds,
+  courseModality,
 } from '../src/lib/studentOverview.js';
 
 const today = new Date(2026, 11, 16); // 16 dez 2026, 00:00 local
@@ -119,4 +120,18 @@ test('placar usa a seleção inteligente de 100 pts (ou a salva pelo aluno)', ()
   assert.equal(p.gained, 80);
   // Seleção salva na aba Notas vale no lugar da inteligente.
   assert.deepEqual([...gradeSelectionIds(raw, [1, 3, 99])].sort(), ['1', '3']);
+});
+
+test('courseModality identifica Teórico (final 00) e Lab (demais finais) pelo course_code', () => {
+  assert.deepEqual(courseModality({ course_code: '(4350100) Algoritmos e Estruturas de Dados II' }), {
+    key: 'teorico',
+    label: 'Teórico',
+  });
+  assert.deepEqual(courseModality({ course_code: '(4350101) Algoritmos e Estruturas de Dados II' }), {
+    key: 'lab',
+    label: 'Lab',
+  });
+  assert.deepEqual(courseModality({ course_code: '4350202' }), { key: 'lab', label: 'Lab' });
+  assert.equal(courseModality({ course_code: 'EXT-2026/2' }), null);
+  assert.equal(courseModality({ course_code: '' }), null);
 });
