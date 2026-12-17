@@ -582,17 +582,14 @@ create table public.course_notes (
   primary key (user_id, course_code)
 );
 
--- Vínculo curso-do-Canvas <-> workspace — cursos não são uma linha em
--- `projects`, então não têm onde guardar um workspace_id como projeto tem;
--- esta é a versão mínima do que seria `external_references` (Fase 2) só
--- pra isto. No máximo um workspace por curso por usuário, mesma regra "1:N
--- direto" de projects.workspace_id (não N:N solto).
+-- Vínculo curso-do-Canvas <-> workspace (N:N por usuário; um curso pode
+-- pertencer a mais de um workspace simultaneamente — migração 22).
 create table public.course_workspace_links (
   user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
   course_id text not null,
   workspace_id uuid not null references public.workspaces(id) on delete cascade,
   created_at timestamptz not null default now(),
-  primary key (user_id, course_id)
+  primary key (user_id, course_id, workspace_id)
 );
 
 create index course_workspace_links_workspace_id_idx on public.course_workspace_links (workspace_id);

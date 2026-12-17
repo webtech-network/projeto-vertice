@@ -21,7 +21,7 @@ updated: 2026-12-17
 | `shortcuts` | id | DELETE físico |
 | `custom_prompts` | PK `(user_id, capability)` | `mode` append\|replace |
 | `course_notes` | PK `(user_id, course_code)` | DELETE físico |
-| `course_workspace_links` | PK `(user_id, course_id)` | DELETE físico |
+| `course_workspace_links` | PK `(user_id, course_id, workspace_id)` | DELETE físico; múltiplos workspaces por curso (migração `22_course_workspace_links_multi.sql`) |
 | `ui_preferences` | PK `user_id` | sem Realtime; colunas de preferência (workspaces ativos, visão, papéis, notas, abas, atividades perdidas, mensagens): [ui-preferences-schema.md](ui-preferences-schema.md) |
 | `user_course_roles` | PK `(user_id, course_id, role)` | cache relacional opcional de papéis por curso (migração `12_granular_roles.sql`); RLS somente `SELECT` para o próprio usuário, escrita exclusiva `service_role` |
 | `student_engagement_snapshots` | `unique(user_id, course_id, student_id, snapshot_date)` | sem DELETE |

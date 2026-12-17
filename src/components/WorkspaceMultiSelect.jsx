@@ -11,7 +11,7 @@ import { useWorkspaceScope } from './WorkspaceScopeProvider';
 // (projects.workspace_id, 1:N direto), não mais vários (N:N solto de
 // antes). O array `selectedIds` continua tendo 0 ou 1 elemento, não mais —
 // mantém o mesmo contrato de props pros dois consumidores.
-export default function WorkspaceMultiSelect({ selectedIds, onChange }) {
+export default function WorkspaceMultiSelect({ selectedIds, onChange, multiple = false }) {
   const { workspaces } = useWorkspaceScope();
   const assignable = workspaces.filter((w) => !w.isBase);
 
@@ -20,6 +20,10 @@ export default function WorkspaceMultiSelect({ selectedIds, onChange }) {
   }
 
   function toggle(id) {
+    if (multiple) {
+      onChange(selectedIds.includes(id) ? selectedIds.filter((x) => x !== id) : [...selectedIds, id]);
+      return;
+    }
     onChange(selectedIds.includes(id) ? [] : [id]);
   }
 
