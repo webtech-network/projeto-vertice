@@ -115,6 +115,7 @@ export default function MessageList({
   courseId = null,
   archived = false, // lista de arquivadas: sem o botão Arquivar
   focusLatest = false,
+  focusConversationId = null,
   canUseMessageAI: canUseMessageAIProp,
   canSuggestReply: canSuggestReplyProp,
 }) {
@@ -155,33 +156,37 @@ export default function MessageList({
     });
   }, [visible, currentUserId, sort]);
 
-  // Chegada pelo botão de mensagens do curso (focusLatest): abre a conversa com
-  // a mensagem mais recente (last_message_at) e rola até ela.
+  // Chegada pelo botão de mensagens do curso (focusLatest) ou por clique numa
+  // mensagem específica do pop-up (focusConversationId): abre a conversa e rola até ela.
   useEffect(() => {
-    if (!focusLatest || focusedRef.current || visible.length === 0) return;
-    let latest = null;
-    let latestTime = -Infinity;
-    for (const c of visible) {
-      const iso = conversationDate(c);
-      const t = iso ? new Date(iso).getTime() : 0;
-      if (t > latestTime) {
-        latestTime = t;
-        latest = c;
+    if ((!focusLatest && !focusConversationId) || focusedRef.current || visible.length === 0) return;
+    let target = null;
+    if (focusConversationId != null) {
+      target = visible.find((c) => String(c.id) === String(focusConversationId)) ?? null;
+    } else if (focusLatest) {
+      let latestTime = -Infinity;
+      for (const c of visible) {
+        const iso = conversationDate(c);
+        const t = iso ? new Date(iso).getTime() : 0;
+        if (t > latestTime) {
+          latestTime = t;
+          target = c;
+        }
       }
     }
-    if (!latest) return;
+    if (!target) return;
     focusedRef.current = true;
-    const latestIndex = sorted.findIndex((c) => c.id === latest.id);
-    if (latestIndex >= 0) setShown((n) => Math.max(n, latestIndex + 1));
-    setExpandedIds((prev) => new Set(prev).add(latest.id));
-    loadThread(latest.id);
+    const targetIndex = sorted.findIndex((c) => c.id === target.id);
+    if (targetIndex >= 0) setShown((n) => Math.max(n, targetIndex + 1));
+    setExpandedIds((prev) => new Set(prev).add(target.id));
+    loadThread(target.id);
     requestAnimationFrame(() => {
       document
-        .querySelector(`[data-conversation-row="${latest.id}"]`)
+        .querySelector(`[data-conversation-row="${target.id}"]`)
         ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusLatest, visible]);
+  }, [focusLatest, focusConversationId, visible]);
 
   function toggleSort(key) {
     setSort((prev) => {

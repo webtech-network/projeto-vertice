@@ -74,6 +74,8 @@ export default function CourseWorkspaceTabs({
   focusNearest = false,
   focusAssignmentId = null,
   focusLatestMessage = false,
+  focusConversationId = null,
+  focusFileId = null,
 }) {
   const { rolesLoaded } = useViewRole();
   // Visão (aluno/professor) NESTE curso, não a global.
@@ -390,6 +392,7 @@ export default function CourseWorkspaceTabs({
               courseId={courseId}
               files={files.data}
               baseUrl={session.baseUrl}
+              focusFileId={focusFileId}
               onMessage={canMessageTeacher ? (file) => handleMessageAboutAssignment({ name: file.display_name }) : undefined}
             />
           ))}
@@ -410,6 +413,7 @@ export default function CourseWorkspaceTabs({
             {canViewMessages && (
               <MessageFavorites
                 conversations={conversations.data}
+                focusConversationId={focusConversationId}
                 listProps={{
                   currentUserId: session.currentUserId,
                   baseUrl: session.baseUrl,
@@ -434,6 +438,7 @@ export default function CourseWorkspaceTabs({
                 integrations={session.integrations}
                 courseId={courseId}
                 focusLatest={focusLatestMessage}
+                focusConversationId={focusConversationId}
                 canUseMessageAI={canUseMessageAI}
                 canSuggestReply={canSuggestReply}
               />

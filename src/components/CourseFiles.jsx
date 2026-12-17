@@ -36,7 +36,7 @@ const SORTERS = {
 };
 
 // `onMessage` (visão de aluno): ação "Mensagem ao professor" igual à de Atividades.
-export default function CourseFiles({ courseId, files, baseUrl, onMessage }) {
+export default function CourseFiles({ courseId, files, baseUrl, onMessage, focusFileId = null }) {
   const [sort, setSort] = useState({ key: 'date', direction: 'desc' });
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState(PAGE_SIZE); // renderiza em lotes, como MessageList
@@ -59,6 +59,17 @@ export default function CourseFiles({ courseId, files, baseUrl, onMessage }) {
         return 0;
       });
   }, [files, sort, query]);
+
+  useEffect(() => {
+    if (focusFileId == null || visible.length === 0) return;
+    const idx = visible.findIndex((f) => String(f.id) === String(focusFileId));
+    if (idx >= 0) setShown((n) => Math.max(n, idx + 1));
+    requestAnimationFrame(() => {
+      document
+        .querySelector(`[data-file-row="${focusFileId}"]`)
+        ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
+  }, [focusFileId, visible]);
 
   function toggleSort(key) {
     setSort((prev) => {
@@ -137,8 +148,9 @@ export default function CourseFiles({ courseId, files, baseUrl, onMessage }) {
             <tbody>
               {visible.slice(0, shown).map((file) => {
                 const fileUrl = baseUrl ? `${baseUrl}/courses/${courseId}/files/${file.id}` : null;
+                const focused = focusFileId != null && String(file.id) === String(focusFileId);
                 return (
-                  <tr key={file.id}>
+                  <tr key={file.id} data-file-row={file.id} className={focused ? 'is-focused-row' : undefined}>
                     <td className="status-cell">
                       <FileText size={16} strokeWidth={1.8} aria-hidden="true" />
                     </td>

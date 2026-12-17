@@ -29,13 +29,14 @@ function Section({ title, count, expanded, onToggle, children }) {
   );
 }
 
-export function MessageFavorites({ conversations, listProps }) {
-  const [open, setOpen] = useState(false);
-
+export function MessageFavorites({ conversations, listProps, focusConversationId = null }) {
   const favorites = useMemo(() => {
     const seen = new Set();
     return conversations.filter((c) => c.starred && !seen.has(c.id) && seen.add(c.id));
   }, [conversations]);
+
+  const hasFocused = focusConversationId != null && favorites.some((c) => String(c.id) === String(focusConversationId));
+  const [open, setOpen] = useState(hasFocused);
 
   return (
     <Section title="Mensagens favoritadas" count={favorites.length} expanded={open} onToggle={() => setOpen((v) => !v)}>
@@ -46,7 +47,7 @@ export function MessageFavorites({ conversations, listProps }) {
           Use a estrela ao lado de uma mensagem para favoritá-la.
         </p>
       ) : (
-        <MessageList {...listProps} conversations={favorites} />
+        <MessageList {...listProps} conversations={favorites} focusConversationId={hasFocused ? focusConversationId : null} />
       )}
     </Section>
   );

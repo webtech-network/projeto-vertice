@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
+  ArrowUpRight,
   Award,
   CalendarCheck,
   Check,
@@ -175,6 +176,7 @@ export default function StudentCourseOverview({
   const [search, setSearch] = useState('');
   const [showOthers, setShowOthers] = useState(false);
   const [weekOffset, setWeekOffset] = useState(0);
+  const [messagesModalCourseId, setMessagesModalCourseId] = useState(null);
   const [open, setOpen] = useState(null); // { courseId, section, assignmentId? }
   const [enlarged, setEnlarged] = useState(false);
   const returnFocusRef = useRef(null);
@@ -188,8 +190,10 @@ export default function StudentCourseOverview({
     [courses],
   );
 
+  const hasFavorites = useMemo(() => studentCourses.some((c) => c.is_favorite), [studentCourses]);
+
   // Só busca os detalhes dos cursos que aparecem: favoritos sempre, os demais
-  // quando "Outros cursos" está aberto ou há busca.
+  // quando "Outros cursos" está aberto, não há favoritos ou há busca.
   // Com busca, só os cursos cujo nome/código bate entram na fila (a busca
   // por atividade usa o que já carregou), para não disparar 2 requisições
   // por curso de uma vez.
@@ -199,12 +203,13 @@ export default function StudentCourseOverview({
       .filter(
         (c) =>
           c.is_favorite ||
+          !hasFavorites ||
           showOthers ||
           open?.courseId === String(c.id) ||
           (q && normalize(`${c.name} ${c.course_code}`).includes(q)),
       )
       .map((c) => String(c.id));
-  }, [studentCourses, showOthers, search, open]);
+  }, [studentCourses, hasFavorites, showOthers, search, open]);
 
   const assignmentsQueries = useQueries({
     queries: studentCourses.map((c) => ({
@@ -247,9 +252,10 @@ export default function StudentCourseOverview({
       const files = [...(fq?.data?.files ?? [])]
         .filter((f) => !f.hidden)
         .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-      const latestConversation = conversations
+      const courseConversations = conversations
         .filter((c) => courseCourseIds(c).includes(id))
-        .sort((a, b) => new Date(b.last_message_at ?? 0) - new Date(a.last_message_at ?? 0))[0];
+        .sort((a, b) => new Date(b.last_message_at ?? 0) - new Date(a.last_message_at ?? 0));
+      const latestConversation = courseConversations[0];
       const note = notes.find((n) => n.courseCode === course.course_code || String(n.courseId) === id);
       return {
         course,
@@ -265,7 +271,11 @@ export default function StudentCourseOverview({
               ),
             )
           : scoreboard([]),
-        loading: { atividades: aq?.isPending && aq?.fetchStatus !== 'idle', arquivos: fq?.isPending && fq?.fetchStatus !== 'idle' },
+        loading: {
+          atividades: aq?.isPending && aq?.fetchStatus !== 'idle',
+          arquivos: fq?.isPending && fq?.fetchStatus !== 'idle',
+          mensagens: Boolean(inboxQuery.isPending && !inboxQuery.data),
+        },
         failed: {
           atividades: Boolean(aq?.isError && !aq?.data),
           notas: Boolean(aq?.isError && !aq?.data),
@@ -275,6 +285,7 @@ export default function StudentCourseOverview({
         retry: { atividades: aq?.refetch, notas: aq?.refetch, arquivos: fq?.refetch, mensagens: inboxQuery.refetch },
         latestFile: files[0] ?? null,
         latestConversation: latestConversation ?? null,
+        recentConversations: courseConversations.slice(0, 6),
         note: note ?? null,
       };
     });
@@ -313,7 +324,8 @@ export default function StudentCourseOverview({
   const favorites = visible.filter((r) => r.course.is_favorite);
   const others = visible.filter((r) => !r.course.is_favorite);
   const ordered = [...favorites, ...others];
-  const othersOpen = showOthers || Boolean(search.trim()) || (open && others.some((r) => r.id === open.courseId));
+  const othersOpen =
+    favorites.length === 0 || showOthers || Boolean(search.trim()) || (open && others.some((r) => r.id === open.courseId));
 
   const urgent = useMemo(
     () =>
@@ -341,13 +353,15 @@ export default function StudentCourseOverview({
   // ---- abrir / fechar o painel -------------------------------------------
 
   const openSection = useCallback(
-    (courseId, section, assignmentId = null) => {
+    (courseId, section, assignmentId = null, conversationId = null, fileId = null) => {
       setOpen((prev) => {
         if (!prev) returnFocusRef.current = document.activeElement;
         return {
           courseId: String(courseId),
           section: section || prev?.section || 'atividades',
           assignmentId: assignmentId != null ? String(assignmentId) : null,
+          conversationId: conversationId != null ? String(conversationId) : null,
+          fileId: fileId != null ? String(fileId) : null,
         };
       });
     },
@@ -489,7 +503,16 @@ export default function StudentCourseOverview({
   const compact = Boolean(openRow) && split;
   const useMap = wide && layout === 'mapa' && !compact;
   const weekDays = useMemo(() => getWeekDays(today, weekOffset), [today, weekOffset]);
-  const shared = { today, weekDays, onOpen: openSection, onToggleFavorite, pendingFavoriteId, currentUserId };
+  const messagesModalRow = messagesModalCourseId ? (rows.find((r) => r.id === messagesModalCourseId) ?? null) : null;
+  const shared = {
+    today,
+    weekDays,
+    onOpen: openSection,
+    onOpenMessagesModal: setMessagesModalCourseId,
+    onToggleFavorite,
+    pendingFavoriteId,
+    currentUserId,
+  };
 
   const renderList = (list) =>
     useMap ? (
@@ -722,22 +745,39 @@ export default function StudentCourseOverview({
           </header>
           <div className="so-panel-body">
             <CourseWorkspaceTabs
-              key={`${openRow.id}:${open.section}:${open.assignmentId ?? ''}`}
+              key={`${openRow.id}:${open.section}:${open.assignmentId ?? ''}:${open.conversationId ?? ''}:${open.fileId ?? ''}`}
               courseId={openRow.course.id}
               courseCode={openRow.course.course_code}
               initialTab={SECTIONS.find((s) => s.id === open.section)?.tab}
               expandHref={`/courses/${openRow.course.id}`}
               focusNearest={open.section === 'atividades' && !open.assignmentId}
               focusAssignmentId={open.section === 'atividades' ? open.assignmentId : null}
+              focusConversationId={open.section === 'mensagens' ? open.conversationId : null}
+              focusFileId={open.section === 'arquivos' ? open.fileId : null}
               onTabChange={(tab) => {
                 const section = SECTION_BY_TAB[tab];
-                if (section && section !== open.section) setOpen((prev) => (prev ? { ...prev, section, assignmentId: null } : prev));
+                if (section && section !== open.section) {
+                  setOpen((prev) => (prev ? { ...prev, section, assignmentId: null, conversationId: null, fileId: null } : prev));
+                }
               }}
             />
           </div>
         </section>
       )}
     </div>
+    {messagesModalRow && (
+      <MessagesPreviewModal
+        row={messagesModalRow}
+        today={today}
+        currentUserId={currentUserId}
+        onClose={() => setMessagesModalCourseId(null)}
+        onOpenFull={(conversationId = null) => {
+          const targetId = messagesModalRow.id;
+          setMessagesModalCourseId(null);
+          openSection(targetId, 'mensagens', null, conversationId);
+        }}
+      />
+    )}
     </>
   );
 }
@@ -1048,7 +1088,7 @@ function MapHeader({ weekDays, weekOffset, onPrevWeek, onNextWeek, onResetWeek }
   );
 }
 
-function MapRow({ row, today, weekDays, onOpen, onToggleFavorite, pendingFavoriteId, currentUserId }) {
+function MapRow({ row, today, weekDays, onOpen, onOpenMessagesModal, onToggleFavorite, pendingFavoriteId, currentUserId }) {
   const { course, board } = row;
   const on = Boolean(course.is_favorite);
   const tone = Math.abs(Number(course.id) || 0) % 4;
@@ -1097,11 +1137,11 @@ function MapRow({ row, today, weekDays, onOpen, onToggleFavorite, pendingFavorit
   };
   const handleOpenMessages = () => {
     if (row.failed.mensagens) row.retry.mensagens?.();
-    else onOpen(row.id, 'mensagens');
+    else onOpenMessagesModal(row.id);
   };
   const handleOpenFiles = () => {
     if (row.failed.arquivos) row.retry.arquivos?.();
-    else onOpen(row.id, 'arquivos');
+    else onOpen(row.id, 'arquivos', null, null, row.latestFile?.id ?? null);
   };
 
   return (
@@ -1309,11 +1349,12 @@ function MapRow({ row, today, weekDays, onOpen, onToggleFavorite, pendingFavorit
       <td className="cb-map-td-right">
         <button
           type="button"
-          className="cb-map-note-btn"
+          className={`cb-map-note-btn${!noteSummary.empty ? ' is-has-note' : ''}`}
           onClick={() => onOpen(row.id, 'anotacoes')}
           title={`Abrir Anotações de ${course.name}`}
         >
-          {noteSummary.empty ? 'Escrever' : noteSummary.text}
+          <NotebookPen size={13} strokeWidth={1.8} aria-hidden="true" />
+          <span className="cb-map-note-label">{noteSummary.empty ? 'Escrever' : noteSummary.text}</span>
         </button>
       </td>
     </tr>
@@ -1375,7 +1416,7 @@ function CompactCardTimeline({ items, today, calm = false }) {
   );
 }
 
-function CourseCard({ row, today, onOpen, onToggleFavorite, pendingFavoriteId, currentUserId }) {
+function CourseCard({ row, today, onOpen, onOpenMessagesModal, onToggleFavorite, pendingFavoriteId, currentUserId }) {
   const { course, board } = row;
   const on = Boolean(course.is_favorite);
   const tone = Math.abs(Number(course.id) || 0) % 4;
@@ -1420,12 +1461,12 @@ function CourseCard({ row, today, onOpen, onToggleFavorite, pendingFavoriteId, c
 
   const handleOpenMessages = () => {
     if (row.failed.mensagens) row.retry.mensagens?.();
-    else onOpen(row.id, 'mensagens');
+    else onOpenMessagesModal(row.id);
   };
 
   const handleOpenFiles = () => {
     if (row.failed.arquivos) row.retry.arquivos?.();
-    else onOpen(row.id, 'arquivos');
+    else onOpen(row.id, 'arquivos', null, null, row.latestFile?.id ?? null);
   };
 
   const FileIcon = row.latestFile
@@ -1652,7 +1693,10 @@ function CourseCard({ row, today, onOpen, onToggleFavorite, pendingFavoriteId, c
             <span className="cb-foot-preview">{noteSummary.text}</span>
           )}
         </span>
-        <span className="cb-foot-action">{noteSummary.empty ? 'Escrever' : noteSummary.sub || 'Abrir'}</span>
+        <span className="cb-foot-action">
+          {noteSummary.empty ? 'Escrever' : noteSummary.sub || 'Abrir'}
+          <ChevronRight size={13} strokeWidth={2} aria-hidden="true" />
+        </span>
       </button>
     </li>
   );
@@ -1731,5 +1775,108 @@ function Legend() {
         60% para passar
       </li>
     </ul>
+  );
+}
+
+function MessagesPreviewModal({ row, today, currentUserId, onClose, onOpenFull }) {
+  const { course, recentConversations } = row;
+  const tone = Math.abs(Number(course.id) || 0) % 4;
+  const closeBtnRef = useRef(null);
+
+  useEffect(() => {
+    closeBtnRef.current?.focus();
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [onClose]);
+
+  return (
+    <div
+      className="cb-msg-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="cb-msg-modal" role="dialog" aria-modal="true" aria-labelledby="cb-msg-modal-title">
+        <header className="cb-msg-modal-head">
+          <div className="cb-msg-modal-ident">
+            <span className={`cb-initials is-sm is-tone-${tone}`} aria-hidden="true">
+              {initials(course.name)}
+            </span>
+            <div className="cb-msg-modal-title-wrap">
+              <h2 id="cb-msg-modal-title" className="cb-msg-modal-title">
+                Mensagens recentes
+              </h2>
+              <p className="cb-msg-modal-sub">{course.name}</p>
+            </div>
+          </div>
+          <button
+            ref={closeBtnRef}
+            type="button"
+            className="cb-msg-close"
+            onClick={onClose}
+            aria-label="Fechar mensagens recentes"
+            title="Fechar (Esc)"
+          >
+            <X size={16} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </header>
+
+        <div className="cb-msg-modal-body">
+          {row.loading.mensagens ? (
+            <div className="cb-msg-empty">Carregando mensagens…</div>
+          ) : recentConversations.length === 0 ? (
+            <div className="cb-msg-empty">
+              <Mail size={22} strokeWidth={1.6} aria-hidden="true" />
+              <span>Nenhuma mensagem recente para este curso.</span>
+            </div>
+          ) : (
+            <ul className="cb-msg-list">
+              {recentConversations.map((c) => {
+                const unread = c.workflow_state === 'unread';
+                const d = c.last_message_at
+                  ? relativeDay(Math.round((startOfDay(new Date(c.last_message_at)) - today) / 86400000), today)
+                  : '';
+                return (
+                  <li key={c.id}>
+                    <button type="button" className="cb-msg-item" onClick={() => onOpenFull(c.id)}>
+                      <div className="cb-msg-item-top">
+                        <span className="cb-msg-item-subject">
+                          {unread && <i className="cb-msg-unread-dot" aria-label="Não lida" />}
+                          <span>{c.subject || '(sem assunto)'}</span>
+                        </span>
+                        {d && <span className="cb-msg-item-date">{capitalize(d)}</span>}
+                      </div>
+                      <span className="cb-msg-item-sender">{senderName(c, currentUserId)}</span>
+                      {c.last_message && <p className="cb-msg-item-preview">{c.last_message}</p>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        <footer className="cb-msg-modal-foot">
+          <button type="button" className="cb-msg-btn-secondary" onClick={onClose}>
+            Fechar
+          </button>
+          <button type="button" className="cb-msg-btn-primary" onClick={() => onOpenFull()}>
+            <span>Ver visualização completa</span>
+            <ArrowUpRight size={15} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </footer>
+      </div>
+    </div>
   );
 }

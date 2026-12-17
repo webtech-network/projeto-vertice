@@ -16,7 +16,7 @@ updated: 2026-12-16
 - **Cabeçalho editorial**: eyebrow `CANVAS TOOLS / CURSOS`, título `Painel de Cursos` e, à direita, pílula de resumo com `Pendências` (total de entregas atrasadas) e `Aprovação 60+` (cursos que já atingiram 60 pontos dentre os avaliados), ao lado do botão de informações.
 - **Cursos**: os de `student` em `user_roles` (observador fica de fora até a Q-005), publicados e
   dentro do workspace ativo. Favoritos no quadro
-  principal; os demais em "Outros cursos" recolhível com badge numérico.
+  principal; os demais em "Outros cursos" recolhível com badge numérico (abre automaticamente se a conta não tiver nenhum curso favoritado).
 - **Resumo** no topo: "Você tem N entregas atrasadas, M para hoje e K nas próximas duas semanas",
   só dos favoritos. Cursos cujas atividades não carregaram são citados.
 - **Comece por aqui**: as 3 entregas abertas mais urgentes (favoritos, janela de 14 dias).
@@ -33,7 +33,7 @@ updated: 2026-12-16
 - **Mensagens**: conversa mais recente (caixa de entrada, só favoritos). **Arquivos**: o mais
   recente. **Anotações**: primeira linha. No mapa, essas colunas e Notas são centralizadas.
 - **Painel**: clicar em qualquer resumo abre o curso naquela seção num painel ao lado
-  (`CourseWorkspaceTabs` do curso, visão aluno). Clicar numa entrega (círculo, "Comece por aqui"
+  (`CourseWorkspaceTabs` do curso, visão aluno). Exceção em **Mensagens** (nos modos Cartões e Mapa): clicar abre primeiro um pop-up animado com as mensagens recentes do curso e o botão **"Ver visualização completa"** para abrir a aba completa de Mensagens no painel; clicar diretamente numa mensagem do pop-up abre a aba Mensagens já com aquela conversa expandida e em foco. Clicar no resumo de **Arquivos** abre a aba Arquivos já com o arquivo em destaque (`highlight`) e em foco. Clicar numa entrega (círculo, "Comece por aqui"
   ou a próxima entrega em texto) abre Atividades com aquela atividade expandida e em foco. Com o painel aberto (≥ 960 px) a lista vira uma
   coluna compacta com atalhos por seção; trocar de curso mantém a seção. Abaixo de 960 px o painel
   ocupa a tela, com "Cursos" para voltar. Esc fecha e devolve o foco.

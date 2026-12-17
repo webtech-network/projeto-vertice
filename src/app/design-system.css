@@ -2524,7 +2524,7 @@
 }
 
 .courses-bento .cb-map-th-course {
-  width: 24%;
+  width: 22%;
   padding-left: 16px !important;
   background: var(--cb-container-low);
   border-right: 1px solid var(--cb-outline-variant);
@@ -2542,7 +2542,7 @@
 }
 
 .courses-bento .cb-map-th-messages {
-  width: 14%;
+  width: 13%;
   text-align: center;
 }
 
@@ -2552,7 +2552,7 @@
 }
 
 .courses-bento .cb-map-th-right {
-  width: 7%;
+  width: 10%;
   text-align: right;
   padding-right: 16px !important;
 }
@@ -2972,23 +2972,46 @@
 .courses-bento .cb-map-note-btn {
   display: inline-flex;
   align-items: center;
-  justify-content: flex-end;
-  padding: 4px 0;
-  border: 0;
-  background: none;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border: 1px solid var(--cb-outline-variant);
+  border-radius: 8px;
+  background: var(--cb-container-high);
   font-size: 12px;
   font-weight: 500;
+  line-height: 16px;
   color: var(--cb-accent-text);
   cursor: pointer;
   max-width: 100%;
+  transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 120ms cubic-bezier(0.2, 0, 0, 1),
+    transform 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.courses-bento .cb-map-note-btn svg {
+  flex: none;
+}
+
+.courses-bento .cb-map-note-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.courses-bento .cb-map-note-btn.is-has-note {
+  color: var(--cb-on-surface);
+  background: var(--cb-container-low);
+}
+
 .courses-bento .cb-map-note-btn:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  background: color-mix(in srgb, var(--cb-lime) 14%, var(--cb-container-high));
+  border-color: color-mix(in srgb, var(--cb-lime) 55%, var(--cb-outline-variant));
+  color: var(--cb-accent-text);
+}
+
+.courses-bento .cb-map-note-btn:active {
+  transform: translateY(1px);
 }
 
 .courses-bento .cb-activity-top {
@@ -3167,6 +3190,11 @@
   color: var(--cb-on-surface-variant);
   font-size: 12px;
   font-weight: 500;
+  transition: color 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.courses-bento .cb-card-foot:hover .cb-foot-left {
+  color: var(--cb-on-surface);
 }
 
 .courses-bento .cb-foot-preview {
@@ -3178,15 +3206,308 @@
 }
 
 .courses-bento .cb-foot-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   flex: none;
+  padding: 5px 11px;
+  border-radius: 8px;
+  background: var(--cb-container-high);
+  border: 1px solid var(--cb-outline-variant);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--cb-accent-text);
+  transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 120ms cubic-bezier(0.2, 0, 0, 1),
+    transform 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.courses-bento .cb-card-foot:hover .cb-foot-action {
+  background: color-mix(in srgb, var(--cb-lime) 14%, var(--cb-container-high));
+  border-color: color-mix(in srgb, var(--cb-lime) 55%, var(--cb-outline-variant));
+}
+
+.courses-bento .cb-card-foot:active .cb-foot-action {
+  transform: translateY(1px);
+}
+
+/* Pop-up animado de mensagens recentes do curso (.courses-bento) */
+@keyframes cbModalFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cbModalPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.courses-bento .cb-msg-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(8, 12, 10, 0.64);
+  backdrop-filter: blur(4px);
+  animation: cbModalFadeIn 180ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.courses-bento .cb-msg-modal {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 520px;
+  max-height: min(82vh, 620px);
+  border-radius: 16px;
+  background: var(--cb-container);
+  border: 1px solid var(--cb-outline-variant);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.36);
+  overflow: hidden;
+  animation: cbModalPopIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.courses-bento .cb-msg-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  background: var(--cb-container-low);
+  border-bottom: 1px solid var(--cb-outline-variant);
+}
+
+.courses-bento .cb-msg-modal-ident {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.courses-bento .cb-msg-modal-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.courses-bento .cb-msg-modal-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--cb-on-surface);
+}
+
+.courses-bento .cb-msg-modal-sub {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--cb-on-surface-variant);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.courses-bento .cb-msg-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--cb-on-surface-variant);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.courses-bento .cb-msg-close:hover {
+  background: var(--cb-container-high);
+  border-color: var(--cb-outline-variant);
+  color: var(--cb-on-surface);
+}
+
+.courses-bento .cb-msg-modal-body {
+  padding: 16px 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.courses-bento .cb-msg-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--cb-on-surface-variant);
+  font-size: 13px;
+}
+
+.courses-bento .cb-msg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.courses-bento .cb-msg-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--cb-container-low);
+  border: 1px solid var(--cb-outline-variant);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.courses-bento .cb-msg-item:hover {
+  background: var(--cb-container-high);
+  border-color: var(--cb-outline);
+}
+
+.courses-bento .cb-msg-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.courses-bento .cb-msg-item-subject {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--cb-on-surface);
+}
+
+.courses-bento .cb-msg-item-subject > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.courses-bento .cb-msg-unread-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--cb-lime);
+  flex: none;
+}
+
+.courses-bento .cb-msg-item-date {
+  flex: none;
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--cb-on-surface-variant);
+}
+
+.courses-bento .cb-msg-item-sender {
   font-size: 12px;
   font-weight: 500;
   color: var(--cb-accent-text);
 }
 
-.courses-bento .cb-card-foot:hover .cb-foot-action {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.courses-bento .cb-msg-item-preview {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--cb-on-surface-variant);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.courses-bento .cb-msg-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 20px;
+  background: var(--cb-container-low);
+  border-top: 1px solid var(--cb-outline-variant);
+}
+
+.courses-bento .cb-msg-btn-secondary {
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--cb-container-high);
+  border: 1px solid var(--cb-outline-variant);
+  color: var(--cb-on-surface);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.courses-bento .cb-msg-btn-secondary:hover {
+  background: var(--cb-container-highest);
+}
+
+.courses-bento .cb-msg-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--cb-lime);
+  border: 1px solid transparent;
+  color: var(--cb-on-lime);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 120ms ease, transform 120ms ease;
+}
+
+.courses-bento .cb-msg-btn-primary:hover {
+  filter: brightness(0.95);
+}
+
+.courses-bento .cb-msg-btn-primary:active {
+  transform: translateY(1px);
+}
+
+/* Destaque de linha focada (ex.: arquivo/atividade aberta a partir de /courses) */
+.courses-bento tr.is-focused-row > td {
+  background: color-mix(in srgb, var(--cb-lime) 14%, var(--cb-container));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--cb-lime) 35%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--cb-lime) 35%, transparent);
+}
+
+.courses-bento tr.is-focused-row > td:first-child {
+  box-shadow: inset 3px 0 0 var(--cb-lime),
+    inset 0 1px 0 color-mix(in srgb, var(--cb-lime) 35%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--cb-lime) 35%, transparent);
 }
 
 /* Rodapé do workspace (cache-footer) */
