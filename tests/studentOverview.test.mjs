@@ -17,6 +17,7 @@ import {
   getWeekDays,
   weekMapItems,
   headerStats,
+  matchesQuickFilter,
   scoreboard as board,
 } from '../src/lib/studentOverview.js';
 
@@ -188,4 +189,40 @@ test('headerStats conta só os favoritos carregados (ou todos, sem favoritos)', 
   const rows = [row(true, []), row(false, [late]), row(true, [late], { loading: { atividades: true } })];
   assert.equal(headerStats(rows).lateCount, 0);
   assert.equal(headerStats([row(false, [late]), row(false, [late])]).lateCount, 2);
+});
+
+test('matchesQuickFilter filtra pendências atrasadas, abaixo de 60 e exclui loading/failed', () => {
+  const rowLate = {
+    loading: { atividades: false },
+    failed: { atividades: false },
+    items: [{ id: '1', s: 'aberta', d: -2, pts: 10 }],
+    board: { gradedCount: 1, missing: 0 },
+  };
+  const rowBelow60 = {
+    loading: { atividades: false },
+    failed: { atividades: false },
+    items: [{ id: '2', s: 'aberta', d: 4, pts: 10 }],
+    board: { gradedCount: 2, missing: 15 },
+  };
+  const rowLoading = {
+    loading: { atividades: true },
+    failed: { atividades: false },
+    items: [{ id: '3', s: 'aberta', d: -1, pts: 10 }],
+    board: { gradedCount: 1, missing: 20 },
+  };
+  const rowFailed = {
+    loading: { atividades: false },
+    failed: { atividades: true },
+    items: [{ id: '4', s: 'aberta', d: -1, pts: 10 }],
+    board: { gradedCount: 1, missing: 20 },
+  };
+
+  assert.equal(matchesQuickFilter(rowLate, null), true);
+  assert.equal(matchesQuickFilter(rowLate, 'late'), true);
+  assert.equal(matchesQuickFilter(rowLate, 'below60'), false);
+  assert.equal(matchesQuickFilter(rowBelow60, 'late'), false);
+  assert.equal(matchesQuickFilter(rowBelow60, 'below60'), true);
+  assert.equal(matchesQuickFilter(rowLoading, 'late'), false);
+  assert.equal(matchesQuickFilter(rowLoading, 'below60'), false);
+  assert.equal(matchesQuickFilter(rowFailed, 'late'), false);
 });

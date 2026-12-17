@@ -100,6 +100,39 @@ function CoursesEditorialHeader({ infoHint = null, children = null }) {
   );
 }
 
+function CoursesSkeletonGrid() {
+  return (
+    <div className="cb-skeleton-wrap" role="status" aria-label="Carregando cursos">
+      <div className="cb-skeleton-toolbar" aria-hidden="true">
+        <span className="cb-skel cb-skel-search" />
+        <span className="cb-skel cb-skel-toggle" />
+      </div>
+      <div className="so-cards cb-skeleton-grid" aria-hidden="true">
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <div key={i} className="cb-card cb-skeleton-card" style={{ '--cb-i': i }}>
+            <div className="cb-skeleton-head">
+              <span className="cb-skel cb-skel-avatar" />
+              <div className="cb-skeleton-lines">
+                <span className="cb-skel cb-skel-title" />
+                <span className="cb-skel cb-skel-sub" />
+              </div>
+            </div>
+            <div className="cb-skeleton-mid">
+              <span className="cb-skel cb-skel-score" />
+              <span className="cb-skel cb-skel-bar" />
+            </div>
+            <span className="cb-skel cb-skel-box" />
+            <div className="cb-skeleton-foot">
+              <span className="cb-skel cb-skel-foot-l" />
+              <span className="cb-skel cb-skel-foot-r" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // A visão do Canvas Tools (switch do Topbar) decide a tela: Professor = a
 // tabela de cursos de docente; Aluno = StudentCourseOverview (ADR-0034).
 export default function CourseBrowser({ currentUserId = null, infoHint = null }) {
@@ -108,7 +141,7 @@ export default function CourseBrowser({ currentUserId = null, infoHint = null })
     return (
       <div className="course-browser">
         <CoursesEditorialHeader infoHint={infoHint} />
-        <p className="lede">Carregando cursos…</p>
+        <CoursesSkeletonGrid />
       </div>
     );
   }
@@ -161,7 +194,7 @@ function StudentCoursesView({ currentUserId, infoHint }) {
     return (
       <div className="course-browser">
         <CoursesEditorialHeader infoHint={infoHint} />
-        <p className="lede">Carregando cursos…</p>
+        <CoursesSkeletonGrid />
       </div>
     );
   }
@@ -213,7 +246,7 @@ function StudentCoursesView({ currentUserId, infoHint }) {
             : 'Carregando…'}
         </span>
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => coursesQuery.refetch()} disabled={loading}>
-          <RefreshCw size={14} strokeWidth={2} aria-hidden="true" />
+          <RefreshCw size={14} strokeWidth={2} className={loading ? 'cb-spin' : undefined} aria-hidden="true" />
           {loading ? 'Atualizando…' : 'Recarregar'}
         </button>
       </div>
