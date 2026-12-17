@@ -41,7 +41,9 @@ Legenda: `canvas` · `ai` · `data` · `frontend` (domínios de produto) · `bac
 | [dashboard.md](capabilities/dashboard.md) | frontend | implemented | Home = painel de widgets (stats, tarefas, atalhos, calendário, pendências) |
 | [course-browser.md](capabilities/course-browser.md) | canvas | implemented | Visão Professor: cursos de docente, favoritos, pendências, status |
 | [course-roles.md](capabilities/course-roles.md) | canvas | implemented | Visão Professor/Aluno do Canvas Tools: switch no Topbar (dois papéis) ou selo cravado (um papel) |
-| [student-course-overview.md](capabilities/student-course-overview.md) | canvas | implemented | `/courses` na visão Aluno: mapa de 14 dias, notas, mensagens, arquivos e painel por seção |
+| [student-course-overview.md](capabilities/student-course-overview.md) | canvas | implemented | `/courses` na visão Aluno: resumo, notas, mensagens, arquivos e painel por seção |
+| [student-course-views.md](capabilities/student-course-views.md) | canvas | implemented | Cartões e mapa semanal dos cursos do aluno, selo Teórico/Lab e cor do workspace |
+| [student-missed-assignments.md](capabilities/student-missed-assignments.md) | canvas | implemented | Marcar atividade vencida como não entregue (nota 0) e onde isso fica salvo |
 | [pendencias.md](capabilities/pendencias.md) | canvas | implemented | Pendências: a corrigir (professor) e a fazer (aluno) |
 | [course-workspace.md](capabilities/course-workspace.md) | canvas | implemented | Página do curso + `CourseWorkspaceTabs` (notas/atividades/mensagens/alunos/arquivos) |
 | [course-grades.md](capabilities/course-grades.md) | canvas | implemented | Aba Notas (professor): consolidação da turma, análise individual e PDF |

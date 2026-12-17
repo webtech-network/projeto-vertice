@@ -6,7 +6,6 @@ import CanvasNotConnected from '@/components/CanvasNotConnected';
 import MessageBrowser from '@/components/MessageBrowser';
 import RoleGuard from '@/components/RoleGuard';
 import InfoHint from '@/components/InfoHint';
-import PageHero from '@/components/PageHero';
 
 // No Canvas data is fetched here anymore — MessageBrowser fetches it
 // client-side (via /api/canvas/messages) with an IndexedDB stale-while-
@@ -24,7 +23,12 @@ export default async function MensagensPage() {
 
   return (
     <main className="page">
-      <PageHero eyebrow="Canvas Tools / Mensagens" title="Mensagens">
+      <section className="cb-hero">
+        <div className="cb-hero-text">
+          <span className="cb-eyebrow">Canvas Tools / Mensagens</span>
+          <h1 className="cb-hero-title">Mensagens</h1>
+        </div>
+        <div className="cb-hero-right">
         <InfoHint label="Sobre a tela de Mensagens">
           <p>
             Caixa de entrada do Canvas para seus cursos favoritos e publicados, agrupada por curso. Marque cursos como
@@ -57,7 +61,8 @@ export default async function MensagensPage() {
             </li>
           </ul>
         </InfoHint>
-      </PageHero>
+        </div>
+      </section>
 
       <RoleGuard
         action="viewMessages"

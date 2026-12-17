@@ -20,9 +20,13 @@ export function toApp(row) {
         ? row.student_grade_selections
         : {},
     // null = coluna ausente (migração 20 não aplicada): não sobrescreve o
-    // que está salvo no navegador.
-    missedAssignments:
-      row.missed_assignments && typeof row.missed_assignments === 'object' ? row.missed_assignments : null,
+    // que está salvo no navegador. Coluna presente e vazia = {} (limpa o
+    // navegador, para não herdar marcações de outra conta).
+    missedAssignments: !('missed_assignments' in row)
+      ? null
+      : row.missed_assignments && typeof row.missed_assignments === 'object'
+        ? row.missed_assignments
+        : {},
     courseTabsOrder: Array.isArray(row.course_tabs_order) ? row.course_tabs_order : [],
     updatedAt: new Date(row.updated_at).getTime(),
   };

@@ -1,5 +1,8 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { upsertUiPreferences } from '@/lib/uiPreferences';
+import { sanitizeMissedMap, toggleInMissedMap } from './missedAssignmentsMap';
+
+export { sanitizeMissedMap };
 
 // Atividades vencidas que o aluno marcou como "não entregue"
 // (specs/capabilities/student-course-overview.md). Mesmo padrão de
@@ -16,17 +19,6 @@ let cachedMap = EMPTY;
 
 export function hasUserChangedMissedAssignments() {
   return userChanged;
-}
-
-export function sanitizeMissedMap(map) {
-  if (!map || typeof map !== 'object' || Array.isArray(map)) return {};
-  const clean = {};
-  for (const [courseId, ids] of Object.entries(map)) {
-    if (!Array.isArray(ids)) continue;
-    const list = [...new Set(ids.map(String).filter(Boolean))];
-    if (list.length) clean[String(courseId)] = list;
-  }
-  return clean;
 }
 
 export function getStoredMissedAssignments() {
@@ -67,12 +59,9 @@ export function setStoredMissedAssignments(map, { syncRemote = false } = {}) {
 }
 
 export function toggleMissedAssignment(courseId, assignmentId) {
-  const current = getStoredMissedAssignments();
-  const key = String(courseId);
-  const id = String(assignmentId);
-  const list = current[key] ?? [];
-  const nextList = list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
-  setStoredMissedAssignments({ ...current, [key]: nextList }, { syncRemote: true });
+  setStoredMissedAssignments(toggleInMissedMap(getStoredMissedAssignments(), courseId, assignmentId), {
+    syncRemote: true,
+  });
 }
 
 function subscribe(callback) {

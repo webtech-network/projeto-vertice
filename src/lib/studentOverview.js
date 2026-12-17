@@ -230,10 +230,87 @@ export function dotSize(pts) {
  */
 export function courseModality(course) {
   const code = String(course?.course_code ?? '').trim();
-  const match = code.match(/^\(?(\d{4,})\)?(?:\b|[^/\d])/);
+  const match = code.match(/^\(?(\d{4,})\)?(?=$|[^/\d])/);
   if (!match) return null;
   const num = match[1];
   return num.endsWith('00')
     ? { key: 'teorico', label: 'Teórico' }
     : { key: 'lab', label: 'Lab' };
+}
+
+/**
+ * Ordena as seções (atalhos) na ordem das abas salva pelo aluno. Abas que não
+ * são seções (ex.: de professor) são ignoradas; seções que faltam na ordem
+ * salva (ordem antiga) vão para o fim, na ordem original, sem repetir.
+ */
+export function orderSectionsByTabs(sections, tabsOrder = []) {
+  const byTab = new Map(sections.map((s) => [s.tab, s]));
+  const seen = new Set();
+  const ordered = [];
+  for (const tab of tabsOrder) {
+    const s = byTab.get(tab);
+    if (s && !seen.has(s)) {
+      seen.add(s);
+      ordered.push(s);
+    }
+  }
+  return [...ordered, ...sections.filter((s) => !seen.has(s))];
+}
+
+/**
+ * Os 7 dias (segunda a domingo) da semana exibida no mapa, deslocada
+ * `weekOffset` semanas a partir da semana de `today`. `d` é o deslocamento
+ * em dias a partir de hoje.
+ */
+export function getWeekDays(today, weekOffset = 0) {
+  const dow = (today.getDay() + 6) % 7;
+  const startOffset = -dow + weekOffset * 7;
+  const out = [];
+  for (let i = 0; i < 7; i++) {
+    const d = startOffset + i;
+    const date = new Date(today);
+    date.setDate(date.getDate() + d);
+    out.push({ d, date, isToday: d === 0, weekend: [0, 6].includes(date.getDay()) });
+  }
+  return out;
+}
+
+/**
+ * Distribui as entregas de um curso na semana exibida do mapa.
+ * `before`: só as **atrasadas** (abertas com prazo antes de hoje) que ficam
+ * antes do primeiro dia exibido — uma entrega no prazo nunca vai para "Antes".
+ * `byCol`: coluna da grade (2 = primeiro dia) → entregas abertas/entregues do dia.
+ */
+export function weekMapItems(items, days) {
+  const first = days[0]?.d ?? 0;
+  const last = days[days.length - 1]?.d ?? 6;
+  const before = items
+    .filter((i) => i.s === 'aberta' && i.d != null && i.d < 0 && i.d < first)
+    .sort((a, b) => a.d - b.d);
+  const byCol = new Map();
+  for (const item of items) {
+    if (item.d == null || item.d < first || item.d > last) continue;
+    if (item.s !== 'aberta' && item.s !== 'entregue') continue;
+    const col = item.d - first + 2;
+    byCol.set(col, [...(byCol.get(col) ?? []), item]);
+  }
+  return { before, byCol };
+}
+
+/**
+ * Pílula do cabeçalho: atrasadas e cursos com 60+ dentre os avaliados.
+ * Mesmo recorte do resumo: só os favoritos (ou todos, se não houver
+ * favorito), e só os cursos cujas atividades já carregaram.
+ */
+export function headerStats(rows) {
+  const fav = rows.filter((r) => r.course.is_favorite);
+  const scope = (fav.length ? fav : rows).filter((r) => !r.loading.atividades && !r.failed.atividades);
+  const lateCount = scope.reduce((sum, r) => sum + openItems(r.items).filter((i) => i.d < 0).length, 0);
+  const graded = scope.filter((r) => r.board.gradedCount > 0);
+  return {
+    lateCount,
+    approvedCount: graded.filter((r) => !r.board.missing).length,
+    gradedCoursesCount: graded.length,
+    hasStats: graded.length > 0 || lateCount > 0,
+  };
 }

@@ -30,6 +30,9 @@ import {
   X,
 } from 'lucide-react';
 import CourseWorkspaceTabs from './CourseWorkspaceTabs';
+import { useWorkspaceScope } from './WorkspaceScopeProvider';
+import { ensureUiPreferencesSynced } from './UiPreferencesSync';
+import { DEFAULT_COURSE_TABS_ORDER, getStoredCourseTabsOrder } from '@/lib/courseTabsPreference';
 import { isPublished } from '@/lib/dashboard';
 import { canvasKeys, fetchCourseAssignments, fetchCourseFiles, useMessagesInboxQuery } from '@/lib/query/canvasQueries';
 import { STALE } from '@/lib/query/queryClient';
@@ -41,6 +44,10 @@ import {
   atRisk,
   capitalize,
   courseModality,
+  getWeekDays,
+  orderSectionsByTabs,
+  headerStats as computeHeaderStats,
+  weekMapItems,
   difficulty,
   dotSize,
   dueSentence,
@@ -69,6 +76,26 @@ const SECTIONS = [
   { id: 'anotacoes', label: 'Anotações', Icon: NotebookText, tab: 'notas' },
 ];
 const SECTION_BY_TAB = Object.fromEntries(SECTIONS.map((s) => [s.tab, s.id]));
+
+// Atalhos da lista compacta na mesma ordem das abas do curso (o aluno
+// reordena as abas arrastando; CourseWorkspaceTabs salva e avisa pelo evento).
+function useSectionsInTabOrder() {
+  const [order, setOrder] = useState(DEFAULT_COURSE_TABS_ORDER);
+  useEffect(() => {
+    const read = () => setOrder(getStoredCourseTabsOrder());
+    read();
+    let cancelled = false;
+    ensureUiPreferencesSynced().then(() => {
+      if (!cancelled) read();
+    });
+    window.addEventListener('vertice:course-tabs-order-change', read);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('vertice:course-tabs-order-change', read);
+    };
+  }, []);
+  return useMemo(() => orderSectionsByTabs(SECTIONS, order), [order]);
+}
 
 // Curso aberto no painel fica na URL (?curso=&secao=), para o "Voltar" do
 // navegador fechar o painel e voltar à lista, e para voltar da página
@@ -178,6 +205,7 @@ export default function StudentCourseOverview({
   const [showOthers, setShowOthers] = useState(false);
   const [weekOffset, setWeekOffset] = useState(0);
   const [messagesModalCourseId, setMessagesModalCourseId] = useState(null);
+  const closeMessagesModal = useCallback(() => setMessagesModalCourseId(null), []);
   const [open, setOpen] = useState(null); // { courseId, section, assignmentId? }
   const [enlarged, setEnlarged] = useState(false);
   const returnFocusRef = useRef(null);
@@ -305,22 +333,8 @@ export default function StudentCourseOverview({
     return list.sort((a, b) => due(a) - due(b) || byName(a, b));
   }, [rows, search, order]);
 
-  // Estatísticas para a pílula do cabeçalho editorial (cursos carregados).
-  const headerStats = useMemo(() => {
-    const loadedRows = rows.filter((r) => !r.loading.atividades && !r.failed.atividades);
-    const lateCount = loadedRows.reduce(
-      (sum, r) => sum + openItems(r.items).filter((i) => i.d < 0).length,
-      0,
-    );
-    const gradedRows = loadedRows.filter((r) => r.board.gradedCount > 0);
-    const approvedCount = gradedRows.filter((r) => !r.board.missing).length;
-    return {
-      lateCount,
-      approvedCount,
-      gradedCoursesCount: gradedRows.length,
-      hasStats: gradedRows.length > 0 || lateCount > 0,
-    };
-  }, [rows]);
+  // Pílula do cabeçalho: mesmo recorte do resumo (favoritos carregados).
+  const headerStats = useMemo(() => computeHeaderStats(rows), [rows]);
 
   const favorites = visible.filter((r) => r.course.is_favorite);
   const others = visible.filter((r) => !r.course.is_favorite);
@@ -448,6 +462,9 @@ export default function StudentCourseOverview({
     if (open && !studentCourses.some((c) => String(c.id) === open.courseId)) setOpen(null);
   }, [open, studentCourses]);
 
+  const weekDays = useMemo(() => getWeekDays(today, weekOffset), [today, weekOffset]);
+  const sections = useSectionsInTabOrder();
+
   const overlay = Boolean(openRow) && !split;
   useEffect(() => {
     if (!overlay) return undefined;
@@ -503,10 +520,10 @@ export default function StudentCourseOverview({
 
   const compact = Boolean(openRow) && split;
   const useMap = wide && layout === 'mapa' && !compact;
-  const weekDays = useMemo(() => getWeekDays(today, weekOffset), [today, weekOffset]);
   const messagesModalRow = messagesModalCourseId ? (rows.find((r) => r.id === messagesModalCourseId) ?? null) : null;
   const shared = {
     today,
+    sections,
     weekDays,
     onOpen: openSection,
     onOpenMessagesModal: setMessagesModalCourseId,
@@ -692,7 +709,7 @@ export default function StudentCourseOverview({
                 )}
               </>
             )}
-            {useMap && <Legend />}
+            {useMap ? <Legend /> : !compact && <CardLegend />}
           </>
         )}
       </section>
@@ -719,7 +736,12 @@ export default function StudentCourseOverview({
               {(openRow.course.course_code || courseModality(openRow.course)) && (
                 <div className="cb-course-subrow">
                   <ModalityBadge course={openRow.course} />
-                  {openRow.course.course_code && <small>{openRow.course.course_code}</small>}
+                  {openRow.course.course_code && (
+                    <small>
+                      {openRow.course.course_code}
+                      <WorkspaceDots courseId={openRow.course.id} />
+                    </small>
+                  )}
                 </div>
               )}
             </div>
@@ -776,7 +798,7 @@ export default function StudentCourseOverview({
         row={messagesModalRow}
         today={today}
         currentUserId={currentUserId}
-        onClose={() => setMessagesModalCourseId(null)}
+        onClose={closeMessagesModal}
         onOpenFull={(conversationId = null) => {
           const targetId = messagesModalRow.id;
           setMessagesModalCourseId(null);
@@ -790,6 +812,29 @@ export default function StudentCourseOverview({
 
 // ---------------------------------------------------------------------------
 // Peças
+
+// Bolinha com a cor de cada workspace em que o curso está (na ordem dos
+// workspaces). Sem vínculo, ou workspace sem cor, não mostra nada.
+function WorkspaceDots({ courseId }) {
+  const { workspaces, getWorkspaceIdsForResource } = useWorkspaceScope();
+  const ids = new Set(getWorkspaceIdsForResource('course', courseId));
+  const linked = workspaces.filter((w) => ids.has(w.id) && w.color);
+  if (!linked.length) return null;
+  return (
+    <span className="cb-ws-dots">
+      {linked.map((w) => (
+        <span
+          key={w.id}
+          className="cb-ws-dot"
+          style={{ '--ws-dot': w.color }}
+          role="img"
+          aria-label={`Workspace ${w.name}`}
+          title={`Workspace ${w.name}`}
+        />
+      ))}
+    </span>
+  );
+}
 
 function ModalityBadge({ course }) {
   const mod = courseModality(course);
@@ -1000,25 +1045,6 @@ function Timeline({ row, today, onOpen }) {
   );
 }
 
-function getWeekDays(today, weekOffset = 0) {
-  // Segunda-feira como início da semana (seg..dom).
-  const dow = (today.getDay() + 6) % 7;
-  const startOffset = -dow + weekOffset * 7;
-  const out = [];
-  for (let i = 0; i < 7; i++) {
-    const d = startOffset + i;
-    const date = new Date(today);
-    date.setDate(date.getDate() + d);
-    out.push({
-      d,
-      date,
-      isToday: d === 0,
-      weekend: [0, 6].includes(date.getDay()),
-    });
-  }
-  return out;
-}
-
 function formatWeekRange(days) {
   if (!days.length) return '';
   const first = days[0].date;
@@ -1067,7 +1093,7 @@ function MapHeader({ weekDays, weekOffset, onPrevWeek, onNextWeek, onResetWeek }
             </button>
           </div>
           <div className="cb-map-days" aria-hidden="true">
-            <span className="cb-map-days-before" title="Atrasadas de semanas anteriores">
+            <span className="cb-map-days-before" title="Atrasadas antes da semana exibida">
               Antes
             </span>
             {weekDays.map(({ d, date, isToday }) => (
@@ -1112,18 +1138,8 @@ function MapRow({ row, today, weekDays, onOpen, onOpenMessagesModal, onToggleFav
   const on = Boolean(course.is_favorite);
   const tone = Math.abs(Number(course.id) || 0) % 4;
   const next = nextDue(row.items);
-  const firstDayOffset = weekDays[0]?.d ?? 0;
   const lastDayOffset = weekDays[weekDays.length - 1]?.d ?? 6;
-  const beforeItems = row.items.filter((i) => i.s === 'aberta' && i.d != null && i.d < firstDayOffset).sort((a, b) => a.d - b.d);
-  const weekItemsByCol = new Map();
-  for (const item of row.items) {
-    if (item.d == null || item.d < firstDayOffset || item.d > lastDayOffset) continue;
-    if (item.s !== 'aberta' && item.s !== 'entregue') continue;
-    const col = item.d - firstDayOffset + 2;
-    const list = weekItemsByCol.get(col) ?? [];
-    list.push(item);
-    weekItemsByCol.set(col, list);
-  }
+  const { before: beforeItems, byCol: weekItemsByCol } = weekMapItems(row.items, weekDays);
   const hasUrgentNext = Boolean(next && next.d <= lastDayOffset);
   const nextSituation = next ? situation(next) : null;
   const isApproved = board.gradedCount > 0 && !board.missing;
@@ -1179,7 +1195,12 @@ function MapRow({ row, today, weekDays, onOpen, onOpenMessagesModal, onToggleFav
               {(course.course_code || courseModality(course)) && (
                 <div className="cb-course-subrow">
                   <ModalityBadge course={course} />
-                  {course.course_code && <p className="cb-map-course-sub">{course.course_code}</p>}
+                  {course.course_code && (
+                    <p className="cb-map-course-sub">
+                      <span className="cb-code-text">{course.course_code}</span>
+                      <WorkspaceDots courseId={course.id} />
+                    </p>
+                  )}
                 </div>
               )}
             </div>
@@ -1231,7 +1252,7 @@ function MapRow({ row, today, weekDays, onOpen, onOpenMessagesModal, onToggleFav
                     );
                   })}
                   {beforeItems.length > 5 && (
-                    <span className="cb-map-mini-more" title={`${beforeItems.length} entregas atrasadas de semanas anteriores`}>
+                    <span className="cb-map-mini-more" title={`${beforeItems.length} entregas atrasadas antes da semana exibida`}>
                       +{beforeItems.length - 5}
                     </span>
                   )}
@@ -1515,7 +1536,12 @@ function CourseCard({ row, today, onOpen, onOpenMessagesModal, onToggleFavorite,
               {(course.course_code || courseModality(course)) && (
                 <div className="cb-course-subrow">
                   <ModalityBadge course={course} />
-                  {course.course_code && <p className="cb-course-meta">{course.course_code}</p>}
+                  {course.course_code && (
+                    <p className="cb-course-meta">
+                      <span className="cb-code-text">{course.course_code}</span>
+                      <WorkspaceDots courseId={course.id} />
+                    </p>
+                  )}
                 </div>
               )}
             </div>
@@ -1731,7 +1757,7 @@ function CourseCard({ row, today, onOpen, onOpenMessagesModal, onToggleFavorite,
   );
 }
 
-function CompactRow({ row, open, today, onOpen }) {
+function CompactRow({ row, open, today, onOpen, sections = SECTIONS }) {
   const current = open?.courseId === row.id;
   return (
     <li className={`so-compact${current ? ' is-current' : ''}`}>
@@ -1743,7 +1769,7 @@ function CompactRow({ row, open, today, onOpen }) {
         </span>
       </button>
       <div className="so-compact-shortcuts">
-        {SECTIONS.map((s) => (
+        {sections.map((s) => (
           <button
             key={s.id}
             type="button"
@@ -1758,6 +1784,55 @@ function CompactRow({ row, open, today, onOpen }) {
         ))}
       </div>
     </li>
+  );
+}
+
+// Legenda do modo Cartões: as mesmas peças que aparecem nos cartões (mini
+// linha do tempo de 14 dias e barra de notas), com as mesmas classes.
+function CardLegend() {
+  return (
+    <ul className="so-legend cb-card-legend">
+      <li>
+        <i className="cb-tl-late-dot" />
+        Atrasada
+      </li>
+      <li>
+        <i className="cb-tl-slot is-today" />
+        Hoje
+      </li>
+      <li>
+        <i className="cb-tl-slot is-urgente" />
+        Hoje ou amanhã
+      </li>
+      <li>
+        <i className="cb-tl-slot is-aberta" />
+        A entregar
+      </li>
+      <li>
+        <i className="cb-tl-slot is-entregue" />
+        Entregue
+      </li>
+      <li>
+        <i className="cb-tl-slot is-weekend" />
+        Fim de semana
+      </li>
+      <li className="is-sep">
+        <i className="cb-legend-bar">
+          <i className="cb-progress-fill" />
+        </i>
+        Pontos ganhos
+      </li>
+      <li>
+        <i className="cb-legend-bar">
+          <i className="cb-progress-fill is-warning" />
+        </i>
+        Em risco
+      </li>
+      <li>
+        <i className="cb-legend-cut" />
+        60% para passar
+      </li>
+    </ul>
   );
 }
 
@@ -1811,6 +1886,10 @@ function MessagesPreviewModal({ row, today, currentUserId, onClose, onOpenFull }
   const { course, recentConversations } = row;
   const tone = Math.abs(Number(course.id) || 0) % 4;
   const closeBtnRef = useRef(null);
+  // `onClose` num ref: o efeito roda só ao abrir, então re-renders do pai
+  // (refetch de dados) não puxam o foco de volta para "Fechar".
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     closeBtnRef.current?.focus();
@@ -1819,7 +1898,7 @@ function MessagesPreviewModal({ row, today, currentUserId, onClose, onOpenFull }
     const onKey = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
       }
     };
     document.addEventListener('keydown', onKey);
@@ -1827,7 +1906,7 @@ function MessagesPreviewModal({ row, today, currentUserId, onClose, onOpenFull }
       document.body.style.overflow = prevOverflow;
       document.removeEventListener('keydown', onKey);
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div

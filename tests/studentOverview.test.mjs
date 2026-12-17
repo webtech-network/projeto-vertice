@@ -14,6 +14,10 @@ import {
   applyMissedMarks,
   gradeSelectionIds,
   courseModality,
+  getWeekDays,
+  weekMapItems,
+  headerStats,
+  scoreboard as board,
 } from '../src/lib/studentOverview.js';
 
 const today = new Date(2026, 11, 16); // 16 dez 2026, 00:00 local
@@ -134,4 +138,54 @@ test('courseModality identifica Teórico (final 00) e Lab (demais finais) pelo c
   assert.deepEqual(courseModality({ course_code: '4350202' }), { key: 'lab', label: 'Lab' });
   assert.equal(courseModality({ course_code: 'EXT-2026/2' }), null);
   assert.equal(courseModality({ course_code: '' }), null);
+  // Ano/semestre não é código de turma.
+  assert.equal(courseModality({ course_code: '2026/2 - Extensão' }), null);
+  assert.equal(courseModality({ course_code: '(2026/1) Cálculo' }), null);
+});
+
+test('getWeekDays monta seg..dom da semana exibida, inclusive na virada do mês', () => {
+  const wed = new Date(2026, 11, 16); // quarta
+  const cur = getWeekDays(wed, 0);
+  assert.deepEqual(cur.map((x) => x.d), [-2, -1, 0, 1, 2, 3, 4]);
+  assert.equal(cur[0].date.getDay(), 1);
+  assert.deepEqual(cur.filter((x) => x.weekend).map((x) => x.date.getDate()), [19, 20]);
+  assert.equal(cur.find((x) => x.isToday).date.getDate(), 16);
+  const next = getWeekDays(wed, 2);
+  assert.deepEqual([next[0].date.getMonth(), next[0].date.getDate()], [11, 28]);
+  assert.deepEqual([next[6].date.getFullYear(), next[6].date.getMonth(), next[6].date.getDate()], [2027, 0, 3]);
+  // Domingo ainda pertence à semana que começou na segunda anterior.
+  assert.equal(getWeekDays(new Date(2026, 11, 20), 0)[0].d, -6);
+});
+
+test('weekMapItems: "Antes" só tem atrasadas; entregas no prazo nunca viram atrasadas', () => {
+  const wed = new Date(2026, 11, 16);
+  const items = [
+    { id: 1, s: 'aberta', d: -9 }, // atrasada de semana anterior
+    { id: 2, s: 'aberta', d: -1 }, // atrasada desta semana
+    { id: 3, s: 'aberta', d: 2 }, // sexta, no prazo
+    { id: 4, s: 'entregue', d: 0 },
+    { id: 5, s: 'nota', d: 1 },
+  ];
+  const cur = weekMapItems(items, getWeekDays(wed, 0));
+  assert.deepEqual(cur.before.map((i) => i.id), [1]);
+  assert.deepEqual([...cur.byCol.entries()].map(([c, l]) => [c, l.map((i) => i.id)]), [[3, [2]], [6, [3]], [4, [4]]]);
+  // Semana seguinte: a de sexta (no prazo) não entra em "Antes"; as atrasadas sim.
+  const fut = weekMapItems(items, getWeekDays(wed, 1));
+  assert.deepEqual(fut.before.map((i) => i.id), [1, 2]);
+  assert.equal(fut.byCol.size, 0);
+});
+
+test('headerStats conta só os favoritos carregados (ou todos, sem favoritos)', () => {
+  const late = { id: 1, s: 'aberta', d: -3, pts: 10, counts: true };
+  const row = (fav, items, extra = {}) => ({
+    course: { is_favorite: fav },
+    items,
+    board: board(items),
+    loading: { atividades: false },
+    failed: { atividades: false },
+    ...extra,
+  });
+  const rows = [row(true, []), row(false, [late]), row(true, [late], { loading: { atividades: true } })];
+  assert.equal(headerStats(rows).lateCount, 0);
+  assert.equal(headerStats([row(false, [late]), row(false, [late])]).lateCount, 2);
 });

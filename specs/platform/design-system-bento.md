@@ -57,7 +57,8 @@ pares escuros de estado e ação vêm do documento (seção 2.2).
 
 ## Invariantes e gotchas
 
-- A Sidebar continua sempre escura e **fora** do escopo (o shell não muda por rota).
+- A Sidebar continua sempre escura e **fora** do escopo `.ds-bento`; só o escopo `.courses-bento`
+  (`/courses`, `/mensagens`) a deixa clara no tema claro (ADR-0035).
 - Nunca usar hex dentro de componentes do escopo: só `--ds-*` ou o token legado remapeado.
 - Ao levar o Bento a outro módulo, envolver a rota com `.ds-bento` em vez de copiar regras.
 

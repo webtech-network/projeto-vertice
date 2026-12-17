@@ -35,7 +35,8 @@ Convenções, ciclo de vida e limites de tamanho: `specs/README.md`. Idioma das 
 
 ## Não quebre (invariantes críticas)
 
-- A Sidebar é **sempre escura** (`--sidebar-bg`/`--sidebar-fg`) — o logo é marca em traço claro.
+- A Sidebar é **sempre escura** (`--sidebar-bg`/`--sidebar-fg`), exceto em `/courses` e `/mensagens`
+  (escopo `.courses-bento`), onde é clara no tema claro (ADR-0035); o logo fica no Topbar.
 - `quiz_id` (classic Quiz) ≠ `is_quiz_assignment` (New Quizzes — não importável por esta API).
 - Chaves de IA e token do Canvas são **write-only** (Vault); nunca em texto plano no browser.
 - Validação de questões é **duas camadas**: estrutural (bloqueante) × schema (avisos, nunca bloqueia).

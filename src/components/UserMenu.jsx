@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { CircleUserRound, Download, Settings } from 'lucide-react';
 import { subscribeInstall, getInstallSnapshot, getServerInstallSnapshot, triggerInstall } from '@/lib/pwaInstall';
 import { clearLocalCache } from '@/lib/query/idbPersister';
+import { clearUserScopedPreferences } from '@/lib/userLocalPreferences';
 
 // Replaces the old "username link to /perfil" + standalone "Sair" button
 // pair in Topbar.jsx with a single avatar-triggered dropdown, mirroring
@@ -90,6 +91,8 @@ export default function UserMenu({ userName, avatarUrl }) {
               e.preventDefault();
               const form = e.currentTarget;
               await clearLocalCache();
+              // Marcações e seleções desta conta não podem ficar para a próxima.
+              clearUserScopedPreferences();
               form.submit();
             }}
           >

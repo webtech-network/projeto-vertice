@@ -44,3 +44,4 @@ frontmatter (`accepted` ou `superseded`). Se uma decisão for revertida, marcar
 | [0032](0032-pesos-e-descartes-nas-notas.md) | Notas: pesos de grupo e regras de descarte do Canvas (modo `canvas`, escala 0–100), refina a 0029 |
 | [0033](0033-bento-por-escopo-de-rota.md) | Design System Bento adotado por escopo de rota (`.ds-bento`), começando por Cursos e Mensagens |
 | [0034](0034-visao-global-do-canvas-tools.md) | Visão Professor/Aluno do Canvas Tools por conta, no switch do Topbar; um papel só fica cravado |
+| [0035](0035-sidebar-clara-no-escopo-de-cursos.md) | Sidebar clara no tema claro dentro do escopo `.courses-bento` (Cursos e Mensagens) |

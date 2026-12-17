@@ -1661,34 +1661,35 @@
 }
 
 /* ==========================================================================
-   Painel de Cursos — escopo isolado (.courses-bento em /courses)
+   Painel de Cursos — escopo isolado (.courses-bento em /courses e /mensagens)
    ========================================================================== */
 
 .courses-bento {
-  --cb-surface: #f7f6f0;
+  --cb-surface: #ebeae0;
   --cb-container-lowest: #ffffff;
-  --cb-container-low: #f1efe6;
+  --cb-container-low: #e6e3d6;
   --cb-container: #ffffff;
-  --cb-container-high: #eae8dd;
-  --cb-container-highest: #e1dfd3;
+  --cb-container-high: #dcd9c8;
+  --cb-container-highest: #ccc9b6;
   --cb-on-surface: #161e19;
-  --cb-on-surface-variant: #4f5b53;
-  --cb-outline: #78847c;
-  --cb-outline-variant: #d5d8ce;
+  --cb-on-surface-variant: #27322c;
+  --cb-outline: #4a564f;
+  --cb-outline-variant: #a6ae9f;
   --cb-lime: var(--ws-accent, #d4ee87);
   --cb-on-lime: var(--ws-accent-fg, #141d03);
-  --cb-accent-text: color-mix(in srgb, var(--ws-accent, #233d2e) 76%, #161e19);
+  --cb-accent-text: color-mix(in srgb, var(--ws-accent, #233d2e) 55%, #161e19);
+  --cb-lime-strong: color-mix(in srgb, var(--cb-lime) 30%, #2f5d06);
   --cb-success-bg: #e2f2df;
-  --cb-success-fg: #1b4d24;
-  --cb-warning: #c4841d;
+  --cb-success-fg: #123d1b;
+  --cb-warning: #995d00;
   --cb-warning-bg: #fbf0d9;
-  --cb-warning-fg: #6b4300;
-  --cb-info: #2d6f99;
+  --cb-warning-fg: #553400;
+  --cb-info: #135580;
   --cb-info-bg: #e2eef6;
-  --cb-info-fg: #1a4966;
+  --cb-info-fg: #103a55;
   --cb-secondary-bg: #e4ece6;
-  --cb-secondary-fg: #233329;
-  --cb-error: #ba1a1a;
+  --cb-secondary-fg: #17251d;
+  --cb-error: #a3121a;
   --cb-error-bg: #ffdad6;
   --cb-error-fg: #690005;
 
@@ -1712,29 +1713,30 @@
     --cb-surface: #0b100e;
     --cb-container-lowest: #080c0a;
     --cb-container-low: #0f1613;
-    --cb-container: #131c18;
-    --cb-container-high: #1b2621;
-    --cb-container-highest: #23312b;
+    --cb-container: #19251f;
+    --cb-container-high: #26372f;
+    --cb-container-highest: #324639;
     --cb-on-surface: #e8efea;
-    --cb-on-surface-variant: #9baea3;
-    --cb-outline: #6e8277;
-    --cb-outline-variant: #223029;
+    --cb-on-surface-variant: #cad8cf;
+    --cb-outline: #9aada2;
+    --cb-outline-variant: #41574c;
     --cb-lime: var(--ws-accent, #d4ee87);
     --cb-on-lime: var(--ws-accent-fg, #141d03);
-    --cb-accent-text: color-mix(in srgb, var(--ws-accent, #d4ee87) 84%, #ffffff);
-    --cb-success-bg: #182c1c;
-    --cb-success-fg: #bce8af;
-    --cb-warning: #e2b05e;
-    --cb-warning-bg: #2b2214;
-    --cb-warning-fg: #f2ce8e;
-    --cb-info: #7fb3d5;
-    --cb-info-bg: #15252e;
-    --cb-info-fg: #aed5ee;
-    --cb-secondary-bg: #1e2b25;
-    --cb-secondary-fg: #d1e0d6;
-    --cb-error: #e88b83;
-    --cb-error-bg: #2e1716;
-    --cb-error-fg: #f6b8b2;
+    --cb-accent-text: color-mix(in srgb, var(--ws-accent, #d4ee87) 55%, #ffffff);
+    --cb-lime-strong: color-mix(in srgb, var(--cb-lime) 55%, #ffffff);
+    --cb-success-bg: #1c3621;
+    --cb-success-fg: #cdf3c1;
+    --cb-warning: #f0c06e;
+    --cb-warning-bg: #3a2d14;
+    --cb-warning-fg: #f8dca6;
+    --cb-info: #98c8e8;
+    --cb-info-bg: #183140;
+    --cb-info-fg: #c3e2f5;
+    --cb-secondary-bg: #24352c;
+    --cb-secondary-fg: #e0ece4;
+    --cb-error: #f39c94;
+    --cb-error-bg: #3e1c1a;
+    --cb-error-fg: #fbcbc6;
   }
 }
 
@@ -1742,29 +1744,30 @@
   --cb-surface: #0b100e;
   --cb-container-lowest: #080c0a;
   --cb-container-low: #0f1613;
-  --cb-container: #131c18;
-  --cb-container-high: #1b2621;
-  --cb-container-highest: #23312b;
+  --cb-container: #19251f;
+  --cb-container-high: #26372f;
+  --cb-container-highest: #324639;
   --cb-on-surface: #e8efea;
-  --cb-on-surface-variant: #9baea3;
-  --cb-outline: #6e8277;
-  --cb-outline-variant: #223029;
+  --cb-on-surface-variant: #cad8cf;
+  --cb-outline: #9aada2;
+  --cb-outline-variant: #41574c;
   --cb-lime: var(--ws-accent, #d4ee87);
   --cb-on-lime: var(--ws-accent-fg, #141d03);
-  --cb-accent-text: color-mix(in srgb, var(--ws-accent, #d4ee87) 84%, #ffffff);
-  --cb-success-bg: #182c1c;
-  --cb-success-fg: #bce8af;
-  --cb-warning: #e2b05e;
-  --cb-warning-bg: #2b2214;
-  --cb-warning-fg: #f2ce8e;
-  --cb-info: #7fb3d5;
-  --cb-info-bg: #15252e;
-  --cb-info-fg: #aed5ee;
-  --cb-secondary-bg: #1e2b25;
-  --cb-secondary-fg: #d1e0d6;
-  --cb-error: #e88b83;
-  --cb-error-bg: #2e1716;
-  --cb-error-fg: #f6b8b2;
+  --cb-accent-text: color-mix(in srgb, var(--ws-accent, #d4ee87) 55%, #ffffff);
+  --cb-lime-strong: color-mix(in srgb, var(--cb-lime) 55%, #ffffff);
+  --cb-success-bg: #1c3621;
+  --cb-success-fg: #cdf3c1;
+  --cb-warning: #f0c06e;
+  --cb-warning-bg: #3a2d14;
+  --cb-warning-fg: #f8dca6;
+  --cb-info: #98c8e8;
+  --cb-info-bg: #183140;
+  --cb-info-fg: #c3e2f5;
+  --cb-secondary-bg: #24352c;
+  --cb-secondary-fg: #e0ece4;
+  --cb-error: #f39c94;
+  --cb-error-bg: #3e1c1a;
+  --cb-error-fg: #fbcbc6;
 }
 
 .courses-bento .page {
@@ -2037,6 +2040,7 @@
 .courses-bento .so-controls .segmented-btn.active {
   background: var(--cb-lime);
   color: var(--cb-on-lime);
+  box-shadow: inset 0 0 0 1.5px var(--cb-lime-strong);
   font-weight: 600;
 }
 
@@ -2289,7 +2293,7 @@
 }
 
 .courses-bento .cb-score-main {
-  font-family: var(--ds-font-mono);
+  font-family: var(--ds-font-sans);
   font-size: 13px;
   font-weight: 600;
   line-height: 18px;
@@ -2298,7 +2302,7 @@
 }
 
 .courses-bento .cb-score-sub {
-  font-family: var(--ds-font-mono);
+  font-family: var(--ds-font-sans);
   font-size: 11px;
   font-weight: 500;
   line-height: 16px;
@@ -2349,12 +2353,14 @@
   width: 100%;
   border-radius: 9999px;
   background: var(--cb-container-highest);
+  box-shadow: inset 0 0 0 1px var(--cb-outline-variant);
 }
 
 .courses-bento .cb-progress-fill {
   height: 100%;
   border-radius: 9999px;
   background: var(--cb-lime);
+  box-shadow: inset 0 0 0 1px var(--cb-lime-strong);
   max-width: 100%;
 }
 
@@ -2465,13 +2471,13 @@
 }
 
 .courses-bento .cb-tl-slot.is-weekend {
-  background: color-mix(in srgb, var(--cb-outline-variant) 50%, transparent);
+  background: var(--cb-outline-variant);
 }
 
 .courses-bento .cb-tl-slot.is-today {
   height: 100%;
-  background: color-mix(in srgb, var(--cb-lime) 30%, transparent);
-  border: 1px solid var(--cb-lime);
+  background: color-mix(in srgb, var(--cb-lime) 45%, transparent);
+  border: 2px solid var(--cb-lime-strong);
 }
 
 .courses-bento .cb-tl-slot.is-urgente {
@@ -2487,6 +2493,45 @@
 .courses-bento .cb-tl-slot.is-entregue {
   height: 10px;
   background: var(--cb-success-fg);
+}
+
+/* Legenda do modo Cartões: peças em tamanho fixo (fora da grade flex do cartão) */
+.courses-bento .cb-card-legend .cb-tl-late-dot {
+  width: 11px;
+  height: 11px;
+}
+
+.courses-bento .cb-card-legend .cb-tl-slot {
+  flex: none;
+  width: 16px;
+}
+
+.courses-bento .cb-card-legend .cb-tl-slot.is-today {
+  height: 16px;
+  box-sizing: border-box;
+}
+
+.courses-bento .cb-legend-bar {
+  display: inline-block;
+  width: 22px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--cb-container-highest);
+  box-shadow: inset 0 0 0 1px var(--cb-outline-variant);
+  overflow: hidden;
+}
+
+.courses-bento .cb-legend-bar .cb-progress-fill {
+  display: block;
+  width: 70%;
+}
+
+.courses-bento .cb-legend-cut {
+  display: inline-block;
+  width: 2px;
+  height: 14px;
+  border-radius: 1px;
+  background: var(--cb-on-surface);
 }
 
 /* Visão de Mapa refinada (.courses-bento) — 100% da largura sem estourar */
@@ -2647,8 +2692,8 @@
 }
 
 .courses-bento .cb-map-day-hdr.is-today {
-  color: var(--cb-accent-text);
-  font-weight: 600;
+  color: var(--cb-lime-strong);
+  font-weight: 700;
 }
 
 .courses-bento .cb-map-table tbody tr {
@@ -2755,7 +2800,7 @@
 }
 
 .courses-bento .cb-map-track .so-day.is-before {
-  border-right: 1px dashed color-mix(in srgb, var(--cb-outline-variant) 80%, transparent);
+  border-right: 1px dashed var(--cb-outline);
 }
 
 .courses-bento .cb-map-before-dots {
@@ -2806,13 +2851,12 @@
 }
 
 .courses-bento .cb-map-track .so-day.is-weekend {
-  background: color-mix(in srgb, var(--cb-container-high) 45%, transparent);
+  background: color-mix(in srgb, var(--cb-outline-variant) 45%, transparent);
 }
 
 .courses-bento .cb-map-track .so-day.is-today {
-  background: color-mix(in srgb, var(--cb-lime) 15%, transparent);
-  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--cb-lime) 60%, transparent),
-    inset -1px 0 0 color-mix(in srgb, var(--cb-lime) 60%, transparent);
+  background: color-mix(in srgb, var(--cb-lime) 30%, transparent);
+  box-shadow: inset 2px 0 0 var(--cb-lime-strong), inset -2px 0 0 var(--cb-lime-strong);
 }
 
 .courses-bento .cb-map-track .so-dot {
@@ -3511,6 +3555,58 @@
 }
 
 /* Selo Teórico / Lab a partir do course_code */
+/* Bolinha da cor do workspace depois do código do curso */
+/* O texto do código corta com reticências e a bolinha fica sempre visível. */
+.courses-bento .cb-map-course-sub,
+.courses-bento .cb-course-meta {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  /* quem corta é .cb-code-text; aqui não, senão a bolinha (e o zoom ao
+     passar o mouse) sai cortada */
+  overflow: visible;
+}
+
+.courses-bento .cb-map-course-sub .cb-code-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.courses-bento .cb-course-meta .cb-code-text {
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.courses-bento .cb-ws-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.courses-bento .cb-ws-dot {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--ws-dot);
+  /* borda de contraste: escura no tema claro, clara no escuro */
+  border: 1.5px solid color-mix(in srgb, var(--cb-on-surface) 70%, transparent);
+  flex: none;
+  cursor: default;
+  transition: transform 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.courses-bento .cb-ws-dot:hover {
+  transform: scale(1.3);
+}
+
 .courses-bento .cb-course-subrow {
   display: flex;
   align-items: center;
@@ -3536,8 +3632,8 @@
 
 .cb-modality-pill.is-teorico {
   background: var(--cb-info-bg, rgba(127, 179, 213, 0.16));
-  color: var(--cb-info-fg, #2d6f99);
-  border: 1px solid color-mix(in srgb, var(--cb-info-fg, #2d6f99) 28%, transparent);
+  color: var(--cb-info-fg, #135580);
+  border: 1px solid color-mix(in srgb, var(--cb-info-fg, #135580) 28%, transparent);
 }
 
 .cb-modality-pill.is-lab {
@@ -3583,16 +3679,19 @@
   background: var(--cb-container-highest);
 }
 
-/* Menu lateral estilizado exclusivamente quando a rota ativa é /courses */
+/* Menu lateral em /courses e /mensagens no estilo do Painel de Cursos:
+   claro no tema claro e verde-escuro no escuro, com a cor do workspace no
+   item ativo (ADR-0035; o logo fica no Topbar, com versão clara
+   e escura). */
 .dashboard-shell:has(.courses-bento) .sidebar {
   --cb-sb-bg: #ffffff;
-  --cb-sb-border: #d5d8ce;
+  --cb-sb-border: #a6ae9f;
   --cb-sb-fg: #161e19;
-  --cb-sb-fg-soft: #4f5b53;
-  --cb-sb-hover: #eae8dd;
+  --cb-sb-fg-soft: #27322c;
+  --cb-sb-hover: #dcd9c8;
   --cb-sb-active-bg: var(--ws-accent, #d4ee87);
   --cb-sb-active-fg: var(--ws-accent-fg, #141d03);
-  --cb-sb-active-border: color-mix(in srgb, var(--ws-accent, #d5d8ce) 45%, #d5d8ce);
+  --cb-sb-active-border: color-mix(in srgb, var(--ws-accent, #d4ee87) 30%, #2f5d06);
 
   background: var(--cb-sb-bg);
   color: var(--cb-sb-fg);
@@ -3602,25 +3701,25 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .dashboard-shell:has(.courses-bento) .sidebar {
     --cb-sb-bg: #080c0a;
-    --cb-sb-border: #223029;
+    --cb-sb-border: #41574c;
     --cb-sb-fg: #e8efea;
-    --cb-sb-fg-soft: #9baea3;
-    --cb-sb-hover: #1b2621;
+    --cb-sb-fg-soft: #cad8cf;
+    --cb-sb-hover: #26372f;
     --cb-sb-active-bg: color-mix(in srgb, var(--ws-accent, #68b824) 22%, #0d1611);
-    --cb-sb-active-fg: color-mix(in srgb, var(--ws-accent, #d4ee87) 86%, #ffffff);
-    --cb-sb-active-border: color-mix(in srgb, var(--ws-accent, #223029) 45%, #223029);
+    --cb-sb-active-fg: color-mix(in srgb, var(--ws-accent, #d4ee87) 55%, #ffffff);
+    --cb-sb-active-border: color-mix(in srgb, var(--ws-accent, #d4ee87) 55%, #41574c);
   }
 }
 
 :root[data-theme='dark'] .dashboard-shell:has(.courses-bento) .sidebar {
   --cb-sb-bg: #080c0a;
-  --cb-sb-border: #223029;
+  --cb-sb-border: #41574c;
   --cb-sb-fg: #e8efea;
-  --cb-sb-fg-soft: #9baea3;
-  --cb-sb-hover: #1b2621;
+  --cb-sb-fg-soft: #cad8cf;
+  --cb-sb-hover: #26372f;
   --cb-sb-active-bg: color-mix(in srgb, var(--ws-accent, #68b824) 22%, #0d1611);
-  --cb-sb-active-fg: color-mix(in srgb, var(--ws-accent, #d4ee87) 86%, #ffffff);
-  --cb-sb-active-border: color-mix(in srgb, var(--ws-accent, #223029) 45%, #223029);
+  --cb-sb-active-fg: color-mix(in srgb, var(--ws-accent, #d4ee87) 55%, #ffffff);
+  --cb-sb-active-border: color-mix(in srgb, var(--ws-accent, #d4ee87) 55%, #41574c);
 }
 
 .dashboard-shell:has(.courses-bento) .sidebar .sidebar-collapse-toggle,
@@ -3656,43 +3755,43 @@
 /* Barra superior (Topbar) e área principal estilizadas exclusivamente em /courses */
 .dashboard-shell:has(.courses-bento) {
   --cb-tb-bg: #ffffff;
-  --cb-tb-page: #f7f6f0;
+  --cb-tb-page: #ebeae0;
   --cb-tb-surface: #ffffff;
-  --cb-tb-low: #f1efe6;
-  --cb-tb-high: #eae8dd;
-  --cb-tb-highest: #e1dfd3;
-  --cb-tb-border: #d5d8ce;
+  --cb-tb-low: #e6e3d6;
+  --cb-tb-high: #dcd9c8;
+  --cb-tb-highest: #ccc9b6;
+  --cb-tb-border: #a6ae9f;
   --cb-tb-fg: #161e19;
-  --cb-tb-fg-soft: #4f5b53;
-  --cb-tb-accent: color-mix(in srgb, var(--ws-accent, #233d2e) 76%, #161e19);
+  --cb-tb-fg-soft: #27322c;
+  --cb-tb-accent: color-mix(in srgb, var(--ws-accent, #233d2e) 55%, #161e19);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .dashboard-shell:has(.courses-bento) {
     --cb-tb-bg: #080c0a;
     --cb-tb-page: #0b100e;
-    --cb-tb-surface: #131c18;
+    --cb-tb-surface: #19251f;
     --cb-tb-low: #0f1613;
-    --cb-tb-high: #1b2621;
-    --cb-tb-highest: #23312b;
-    --cb-tb-border: #223029;
+    --cb-tb-high: #26372f;
+    --cb-tb-highest: #324639;
+    --cb-tb-border: #41574c;
     --cb-tb-fg: #e8efea;
-    --cb-tb-fg-soft: #9baea3;
-    --cb-tb-accent: color-mix(in srgb, var(--ws-accent, #d4ee87) 84%, #ffffff);
+    --cb-tb-fg-soft: #cad8cf;
+    --cb-tb-accent: color-mix(in srgb, var(--ws-accent, #d4ee87) 55%, #ffffff);
   }
 }
 
 :root[data-theme='dark'] .dashboard-shell:has(.courses-bento) {
   --cb-tb-bg: #080c0a;
   --cb-tb-page: #0b100e;
-  --cb-tb-surface: #131c18;
+  --cb-tb-surface: #19251f;
   --cb-tb-low: #0f1613;
-  --cb-tb-high: #1b2621;
-  --cb-tb-highest: #23312b;
-  --cb-tb-border: #223029;
+  --cb-tb-high: #26372f;
+  --cb-tb-highest: #324639;
+  --cb-tb-border: #41574c;
   --cb-tb-fg: #e8efea;
-  --cb-tb-fg-soft: #9baea3;
-  --cb-tb-accent: color-mix(in srgb, var(--ws-accent, #d4ee87) 84%, #ffffff);
+  --cb-tb-fg-soft: #cad8cf;
+  --cb-tb-accent: color-mix(in srgb, var(--ws-accent, #d4ee87) 55%, #ffffff);
 }
 
 .dashboard-shell:has(.courses-bento) .dashboard-content {

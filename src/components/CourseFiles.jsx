@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ExternalLink, FileText, MessageSquarePlus } from 'lucide-react';
 import SortIcon from './SortIcon';
 
@@ -60,10 +60,15 @@ export default function CourseFiles({ courseId, files, baseUrl, onMessage, focus
       });
   }, [files, sort, query]);
 
+  // Rola até o arquivo pedido uma vez só: buscar, ordenar ou recarregar a
+  // lista depois não pode puxar a página de volta.
+  const focusedRef = useRef(null);
   useEffect(() => {
-    if (focusFileId == null || visible.length === 0) return;
+    if (focusFileId == null || focusedRef.current === String(focusFileId)) return;
     const idx = visible.findIndex((f) => String(f.id) === String(focusFileId));
-    if (idx >= 0) setShown((n) => Math.max(n, idx + 1));
+    if (idx < 0) return;
+    focusedRef.current = String(focusFileId);
+    setShown((n) => Math.max(n, idx + 1));
     requestAnimationFrame(() => {
       document
         .querySelector(`[data-file-row="${focusFileId}"]`)

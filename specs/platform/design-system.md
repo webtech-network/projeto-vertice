@@ -20,8 +20,8 @@ updated: 2026-12-16
   brand é o azul de identidade.
 - Estado: pares `--ok`/`--ok-bg`, `--err`/`--err-bg`, `--warn`/`--warn-bg`.
 - Forma: `--radius` (10px), `--shadow`.
-- Sidebar **sempre escura**: `--sidebar-bg`/`--sidebar-fg`; o logo WebTech é marca em
-  traço claro e exige fundo escuro.
+- Sidebar **sempre escura**: `--sidebar-bg`/`--sidebar-fg` — exceto no escopo `.courses-bento`
+  (`/courses`, `/mensagens`), clara no tema claro (ADR-0035). O logo fica no Topbar.
 
 ## Tema (3 estados, sem pré-processador)
 
@@ -62,7 +62,7 @@ updated: 2026-12-16
 
 ## Invariantes e gotchas
 
-- **Sidebar sempre escura** — nunca troque `--sidebar-bg` por tom claro.
+- **Sidebar sempre escura** — nunca troque `--sidebar-bg` por tom claro (única exceção: ADR-0035).
 - Tema é CSS puro + atributo `data-theme` (sem JS de runtime para cores). Manter os dois
   blocos de tema sincronizados à mão.
 - Cor de estado é sempre o par token/bg (`--ok` sobre `--ok-bg`), nunca inventar cor nova

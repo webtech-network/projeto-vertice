@@ -22,6 +22,8 @@
         "capabilities/course-browser.md",
         "capabilities/course-roles.md",
         "capabilities/student-course-overview.md",
+        "capabilities/student-course-views.md",
+        "capabilities/student-missed-assignments.md",
         "capabilities/pendencias.md",
         "capabilities/course-workspace.md",
         "capabilities/course-grades.md",

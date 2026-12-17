@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import MessageList from './MessageList';
 import { useArchivedMessagesQuery } from '@/lib/query/canvasQueries';
@@ -37,6 +37,11 @@ export function MessageFavorites({ conversations, listProps, focusConversationId
 
   const hasFocused = focusConversationId != null && favorites.some((c) => String(c.id) === String(focusConversationId));
   const [open, setOpen] = useState(hasFocused);
+  // A conversa pedida pode chegar depois do 1º render (inbox ainda
+  // carregando): abre a seção quando ela aparecer entre as favoritas.
+  useEffect(() => {
+    if (hasFocused) setOpen(true);
+  }, [hasFocused]);
 
   return (
     <Section title="Mensagens favoritadas" count={favorites.length} expanded={open} onToggle={() => setOpen((v) => !v)}>
