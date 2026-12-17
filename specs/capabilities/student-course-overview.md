@@ -13,21 +13,19 @@ updated: 2026-12-16
 
 ## Comportamento
 
+- **Cabeçalho editorial**: eyebrow `CANVAS TOOLS / CURSOS`, título `Painel de Cursos` e, à direita, pílula de resumo com `Pendências` (total de entregas atrasadas) e `Aprovação 60+` (cursos que já atingiram 60 pontos dentre os avaliados), ao lado do botão de informações.
 - **Cursos**: os de `student` em `user_roles` (observador fica de fora até a Q-005), publicados e
   dentro do workspace ativo. Favoritos no quadro
-  principal; os demais em "Outros cursos (n)", recolhido.
+  principal; os demais em "Outros cursos" recolhível com badge numérico.
 - **Resumo** no topo: "Você tem N entregas atrasadas, M para hoje e K nas próximas duas semanas",
   só dos favoritos. Cursos cujas atividades não carregaram são citados.
 - **Comece por aqui**: as 3 entregas abertas mais urgentes (favoritos, janela de 14 dias).
   Sem nenhuma na janela, a faixa vira **"Nada por agora · Tudo em dia"**, com a próxima entrega
   depois da janela (clicável) e quantas foram entregues / já têm nota no semestre; o resumo some.
-- **Controles**: busca (curso; atividade só nos cursos já carregados), ordenar (prazo mais próximo, nome, mais difícil de
-  passar) e Mapa | Cartões. Mapa é o padrão em telas ≥ 1240 px (a última escolha fica salva em
-  `vertice:student-courses-layout`); abaixo disso, sempre cartões.
-- **Mapa**: uma linha por curso; colunas Curso, linha do tempo (Antes + 14 dias, hoje e fim de
-  semana marcados), Notas, Mensagens, Arquivos, Anotações. Cada entrega é um círculo cujo
-  tamanho cresce com os pontos; cor por situação: atrasada, hoje/amanhã, a entregar, entregue.
-  Abaixo da linha do tempo, a próxima entrega em texto. Legenda abaixo do quadro.
+- **Controles**: busca (curso; atividade só nos cursos já carregados), ordenar (prazo mais próximo, maior pontuação, mais difícil de passar, ordem alfabética) e Mapa | Cartões. Cartões é o padrão inicial (a última escolha fica salva em
+  `vertice:student-courses-layout`); abaixo de 1240 px, sempre cartões.
+- **Cartões Bento**: grade responsiva de até 3 colunas (`1` mobile, `2` tablet, `3` desktop) com cartões de altura uniforme estruturados em 4 grupos (cabeçalho com iniciais, subtítulo e favorito; progresso acadêmico com barra de pontos, meta de 60 e badge de situação; bloco de próxima atividade com mini linha do tempo ou janela sem entregas; mensagens e arquivos recentes) mais rodapé de Anotações. Paleta de superfícies escopada em `.courses-bento` apenas para `/courses`.
+- **Mapa**: uma linha por curso; colunas Curso, linha do tempo semanal (Antes + 7 dias da semana exibida, com navegação entre semanas `<`, `>` e atalho `Hoje`, hoje e fim de semana marcados), Notas, Mensagens, Arquivos, Anotações. Na coluna Antes, entregas atrasadas de semanas anteriores aparecem agrupadas em pontinhos pequenos clicáveis; nos dias da semana, cada entrega é um círculo cujo tamanho cresce com os pontos e cor indica situação (atrasada, hoje/amanhã, a entregar, entregue). Abaixo da linha do tempo, a próxima entrega em texto. Legenda abaixo do quadro.
 - **Notas**: só as atividades da seleção da aba Notas — a salva pelo aluno ou, sem ela, a
   "Seleção inteligente (100 pts)" ([student-grades.md](student-grades.md)). Ganhos de corrigidos,
   barra ganhos | em jogo | perdidos com a marca de 60% (ADR-0029) e frase "Precisa de X% do

@@ -5,17 +5,23 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
   Award,
+  CalendarCheck,
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   ChevronUp,
   Files,
+  FileText,
+  Folder,
+  Image as ImageIcon,
   LayoutGrid,
   ListChecks,
   Mail,
   Map as MapIcon,
   Maximize2,
   Minimize2,
+  NotebookPen,
   NotebookText,
   RefreshCw,
   Search,
@@ -94,9 +100,9 @@ const wideQuery = '(min-width: 1240px)';
 const LAYOUT_KEY = 'vertice:student-courses-layout';
 function readLayout() {
   try {
-    return window.localStorage.getItem(LAYOUT_KEY) === 'cartoes' ? 'cartoes' : 'mapa';
+    return window.localStorage.getItem(LAYOUT_KEY) === 'mapa' ? 'mapa' : 'cartoes';
   } catch {
-    return 'mapa';
+    return 'cartoes';
   }
 }
 function saveLayout(value) {
@@ -147,12 +153,19 @@ function senderName(conversation, currentUserId) {
 
 // ---------------------------------------------------------------------------
 
-export default function StudentCourseOverview({ courses, currentUserId = null, onToggleFavorite, pendingFavoriteId }) {
+export default function StudentCourseOverview({
+  courses,
+  currentUserId = null,
+  onToggleFavorite,
+  pendingFavoriteId,
+  infoHint = null,
+  bannerError = null,
+}) {
   const wide = useMedia(wideQuery);
   const split = useMedia(splitQuery);
   const today = useMemo(() => startOfDay(), []);
 
-  const [layout, setLayoutState] = useState('mapa');
+  const [layout, setLayoutState] = useState('cartoes');
   useEffect(() => setLayoutState(readLayout()), []);
   const setLayout = (value) => {
     setLayoutState(value);
@@ -161,6 +174,7 @@ export default function StudentCourseOverview({ courses, currentUserId = null, o
   const [order, setOrder] = useState('prazo');
   const [search, setSearch] = useState('');
   const [showOthers, setShowOthers] = useState(false);
+  const [weekOffset, setWeekOffset] = useState(0);
   const [open, setOpen] = useState(null); // { courseId, section, assignmentId? }
   const [enlarged, setEnlarged] = useState(false);
   const returnFocusRef = useRef(null);
@@ -274,9 +288,27 @@ export default function StudentCourseOverview({ courses, currentUserId = null, o
     const byName = (a, b) => a.course.name.localeCompare(b.course.name, 'pt-BR');
     const due = (r) => nextDue(r.items)?.d ?? (r.failed.atividades ? 998 : 999);
     if (order === 'nome') return list.sort(byName);
+    if (order === 'pontuacao') return list.sort((a, b) => (b.board.gained - a.board.gained) || byName(a, b));
     if (order === 'nota') return list.sort((a, b) => difficulty(b.board) - difficulty(a.board) || byName(a, b));
     return list.sort((a, b) => due(a) - due(b) || byName(a, b));
   }, [rows, search, order]);
+
+  // Estatísticas para a pílula do cabeçalho editorial (cursos carregados).
+  const headerStats = useMemo(() => {
+    const loadedRows = rows.filter((r) => !r.loading.atividades && !r.failed.atividades);
+    const lateCount = loadedRows.reduce(
+      (sum, r) => sum + openItems(r.items).filter((i) => i.d < 0).length,
+      0,
+    );
+    const gradedRows = loadedRows.filter((r) => r.board.gradedCount > 0);
+    const approvedCount = gradedRows.filter((r) => !r.board.missing).length;
+    return {
+      lateCount,
+      approvedCount,
+      gradedCoursesCount: gradedRows.length,
+      hasStats: gradedRows.length > 0 || lateCount > 0,
+    };
+  }, [rows]);
 
   const favorites = visible.filter((r) => r.course.is_favorite);
   const others = visible.filter((r) => !r.course.is_favorite);
@@ -413,30 +445,81 @@ export default function StudentCourseOverview({ courses, currentUserId = null, o
 
   // ---- render -------------------------------------------------------------
 
+  const headerNode = (
+    <section className="cb-hero">
+      <div className="cb-hero-text">
+        <span className="cb-eyebrow">Canvas Tools / Cursos</span>
+        <h1 className="cb-hero-title">Painel de Cursos</h1>
+      </div>
+      <div className="cb-hero-right">
+        {headerStats.hasStats && (
+          <div className="cb-stats-pill">
+            <div className="cb-stat">
+              <span className="cb-stat-label">Pendências</span>
+              <span className={`cb-stat-value${headerStats.lateCount > 0 ? ' is-error' : ' is-ok'}`}>
+                {headerStats.lateCount > 0
+                  ? `${headerStats.lateCount} ${headerStats.lateCount === 1 ? 'atrasada' : 'atrasadas'}`
+                  : 'Em dia'}
+              </span>
+            </div>
+            <div className="cb-stat-divider" aria-hidden="true" />
+            <div className="cb-stat">
+              <span className="cb-stat-label">Aprovação 60+</span>
+              <span className="cb-stat-value is-accent">
+                {headerStats.approvedCount} de {headerStats.gradedCoursesCount}
+              </span>
+            </div>
+          </div>
+        )}
+        {infoHint}
+      </div>
+    </section>
+  );
+
   if (studentCourses.length === 0) {
-    return <p className="lede">Nenhum curso publicado em que você seja aluno.</p>;
+    return (
+      <>
+        {headerNode}
+        {bannerError}
+        <p className="lede">Nenhum curso publicado em que você seja aluno.</p>
+      </>
+    );
   }
 
   const compact = Boolean(openRow) && split;
   const useMap = wide && layout === 'mapa' && !compact;
-  const shared = { today, onOpen: openSection, onToggleFavorite, pendingFavoriteId, currentUserId };
+  const weekDays = useMemo(() => getWeekDays(today, weekOffset), [today, weekOffset]);
+  const shared = { today, weekDays, onOpen: openSection, onToggleFavorite, pendingFavoriteId, currentUserId };
 
-  const renderList = (list) => (
-    <ul className={compact ? 'so-compact-list' : useMap ? 'so-map-rows' : 'so-cards'}>
-      {list.map((r) =>
-        compact ? (
-          <CompactRow key={r.id} row={r} open={open} {...shared} />
-        ) : useMap ? (
-          <MapRow key={r.id} row={r} {...shared} />
-        ) : (
-          <CourseCard key={r.id} row={r} {...shared} />
-        ),
-      )}
-    </ul>
-  );
+  const renderList = (list) =>
+    useMap ? (
+      <table className="cb-map-table">
+        <MapHeader
+          weekDays={weekDays}
+          weekOffset={weekOffset}
+          onPrevWeek={() => setWeekOffset((w) => w - 1)}
+          onNextWeek={() => setWeekOffset((w) => w + 1)}
+          onResetWeek={() => setWeekOffset(0)}
+        />
+        <tbody>
+          {list.map((r) => (
+            <MapRow key={r.id} row={r} {...shared} />
+          ))}
+        </tbody>
+      </table>
+    ) : (
+      <ul className={compact ? 'so-compact-list' : 'so-cards'}>
+        {list.map((r) =>
+          compact ? <CompactRow key={r.id} row={r} open={open} {...shared} /> : <CourseCard key={r.id} row={r} {...shared} />,
+        )}
+      </ul>
+    );
 
   return (
-    <div className={`so${compact ? ' is-split' : ''}${compact && enlarged ? ' is-enlarged' : ''}`}>
+    <>
+      {headerNode}
+      {bannerError}
+      <div className={`so${compact ? ' is-split' : ''}${compact && enlarged ? ' is-enlarged' : ''}`}>
       <section className="so-overview" aria-label="Visão geral dos cursos" inert={overlay || undefined}>
         {favoritesLoading && urgent.length === 0 ? (
           <p className="so-summary">Carregando prazos…</p>
@@ -529,26 +612,29 @@ export default function StudentCourseOverview({ courses, currentUserId = null, o
                 autoComplete="off"
               />
             </label>
-            <label className="provider-select so-order">
-              <span>Ordenar por</span>
-              <select value={order} onChange={(e) => setOrder(e.target.value)}>
-                <option value="prazo">Prazo mais próximo</option>
-                <option value="nome">Nome</option>
-                <option value="nota">Mais difícil de passar</option>
-              </select>
-            </label>
-            {wide && (
-              <div className="segmented" role="group" aria-label="Forma de ver os cursos">
-                <button type="button" className={`segmented-btn${layout === 'mapa' ? ' active' : ''}`} aria-pressed={layout === 'mapa'} onClick={() => setLayout('mapa')}>
-                  <MapIcon size={14} strokeWidth={2} aria-hidden="true" />
-                  Mapa
-                </button>
-                <button type="button" className={`segmented-btn${layout === 'cartoes' ? ' active' : ''}`} aria-pressed={layout === 'cartoes'} onClick={() => setLayout('cartoes')}>
-                  <LayoutGrid size={14} strokeWidth={2} aria-hidden="true" />
-                  Cartões
-                </button>
-              </div>
-            )}
+            <div className="cb-toolbar-right">
+              <label className="provider-select so-order">
+                <span>Ordenar por</span>
+                <select value={order} onChange={(e) => setOrder(e.target.value)}>
+                  <option value="prazo">Prazo mais próximo</option>
+                  <option value="pontuacao">Maior pontuação</option>
+                  <option value="nota">Mais difícil de passar</option>
+                  <option value="nome">Ordem alfabética</option>
+                </select>
+              </label>
+              {wide && (
+                <div className="segmented" role="group" aria-label="Forma de ver os cursos">
+                  <button type="button" className={`segmented-btn${layout === 'mapa' ? ' active' : ''}`} aria-pressed={layout === 'mapa'} onClick={() => setLayout('mapa')}>
+                    <MapIcon size={14} strokeWidth={2} aria-hidden="true" />
+                    Mapa
+                  </button>
+                  <button type="button" className={`segmented-btn${layout === 'cartoes' ? ' active' : ''}`} aria-pressed={layout === 'cartoes'} onClick={() => setLayout('cartoes')}>
+                    <LayoutGrid size={14} strokeWidth={2} aria-hidden="true" />
+                    Cartões
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         )}
 
@@ -563,19 +649,20 @@ export default function StudentCourseOverview({ courses, currentUserId = null, o
           <>
             {favorites.length > 0 && (
               <div className="so-board">
-                {useMap && <MapHeader today={today} />}
                 {renderList(favorites)}
               </div>
             )}
             {others.length > 0 && (
               <>
                 <button type="button" className="so-others" aria-expanded={Boolean(othersOpen)} onClick={() => setShowOthers((v) => !v)}>
-                  {othersOpen ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
-                  Outros cursos ({others.length})
+                  <ChevronDown size={18} className="so-others-chevron" aria-hidden="true" />
+                  <span>Outros cursos</span>
+                  <span className="cb-count-badge" role="status">
+                    {others.length}
+                  </span>
                 </button>
                 {othersOpen && (
                   <div className="so-board">
-                    {useMap && favorites.length === 0 && <MapHeader today={today} />}
                     {renderList(others)}
                   </div>
                 )}
@@ -651,6 +738,7 @@ export default function StudentCourseOverview({ courses, currentUserId = null, o
         </section>
       )}
     </div>
+    </>
   );
 }
 
@@ -853,49 +941,719 @@ function Timeline({ row, today, onOpen }) {
   );
 }
 
-function MapHeader({ today }) {
+function getWeekDays(today, weekOffset = 0) {
+  // Segunda-feira como início da semana (seg..dom).
+  const dow = (today.getDay() + 6) % 7;
+  const startOffset = -dow + weekOffset * 7;
+  const out = [];
+  for (let i = 0; i < 7; i++) {
+    const d = startOffset + i;
+    const date = new Date(today);
+    date.setDate(date.getDate() + d);
+    out.push({
+      d,
+      date,
+      isToday: d === 0,
+      weekend: [0, 6].includes(date.getDay()),
+    });
+  }
+  return out;
+}
+
+function formatWeekRange(days) {
+  if (!days.length) return '';
+  const first = days[0].date;
+  const last = days[days.length - 1].date;
+  if (first.getMonth() === last.getMonth()) {
+    const month = first.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
+    return `${first.getDate()}–${last.getDate()} ${month}`;
+  }
+  return `${shortDate(first)}–${shortDate(last)}`;
+}
+
+function MapHeader({ weekDays, weekOffset, onPrevWeek, onNextWeek, onResetWeek }) {
   return (
-    <div className="so-map-head">
-      <span>Curso</span>
-      <DaysHeader today={today} />
-      {SECTIONS.slice(1).map((s) => (
-        <span key={s.id}>
-          <s.Icon size={16} strokeWidth={1.8} aria-hidden="true" />
-          {s.label}
-        </span>
-      ))}
+    <thead>
+      <tr>
+        <th scope="col" className="cb-map-th-course">
+          Curso
+        </th>
+        <th scope="col" className="cb-map-th-timeline">
+          <div className="cb-map-week-nav">
+            <button
+              type="button"
+              className="cb-map-week-btn"
+              onClick={onPrevWeek}
+              aria-label="Semana anterior"
+              title="Semana anterior"
+            >
+              <ChevronLeft size={14} strokeWidth={2} aria-hidden="true" />
+            </button>
+            <span className="cb-map-week-label">
+              <span>{formatWeekRange(weekDays)}</span>
+              {weekOffset !== 0 && (
+                <button type="button" className="cb-map-week-today" onClick={onResetWeek} title="Voltar para a semana atual">
+                  Hoje
+                </button>
+              )}
+            </span>
+            <button
+              type="button"
+              className="cb-map-week-btn"
+              onClick={onNextWeek}
+              aria-label="Próxima semana"
+              title="Próxima semana"
+            >
+              <ChevronRight size={14} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="cb-map-days" aria-hidden="true">
+            <span className="cb-map-days-before" title="Atrasadas de semanas anteriores">
+              Antes
+            </span>
+            {weekDays.map(({ d, date, isToday }) => (
+              <div key={d} className={`cb-map-day-hdr${isToday ? ' is-today' : ''}`}>
+                <span>{date.toLocaleDateString('pt-BR', { weekday: 'narrow' }).toUpperCase()}</span>
+                <span>{date.getDate()}</span>
+              </div>
+            ))}
+          </div>
+        </th>
+        <th scope="col" className="cb-map-th-grades">
+          <span className="cb-map-th-inner">
+            <Award size={14} strokeWidth={1.8} aria-hidden="true" />
+            Notas
+          </span>
+        </th>
+        <th scope="col" className="cb-map-th-messages">
+          <span className="cb-map-th-inner">
+            <Mail size={14} strokeWidth={1.8} aria-hidden="true" />
+            Mensagens
+          </span>
+        </th>
+        <th scope="col" className="cb-map-th-files">
+          <span className="cb-map-th-inner">
+            <Files size={14} strokeWidth={1.8} aria-hidden="true" />
+            Arquivos
+          </span>
+        </th>
+        <th scope="col" className="cb-map-th-right">
+          <span className="cb-map-th-inner">
+            <NotebookPen size={14} strokeWidth={1.8} aria-hidden="true" />
+            Anotações
+          </span>
+        </th>
+      </tr>
+    </thead>
+  );
+}
+
+function MapRow({ row, today, weekDays, onOpen, onToggleFavorite, pendingFavoriteId, currentUserId }) {
+  const { course, board } = row;
+  const on = Boolean(course.is_favorite);
+  const tone = Math.abs(Number(course.id) || 0) % 4;
+  const next = nextDue(row.items);
+  const firstDayOffset = weekDays[0]?.d ?? 0;
+  const lastDayOffset = weekDays[weekDays.length - 1]?.d ?? 6;
+  const beforeItems = row.items.filter((i) => i.s === 'aberta' && i.d != null && i.d < firstDayOffset).sort((a, b) => a.d - b.d);
+  const weekItemsByCol = new Map();
+  for (const item of row.items) {
+    if (item.d == null || item.d < firstDayOffset || item.d > lastDayOffset) continue;
+    if (item.s !== 'aberta' && item.s !== 'entregue') continue;
+    const col = item.d - firstDayOffset + 2;
+    const list = weekItemsByCol.get(col) ?? [];
+    list.push(item);
+    weekItemsByCol.set(col, list);
+  }
+  const hasUrgentNext = Boolean(next && next.d <= lastDayOffset);
+  const nextSituation = next ? situation(next) : null;
+  const isApproved = board.gradedCount > 0 && !board.missing;
+  const isRisk = board.gradedCount > 0 && (atRisk(board) || board.missing > board.inPlay);
+
+  const denom = board.worth > 0 ? board.worth : board.scale;
+  const progressPct = board.gradedCount > 0 && denom > 0 ? Math.min(100, (board.gained / denom) * 100) : 0;
+  const showCutMarker = board.gradedCount > 0 && board.cut <= denom && denom > 0;
+  const cutPct = showCutMarker ? (board.cut / denom) * 100 : 0;
+  const delta = board.gained - board.cut;
+  const deltaSuffix =
+    board.gradedCount > 0
+      ? delta >= 0
+        ? ` (+${formatNumber(delta)})`
+        : ` (-${formatNumber(-delta)})`
+      : '';
+  const gradeLabelClass = isApproved ? 'is-success' : isRisk ? 'is-warning' : 'is-info';
+
+  const msgSummary = sectionSummary(row, 'mensagens', today, currentUserId);
+  const fileSummary = sectionSummary(row, 'arquivos', today, currentUserId);
+  const noteSummary = sectionSummary(row, 'anotacoes', today, currentUserId);
+
+  const handleOpenActivities = () => {
+    if (row.failed.atividades) row.retry.atividades?.();
+    else onOpen(row.id, 'atividades', next?.id ?? null);
+  };
+  const handleOpenGrades = () => {
+    if (row.failed.notas) row.retry.notas?.();
+    else onOpen(row.id, 'notas');
+  };
+  const handleOpenMessages = () => {
+    if (row.failed.mensagens) row.retry.mensagens?.();
+    else onOpen(row.id, 'mensagens');
+  };
+  const handleOpenFiles = () => {
+    if (row.failed.arquivos) row.retry.arquivos?.();
+    else onOpen(row.id, 'arquivos');
+  };
+
+  return (
+    <tr>
+      {/* 1. Curso */}
+      <td className="cb-map-td-course">
+        <div className="cb-map-course-cell">
+          <div className="cb-map-course-ident">
+            <span className={`cb-initials is-sm is-tone-${tone}`} aria-hidden="true">
+              {initials(course.name)}
+            </span>
+            <div className="cb-title-wrap">
+              <button type="button" className="cb-map-course-name" onClick={() => onOpen(row.id, null)}>
+                {course.name}
+              </button>
+              {course.course_code && <p className="cb-map-course-sub">{course.course_code}</p>}
+            </div>
+          </div>
+          {onToggleFavorite && (
+            <button
+              type="button"
+              className={`cb-star${on ? ' is-on' : ''}`}
+              aria-pressed={on}
+              disabled={pendingFavoriteId === course.id}
+              onClick={() => onToggleFavorite(course)}
+              aria-label={`${on ? 'Tirar' : 'Pôr'} ${course.name} ${on ? 'dos' : 'nos'} favoritos`}
+              title={on ? 'Tirar dos favoritos' : 'Pôr nos favoritos'}
+            >
+              <Star size={16} strokeWidth={1.8} fill={on ? 'currentColor' : 'none'} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </td>
+
+      {/* 2. Linha do tempo semanal + próxima entrega */}
+      <td className="cb-map-td-timeline">
+        <div className="cb-map-track-wrap">
+          {row.failed.atividades || row.loading.atividades ? (
+            <div className="cb-map-track" />
+          ) : (
+            <div className="cb-map-track">
+              <span className="so-day is-before" style={{ gridColumn: 1 }} />
+              {weekDays.map(({ d, isToday, weekend }, idx) => (
+                <span
+                  key={d}
+                  className={`so-day${isToday ? ' is-today' : ''}${weekend ? ' is-weekend' : ''}`}
+                  style={{ gridColumn: idx + 2 }}
+                />
+              ))}
+              {beforeItems.length > 0 && (
+                <div className="cb-map-before-dots">
+                  {beforeItems.slice(0, 5).map((item) => {
+                    const label = `${item.name}, ${formatNumber(item.pts)} pontos, ${dueSentence(item, today)}`;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className="cb-map-mini-dot"
+                        onClick={() => onOpen(row.id, 'atividades', item.id)}
+                        aria-label={label}
+                        title={`${item.name} — ${formatNumber(item.pts)} pts, ${dueSentence(item, today)}`}
+                      />
+                    );
+                  })}
+                  {beforeItems.length > 5 && (
+                    <span className="cb-map-mini-more" title={`${beforeItems.length} entregas atrasadas de semanas anteriores`}>
+                      +{beforeItems.length - 5}
+                    </span>
+                  )}
+                </div>
+              )}
+              {[...weekItemsByCol.entries()].map(([col, colItems]) => (
+                <div key={col} className="cb-map-day-dots" style={{ gridColumn: col }}>
+                  {colItems.map((item) => {
+                    const st = situation(item);
+                    const label = `${item.name}, ${formatNumber(item.pts)} pontos, ${dueSentence(item, today)}`;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`so-dot is-${st}`}
+                        style={{ '--t': `${Math.min(dotSize(item.pts), colItems.length > 1 ? 14 : 22)}px` }}
+                        onClick={() => onOpen(row.id, 'atividades', item.id)}
+                        aria-label={label}
+                        title={`${item.name} — ${formatNumber(item.pts)} pts, ${dueSentence(item, today)}`}
+                      >
+                        {st === 'entregue' && <Check size={11} strokeWidth={3} aria-hidden="true" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <button
+            type="button"
+            className={`cb-map-next-btn${!hasUrgentNext && !row.failed.atividades ? ' is-none' : ''}`}
+            onClick={handleOpenActivities}
+            title={row.failed.atividades ? 'Tentar carregar entregas' : `Abrir Atividades de ${course.name}`}
+          >
+            {row.loading.atividades ? (
+              <span>Carregando prazos…</span>
+            ) : row.failed.atividades ? (
+              <span className="cb-map-next-status is-atrasada">Não carregou · Tentar de novo</span>
+            ) : hasUrgentNext ? (
+              <>
+                <span className={`cb-map-next-status is-${nextSituation}`}>{capitalize(dueSentence(next, today))}</span>
+                <span className="cb-map-next-name">{next.name}</span>
+              </>
+            ) : (
+              <span>{next ? `Próxima ${relativeDay(next.d, today)}` : 'Nenhuma entrega prevista'}</span>
+            )}
+          </button>
+        </div>
+      </td>
+
+      {/* 3. Notas */}
+      <td className="cb-map-td-center">
+        <button
+          type="button"
+          className="cb-map-cell-btn"
+          onClick={handleOpenGrades}
+          title={row.failed.notas ? 'Tentar carregar notas' : `Abrir Notas de ${course.name}`}
+        >
+          {row.loading.atividades ? (
+            <span className="cb-map-cell-sub">Carregando…</span>
+          ) : row.failed.notas ? (
+            <span className="cb-meta-text is-error">Não carregou</span>
+          ) : !row.items.length ? (
+            <span className="cb-map-cell-sub">Sem atividades</span>
+          ) : !board.gradedCount ? (
+            <>
+              <span className="cb-map-cell-sub">Nenhuma nota ainda</span>
+              <div className="cb-progress-track">
+                <div className="cb-progress-cut" style={{ left: '60%' }} />
+              </div>
+            </>
+          ) : (
+            <>
+              <span className="cb-score-main">
+                {formatNumber(board.gained)} de {formatNumber(board.worth)}
+              </span>
+              <div className="cb-progress-track">
+                <div
+                  className={`cb-progress-fill${isRisk ? ' is-warning' : ''}`}
+                  style={{ width: `${progressPct}%` }}
+                />
+                {showCutMarker && <div className="cb-progress-cut" style={{ left: `${cutPct}%` }} />}
+              </div>
+              <span className={`cb-map-grade-label ${gradeLabelClass}`}>
+                {scoreSentence(board)}
+                {deltaSuffix}
+              </span>
+            </>
+          )}
+        </button>
+      </td>
+
+      {/* 4. Mensagens */}
+      <td className="cb-map-td-center">
+        <button
+          type="button"
+          className="cb-map-cell-btn"
+          onClick={handleOpenMessages}
+          title={row.failed.mensagens ? 'Tentar carregar mensagens' : `Abrir Mensagens de ${course.name}`}
+        >
+          {msgSummary.failed ? (
+            <span className="cb-meta-text is-error">Não carregou</span>
+          ) : msgSummary.empty ? (
+            <span className="cb-map-cell-sub">Nenhuma mensagem</span>
+          ) : (
+            <>
+              <span className={`cb-map-cell-title${msgSummary.unread ? ' is-unread' : ''}`}>{msgSummary.text}</span>
+              {msgSummary.sub && <span className="cb-map-cell-sub">{msgSummary.sub.replace(', ', ' · ')}</span>}
+            </>
+          )}
+        </button>
+      </td>
+
+      {/* 5. Arquivos */}
+      <td className="cb-map-td-center">
+        <button
+          type="button"
+          className="cb-map-cell-btn"
+          onClick={handleOpenFiles}
+          title={row.failed.arquivos ? 'Tentar carregar arquivos' : `Abrir Arquivos de ${course.name}`}
+        >
+          {row.loading.arquivos ? (
+            <span className="cb-map-cell-sub">Carregando…</span>
+          ) : fileSummary.failed ? (
+            <span className="cb-meta-text is-error">Não carregou</span>
+          ) : fileSummary.empty ? (
+            <span className="cb-map-cell-sub">Nenhum arquivo</span>
+          ) : (
+            <>
+              <span className="cb-map-cell-title is-file">{fileSummary.text}</span>
+              {fileSummary.sub && <span className="cb-map-cell-sub is-mono">{fileSummary.sub}</span>}
+            </>
+          )}
+        </button>
+      </td>
+
+      {/* 6. Anotações */}
+      <td className="cb-map-td-right">
+        <button
+          type="button"
+          className="cb-map-note-btn"
+          onClick={() => onOpen(row.id, 'anotacoes')}
+          title={`Abrir Anotações de ${course.name}`}
+        >
+          {noteSummary.empty ? 'Escrever' : noteSummary.text}
+        </button>
+      </td>
+    </tr>
+  );
+}
+
+function shortDate(date) {
+  return date
+    .toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })
+    .replace('.', '')
+    .replace(' de ', ' ');
+}
+
+function windowRange(today) {
+  const end = new Date(today);
+  end.setDate(end.getDate() + WINDOW_DAYS - 1);
+  if (today.getMonth() === end.getMonth()) {
+    const month = today.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
+    return `${today.getDate()}–${end.getDate()} ${month}`;
+  }
+  return `${shortDate(today)}–${shortDate(end)}`;
+}
+
+function isImageFile(name) {
+  return /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i.test(String(name ?? ''));
+}
+
+function CompactCardTimeline({ items, today, calm = false }) {
+  const tl = timelineItems(items);
+  const hasLate = tl.some((i) => i.d < 0 && situation(i) === 'atrasada');
+  const byDay = new Map();
+  for (const item of tl) {
+    if (item.d >= 0 && item.d < WINDOW_DAYS) {
+      const st = situation(item);
+      const prev = byDay.get(item.d);
+      // Prioridade: urgente > aberta > entregue
+      if (!prev || st === 'urgente' || (st === 'aberta' && prev === 'entregue')) {
+        byDay.set(item.d, st);
+      }
+    }
+  }
+  const days = dayLabels(today);
+  return (
+    <div className={`cb-card-timeline${calm ? ' is-calm' : ''}`} aria-hidden="true">
+      {hasLate && <span className="cb-tl-late-dot" />}
+      {days.map(({ d, weekend }) => {
+        const st = byDay.get(d);
+        const cls = [
+          'cb-tl-slot',
+          d === 0 ? 'is-today' : '',
+          weekend && d !== 0 && !st ? 'is-weekend' : '',
+          st && d !== 0 ? `is-${st}` : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+        return <span key={d} className={cls} />;
+      })}
     </div>
   );
 }
 
-function MapRow({ row, today, onOpen, onToggleFavorite, pendingFavoriteId, currentUserId }) {
-  return (
-    <li className="so-map-row">
-      <CourseName row={row} onOpen={onOpen} onToggleFavorite={onToggleFavorite} pendingFavoriteId={pendingFavoriteId} />
-      <div className="so-track-cell">
-        <Timeline row={row} today={today} onOpen={onOpen} />
-        <SectionCell row={row} section="atividades" today={today} onOpen={onOpen} currentUserId={currentUserId} />
-      </div>
-      {SECTIONS.slice(1).map((s) => (
-        <SectionCell key={s.id} row={row} section={s.id} today={today} onOpen={onOpen} currentUserId={currentUserId} />
-      ))}
-    </li>
-  );
-}
-
 function CourseCard({ row, today, onOpen, onToggleFavorite, pendingFavoriteId, currentUserId }) {
+  const { course, board } = row;
+  const on = Boolean(course.is_favorite);
+  const tone = Math.abs(Number(course.id) || 0) % 4;
+  const next = nextDue(row.items);
+  const hasUrgentNext = Boolean(next && next.d < WINDOW_DAYS);
+  const nextSituation = next ? situation(next) : null;
+  const isApproved = board.gradedCount > 0 && !board.missing;
+  const isRisk = board.gradedCount > 0 && (atRisk(board) || board.missing > board.inPlay);
+
+  // Barra de progresso: usa os pontos avaliados (worth) quando > 0, exatamente como o cartão de referência.
+  const denom = board.worth > 0 ? board.worth : board.scale;
+  const progressPct = board.gradedCount > 0 && denom > 0 ? Math.min(100, (board.gained / denom) * 100) : 0;
+  const showCutMarker = board.gradedCount > 0 && board.cut <= denom && denom > 0;
+  const cutPct = showCutMarker ? (board.cut / denom) * 100 : 0;
+  const delta = board.gained - board.cut;
+
+  // Resumos auxiliares
+  const msgSummary = sectionSummary(row, 'mensagens', today, currentUserId);
+  const fileSummary = sectionSummary(row, 'arquivos', today, currentUserId);
+  const noteSummary = sectionSummary(row, 'anotacoes', today, currentUserId);
+
+  const rangeLabel = windowRange(today);
+
+  const nextPillClass =
+    nextSituation === 'atrasada'
+      ? 'is-error'
+      : nextSituation === 'urgente'
+        ? 'is-warning'
+        : 'is-info';
+
+  const gradePillClass = isApproved ? 'is-success' : isRisk ? 'is-warning' : 'is-info';
+
+  const handleOpenGrades = () => {
+    if (row.failed.notas) row.retry.notas?.();
+    else onOpen(row.id, 'notas');
+  };
+
+  const handleOpenActivities = () => {
+    if (row.failed.atividades) row.retry.atividades?.();
+    else onOpen(row.id, 'atividades', next?.id ?? null);
+  };
+
+  const handleOpenMessages = () => {
+    if (row.failed.mensagens) row.retry.mensagens?.();
+    else onOpen(row.id, 'mensagens');
+  };
+
+  const handleOpenFiles = () => {
+    if (row.failed.arquivos) row.retry.arquivos?.();
+    else onOpen(row.id, 'arquivos');
+  };
+
+  const FileIcon = row.latestFile
+    ? isImageFile(row.latestFile.display_name)
+      ? ImageIcon
+      : FileText
+    : Folder;
+
   return (
-    <li className="so-card">
-      <CourseName row={row} onOpen={onOpen} onToggleFavorite={onToggleFavorite} pendingFavoriteId={pendingFavoriteId} />
-      {row.items.length > 0 && !row.failed.atividades && (
-        <div className="so-card-track">
-          <DaysHeader today={today} />
-          <Timeline row={row} today={today} onOpen={onOpen} />
+    <li className="cb-card">
+      <div className="cb-card-body">
+        {/* Grupo 1: Cabeçalho */}
+        <header className="cb-card-head">
+          <div className="cb-card-ident">
+            <span className={`cb-initials is-tone-${tone}`} aria-hidden="true">
+              {initials(course.name)}
+            </span>
+            <div className="cb-title-wrap">
+              <button type="button" className="cb-course-title" onClick={() => onOpen(row.id, null)}>
+                {course.name}
+              </button>
+              {course.course_code && <p className="cb-course-meta">{course.course_code}</p>}
+            </div>
+          </div>
+          {onToggleFavorite && (
+            <button
+              type="button"
+              className={`cb-star${on ? ' is-on' : ''}`}
+              aria-pressed={on}
+              disabled={pendingFavoriteId === course.id}
+              onClick={() => onToggleFavorite(course)}
+              aria-label={`${on ? 'Tirar' : 'Pôr'} ${course.name} ${on ? 'dos' : 'nos'} favoritos`}
+              title={on ? 'Tirar dos favoritos' : 'Pôr nos favoritos'}
+            >
+              <Star size={18} strokeWidth={1.8} fill={on ? 'currentColor' : 'none'} aria-hidden="true" />
+            </button>
+          )}
+        </header>
+
+        {/* Grupo 2: Progresso Acadêmico (Atual, Meta 60, Diferença) */}
+        <button
+          type="button"
+          className="cb-grade-btn"
+          onClick={handleOpenGrades}
+          title={row.failed.notas ? 'Tentar carregar notas novamente' : `Abrir Notas de ${course.name}`}
+        >
+          <div className="cb-grade-top">
+            {row.loading.atividades ? (
+              <span className="cb-score-sub">Carregando notas…</span>
+            ) : row.failed.notas ? (
+              <>
+                <span className="cb-meta-text is-error">Não carregou</span>
+                <span className="cb-pill is-error">Tentar de novo</span>
+              </>
+            ) : !row.items.length ? (
+              <>
+                <span className="cb-score-sub">Sem atividades avaliadas</span>
+                <span className="cb-pill is-neutral">Meta: 60 pts</span>
+              </>
+            ) : !board.gradedCount ? (
+              <>
+                <span className="cb-score-sub">Nenhuma nota ainda</span>
+                <span className="cb-pill is-neutral">Meta: 60 pts</span>
+              </>
+            ) : (
+              <>
+                <span className="cb-score-nums">
+                  <span className="cb-score-main">{formatNumber(board.gained)}</span>
+                  <span className="cb-score-sub">de {formatNumber(board.worth)} pts</span>
+                </span>
+                <span className={`cb-pill ${gradePillClass}`}>{scoreSentence(board)}</span>
+              </>
+            )}
+          </div>
+          <div
+            className="cb-progress-track"
+            role="progressbar"
+            aria-valuenow={board.gradedCount > 0 ? Math.round(board.gained * 10) / 10 : 0}
+            aria-valuemin={0}
+            aria-valuemax={Math.round(denom)}
+            aria-label={
+              board.gradedCount > 0
+                ? `Progresso de nota: ${formatNumber(board.gained)} de ${formatNumber(board.worth)} pontos`
+                : 'Sem notas avaliadas'
+            }
+          >
+            {board.gradedCount > 0 && (
+              <div
+                className={`cb-progress-fill${isRisk ? ' is-warning' : ''}`}
+                style={{ width: `${progressPct}%` }}
+              />
+            )}
+            {showCutMarker && (
+              <div
+                className="cb-progress-cut"
+                style={{ left: `${cutPct}%` }}
+                title={`Meta de aprovação: ${formatNumber(board.cut)} pontos`}
+              />
+            )}
+          </div>
+          {board.gradedCount > 0 && (
+            <div className="cb-grade-delta">
+              <span>Meta: {formatNumber(board.cut)} pts</span>
+              {delta >= 0 ? (
+                <span className="is-above">+{formatNumber(delta)} acima da meta</span>
+              ) : (
+                <span className="is-below">Faltam {formatNumber(-delta)} pts</span>
+              )}
+            </div>
+          )}
+        </button>
+
+        {/* Grupo 3: Timeline 14 dias + Próxima Atividade */}
+        {row.loading.atividades ? (
+          <div className="cb-activity-box is-idle">
+            <span className="cb-idle-left">
+              <CalendarCheck size={15} strokeWidth={1.8} aria-hidden="true" />
+              <span>Carregando prazos…</span>
+            </span>
+          </div>
+        ) : row.failed.atividades ? (
+          <button type="button" className="cb-activity-box" onClick={handleOpenActivities}>
+            <div className="cb-activity-top">
+              <span className="cb-activity-eyebrow">Timeline · {rangeLabel}</span>
+              <span className="cb-pill is-error">
+                <RefreshCw size={11} aria-hidden="true" />
+                Tentar de novo
+              </span>
+            </div>
+            <p className="cb-activity-name">Não foi possível carregar as entregas.</p>
+          </button>
+        ) : hasUrgentNext ? (
+          <button
+            type="button"
+            className="cb-activity-box"
+            onClick={handleOpenActivities}
+            title={`Abrir atividade: ${next.name}`}
+          >
+            <div className="cb-activity-top">
+              <span className="cb-activity-eyebrow">Timeline · {rangeLabel}</span>
+              <span className={`cb-pill ${nextPillClass}`}>{capitalize(dueSentence(next, today))}</span>
+            </div>
+            <CompactCardTimeline items={row.items} today={today} />
+            <p className="cb-activity-name">{next.name}</p>
+          </button>
+        ) : row.items.length > 0 ? (
+          <button
+            type="button"
+            className="cb-activity-box is-calm"
+            onClick={handleOpenActivities}
+            title={`Abrir Atividades de ${course.name}`}
+          >
+            <div className="cb-activity-top">
+              <span className="cb-activity-eyebrow">Timeline · {rangeLabel}</span>
+              <span className="cb-activity-status-muted">Sem pendências</span>
+            </div>
+            <CompactCardTimeline items={row.items} today={today} calm />
+            <span className="cb-activity-status-muted">
+              {next ? `Próxima ${relativeDay(next.d, today)}` : 'Nenhuma entrega prevista'}
+            </span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="cb-activity-box is-idle"
+            onClick={handleOpenActivities}
+            title={`Abrir Atividades de ${course.name}`}
+          >
+            <span className="cb-activity-status-muted">Nenhuma entrega prevista</span>
+            <span className="cb-idle-range">{rangeLabel}</span>
+          </button>
+        )}
+
+        {/* Grupo 4: Informações Complementares */}
+        <div className="cb-meta-list">
+          <button
+            type="button"
+            className="cb-meta-row"
+            onClick={handleOpenMessages}
+            title={row.failed.mensagens ? 'Tentar carregar mensagens' : `Abrir Mensagens de ${course.name}`}
+          >
+            <span className="cb-meta-left">
+              <Mail size={15} strokeWidth={1.8} className="cb-meta-icon" aria-hidden="true" />
+              <span
+                className={`cb-meta-text${msgSummary.empty ? ' is-muted' : ''}${msgSummary.unread ? ' is-unread' : ''}${msgSummary.failed ? ' is-error' : ''}`}
+              >
+                {msgSummary.text}
+              </span>
+            </span>
+            {msgSummary.sub && <span className="cb-meta-date">{msgSummary.sub.replace(', ', ' · ')}</span>}
+          </button>
+
+          <button
+            type="button"
+            className="cb-meta-row"
+            onClick={handleOpenFiles}
+            title={row.failed.arquivos ? 'Tentar carregar arquivos' : `Abrir Arquivos de ${course.name}`}
+          >
+            <span className="cb-meta-left">
+              <FileIcon size={15} strokeWidth={1.8} className="cb-meta-icon" aria-hidden="true" />
+              <span
+                className={`cb-meta-text${fileSummary.empty ? ' is-muted' : ''}${fileSummary.failed ? ' is-error' : ''}`}
+              >
+                {fileSummary.text}
+              </span>
+            </span>
+            {fileSummary.sub && <span className="cb-meta-date">{fileSummary.sub}</span>}
+          </button>
         </div>
-      )}
-      {SECTIONS.map((s) => (
-        <SectionCell key={s.id} row={row} section={s.id} today={today} onOpen={onOpen} currentUserId={currentUserId} withTitle />
-      ))}
+      </div>
+
+      {/* Footer: Anotações */}
+      <button
+        type="button"
+        className="cb-card-foot"
+        onClick={() => onOpen(row.id, 'anotacoes')}
+        title={`Abrir Anotações de ${course.name}`}
+      >
+        <span className="cb-foot-left">
+          <NotebookPen size={15} strokeWidth={1.8} aria-hidden="true" />
+          {noteSummary.empty ? (
+            <span>Anotações</span>
+          ) : (
+            <span className="cb-foot-preview">{noteSummary.text}</span>
+          )}
+        </span>
+        <span className="cb-foot-action">{noteSummary.empty ? 'Escrever' : noteSummary.sub || 'Abrir'}</span>
+      </button>
     </li>
   );
 }

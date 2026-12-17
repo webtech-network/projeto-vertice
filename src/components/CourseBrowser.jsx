@@ -82,25 +82,43 @@ function roleTitle(course) {
 // Papéis do Canvas que entram na visão Professor (course-roles.md).
 const TEACHER_ROLES = new Set(['teacher', 'ta', 'designer']);
 
+function CoursesEditorialHeader({ infoHint = null, children = null }) {
+  return (
+    <section className="cb-hero">
+      <div className="cb-hero-text">
+        <span className="cb-eyebrow">Canvas Tools / Cursos</span>
+        <h1 className="cb-hero-title">Painel de Cursos</h1>
+      </div>
+      {(children || infoHint) && (
+        <div className="cb-hero-right">
+          {children}
+          {infoHint}
+        </div>
+      )}
+    </section>
+  );
+}
+
 // A visão do Canvas Tools (switch do Topbar) decide a tela: Professor = a
 // tabela de cursos de docente; Aluno = StudentCourseOverview (ADR-0034).
-export default function CourseBrowser({ currentUserId = null }) {
+export default function CourseBrowser({ currentUserId = null, infoHint = null }) {
   const { viewRole, rolesLoaded } = useViewRole();
   if (!rolesLoaded) {
     return (
       <div className="course-browser">
+        <CoursesEditorialHeader infoHint={infoHint} />
         <p className="lede">Carregando cursos…</p>
       </div>
     );
   }
   return viewRole === 'student' ? (
-    <StudentCoursesView currentUserId={currentUserId} />
+    <StudentCoursesView currentUserId={currentUserId} infoHint={infoHint} />
   ) : (
-    <TeacherCourseBrowser />
+    <TeacherCourseBrowser infoHint={infoHint} />
   );
 }
 
-function StudentCoursesView({ currentUserId }) {
+function StudentCoursesView({ currentUserId, infoHint }) {
   const queryClient = useQueryClient();
   const coursesQuery = useCoursesQuery();
   // Mesmo recorte de workspace da tabela de professor (WorkspaceSwitcher).
@@ -140,6 +158,7 @@ function StudentCoursesView({ currentUserId }) {
   if (loading && !hasData) {
     return (
       <div className="course-browser">
+        <CoursesEditorialHeader infoHint={infoHint} />
         <p className="lede">Carregando cursos…</p>
       </div>
     );
@@ -147,25 +166,43 @@ function StudentCoursesView({ currentUserId }) {
 
   return (
     <div className="course-browser">
-      {coursesQuery.error && !hasData && (
-        <p className="alert alert-error" role="alert">
-          {coursesQuery.error.message}
-        </p>
-      )}
-      {favoriteError && (
-        <p className="alert alert-error" role="alert">
-          {favoriteError}
-        </p>
-      )}
       {workspaceEmpty ? (
-        <p className="lede">O workspace selecionado no topo ainda não possui cursos vinculados.</p>
+        <>
+          <CoursesEditorialHeader infoHint={infoHint} />
+          {coursesQuery.error && !hasData && (
+            <p className="alert alert-error" role="alert">
+              {coursesQuery.error.message}
+            </p>
+          )}
+          {favoriteError && (
+            <p className="alert alert-error" role="alert">
+              {favoriteError}
+            </p>
+          )}
+          <p className="lede">O workspace selecionado no topo ainda não possui cursos vinculados.</p>
+        </>
       ) : (
-      <StudentCourseOverview
-        courses={scopedCourses}
-        currentUserId={currentUserId}
-        onToggleFavorite={toggleFavorite}
-        pendingFavoriteId={pendingFavoriteId}
-      />
+        <StudentCourseOverview
+          courses={scopedCourses}
+          currentUserId={currentUserId}
+          onToggleFavorite={toggleFavorite}
+          pendingFavoriteId={pendingFavoriteId}
+          infoHint={infoHint}
+          bannerError={
+            <>
+              {coursesQuery.error && !hasData && (
+                <p className="alert alert-error" role="alert">
+                  {coursesQuery.error.message}
+                </p>
+              )}
+              {favoriteError && (
+                <p className="alert alert-error" role="alert">
+                  {favoriteError}
+                </p>
+              )}
+            </>
+          }
+        />
       )}
       <div className="cache-footer">
         <span className="cache-footer-info">
@@ -182,7 +219,7 @@ function StudentCoursesView({ currentUserId }) {
   );
 }
 
-function TeacherCourseBrowser() {
+function TeacherCourseBrowser({ infoHint = null }) {
   const { activeWorkspaceId, getVisibleResourceIds, workspaces, getWorkspaceIdsForResource } = useWorkspaceScope();
   const { rolesStale, rolesFeatureEnabled } = useRole();
   // Clique nas pendências: abre o curso na aba Atividades e rola até a atividade
@@ -390,6 +427,7 @@ function TeacherCourseBrowser() {
   if (loading && !hasCache) {
     return (
       <div className="course-browser">
+        <CoursesEditorialHeader infoHint={infoHint} />
         <p className="lede">Carregando cursos…</p>
       </div>
     );
@@ -398,6 +436,7 @@ function TeacherCourseBrowser() {
   if (!loading && courseList.length === 0) {
     return (
       <div className="course-browser">
+        <CoursesEditorialHeader infoHint={infoHint} />
         {loadError ? (
           <p className="alert alert-error" role="alert">
             {loadError}
@@ -428,6 +467,7 @@ function TeacherCourseBrowser() {
 
   return (
     <div className="course-browser">
+      <CoursesEditorialHeader infoHint={infoHint} />
       <div className="browser-controls">
         <input
           type="search"

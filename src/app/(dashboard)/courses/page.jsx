@@ -3,7 +3,6 @@ import CanvasNotConnected from '@/components/CanvasNotConnected';
 import CourseBrowser from '@/components/CourseBrowser';
 import CoursesHelp from '@/components/CoursesHelp';
 import InfoHint from '@/components/InfoHint';
-import PageHero from '@/components/PageHero';
 
 // No Canvas data is fetched here anymore — CourseBrowser fetches it
 // client-side (via /api/canvas/courses) with an IndexedDB stale-while-
@@ -20,13 +19,14 @@ export default async function CoursesPage() {
 
   return (
     <main className="page">
-      <PageHero eyebrow="Canvas Tools / Cursos" title="Painel de Cursos">
-        <InfoHint label="Sobre o Painel de Cursos">
-          <CoursesHelp />
-        </InfoHint>
-      </PageHero>
-
-      <CourseBrowser currentUserId={canvas.providerUserId ? Number(canvas.providerUserId) : null} />
+      <CourseBrowser
+        currentUserId={canvas.providerUserId ? Number(canvas.providerUserId) : null}
+        infoHint={
+          <InfoHint label="Sobre o Painel de Cursos">
+            <CoursesHelp />
+          </InfoHint>
+        }
+      />
     </main>
   );
 }
