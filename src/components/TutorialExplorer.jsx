@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import {
+  AppWindow,
   LayoutDashboard,
   Layers,
   GraduationCap,
@@ -211,6 +212,7 @@ const FEATURES = [
     about:
       'Mostra as conversas do Canvas filtradas para aquele curso específico, com um botão "Nova mensagem" que abre um formulário de composição — incluindo sugestão e melhoria de texto por IA, quando há um provedor configurado — e a lista de conversas daquele curso logo abaixo, igual à tela global de Mensagens.',
     elements: [
+      { Icon: AppWindow, label: 'Abrir em nova janela', text: 'abre a conversa numa janela própria, para ler e responder enquanto você navega por outras telas.' },
       { Icon: Send, label: 'Nova mensagem', text: 'abre o formulário para compor uma mensagem para o curso.' },
       { Icon: Sparkles, label: 'Melhorar/gerar com IA', text: 'no formulário de nova mensagem, usa a chave de IA cadastrada em Perfil para sugerir ou revisar o texto.' },
     ],
@@ -268,6 +270,7 @@ const FEATURES = [
     about:
       'Caixa de entrada do Canvas dos seus cursos favoritos, agrupada por curso (mais um grupo para mensagens diretas). Um seletor de contexto no topo filtra por um curso específico, e botões dedicados expandem ou recolhem todos os grupos de uma vez.',
     elements: [
+      { Icon: AppWindow, label: 'Abrir em nova janela', text: 'abre a conversa numa janela própria, para ler e responder enquanto você navega por outras telas.' },
       { Icon: ChevronsDown, label: 'Expandir tudo', text: 'abre todos os grupos de curso de uma vez.' },
       { Icon: ChevronsUp, label: 'Recolher tudo', text: 'fecha todos os grupos de curso de uma vez.' },
       { Icon: RefreshCw, label: 'Recarregar', text: 'busca as mensagens mais recentes no Canvas.' },

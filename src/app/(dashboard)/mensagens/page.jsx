@@ -1,4 +1,4 @@
-import { ChevronsDown, ChevronsUp, RefreshCw, ExternalLink, Archive, Sparkles } from 'lucide-react';
+import { ChevronsDown, ChevronsUp, RefreshCw, ExternalLink, Archive, Sparkles, AppWindow } from 'lucide-react';
 import { getSupabaseUser } from '@/lib/supabaseServerClient';
 import { getCanvasIntegrationMeta } from '@/lib/canvasIntegration';
 import { getConfiguredIntegrations } from '@/lib/aiIntegrations';
@@ -52,6 +52,9 @@ export default async function MensagensPage() {
             </li>
             <li>
               <ExternalLink size={14} strokeWidth={1.8} aria-hidden="true" /> Abrir mensagens do curso no Canvas
+            </li>
+            <li>
+              <AppWindow size={14} strokeWidth={1.8} aria-hidden="true" /> Abrir a conversa em nova janela
             </li>
             <li>
               <Archive size={14} strokeWidth={1.8} aria-hidden="true" /> Arquivar conversa

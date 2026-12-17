@@ -46,3 +46,4 @@ frontmatter (`accepted` ou `superseded`). Se uma decisão for revertida, marcar
 | [0034](0034-visao-global-do-canvas-tools.md) | Visão Professor/Aluno do Canvas Tools por conta, no switch do Topbar; um papel só fica cravado |
 | [0035](0035-sidebar-clara-no-escopo-de-cursos.md) | Sidebar clara no tema claro dentro do escopo `.courses-bento` (Cursos e Mensagens) |
 | [0036](0036-aguardando-sua-resposta.md) | Regra do selo "Aguardando sua resposta" (conversa pequena + sinal de expectativa) |
+| [0037](0037-mensagem-em-janela-propria.md) | Mensagem abre em janela própria do navegador, sem shell e sem persistir cache |

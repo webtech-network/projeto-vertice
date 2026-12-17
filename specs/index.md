@@ -66,6 +66,7 @@ Legenda: `canvas` · `ai` · `data` · `frontend` (domínios de produto) · `bac
 | [messages-inbox-tools.md](capabilities/messages-inbox-tools.md) | canvas | implemented | Busca, filtros, lida/não lida, lote, "Aguardando sua resposta" e contador |
 | [messages-starred-archived.md](capabilities/messages-starred-archived.md) | canvas | implemented | Favoritar conversas, seções Favoritadas e Arquivadas, desarquivar sem marcar como lida |
 | [messages-ai-assist.md](capabilities/messages-ai-assist.md) | canvas | implemented | Mensagem → tarefa, atividade citada, quem não entregou, modelos, rascunho, resumo e triagem por IA |
+| [message-window.md](capabilities/message-window.md) | canvas | implemented | Abrir uma conversa em outra janela, liberando a principal |
 | [workspaces.md](capabilities/workspaces.md) | data | implemented | Ambientes (workspaces) e escopo ativo |
 | [course-notes.md](capabilities/course-notes.md) | data | implemented | Anotações Markdown por curso |
 | [cli.md](capabilities/cli.md) | cli | implemented | CLI de importação de questões (token fixo do `.env`) |
@@ -77,7 +78,7 @@ Legenda: `canvas` · `ai` · `data` · `frontend` (domínios de produto) · `bac
 
 ## Decisions (ADRs)
 
-Veja [decisions/README.md](decisions/README.md) — 30 ADRs cobrindo as decisões "intencionais,
+Veja [decisions/README.md](decisions/README.md) — 31 ADRs cobrindo as decisões "intencionais,
 não é bug" que antes viviam no `CLAUDE.md`.
 
 ## Agents (orquestração)

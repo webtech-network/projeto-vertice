@@ -54,7 +54,7 @@ updated: 2026-12-17
 
 - Compose, "Responder" e mensagem a um aluno guardam assunto e texto no navegador a cada
   digitação (`vertice:message-drafts`, chave por contexto, até 50, apagado no logout) e restauram
-  ao reabrir; enviar com sucesso apaga o rascunho.
+  ao reabrir; enviar com sucesso apaga o rascunho (também pela janela própria).
 
 ## IA (integrações configuradas; exige `useMessageAI`)
 

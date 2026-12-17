@@ -74,7 +74,7 @@
     },
     {
       "id": "canvas-messages",
-      "keywords": ["mensagem", "mensagens", "conversa", "conversation", "inbox", "responder", "reply", "compor", "não lida", "aguardando resposta", "modelo de resposta", "rascunho", "triagem"],
+      "keywords": ["mensagem", "mensagens", "conversa", "conversation", "inbox", "responder", "reply", "compor", "não lida", "aguardando resposta", "modelo de resposta", "rascunho", "triagem", "nova janela"],
       "files": [
         "platform/canvas-integration.md",
         "contracts/canvas-api.md",
@@ -82,7 +82,8 @@
         "capabilities/messages.md",
         "capabilities/messages-inbox-tools.md",
         "capabilities/messages-starred-archived.md",
-        "capabilities/messages-ai-assist.md"
+        "capabilities/messages-ai-assist.md",
+        "capabilities/message-window.md"
       ],
       "note": "Mensagens do Canvas + resposta com IA"
     },

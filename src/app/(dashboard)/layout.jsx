@@ -8,6 +8,7 @@ import { ViewRoleProvider } from '@/components/ViewRoleProvider';
 import CanvasConnectionPopup from '@/components/CanvasConnectionPopup';
 import ServiceWorkerRegistration from '@/components/ServiceWorkerRegistration';
 import UiPreferencesSync from '@/components/UiPreferencesSync';
+import MessageWindowSync from '@/components/MessageWindowSync';
 import QueryProvider from '@/components/QueryProvider';
 import { getSupabaseUser } from '@/lib/supabaseServerClient';
 import { getCanvasIntegrationMetaCached } from '@/lib/canvasIntegration';
@@ -73,6 +74,7 @@ export default async function DashboardLayout({ children }) {
           <MobileNavProvider>
             <ServiceWorkerRegistration />
             <UiPreferencesSync />
+            <MessageWindowSync />
             <CanvasConnectionPopup />
             <div className="dashboard-shell">
               <Sidebar isAdmin={isAdmin} />
