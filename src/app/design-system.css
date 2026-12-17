@@ -1675,9 +1675,9 @@
   --cb-on-surface-variant: #4f5b53;
   --cb-outline: #78847c;
   --cb-outline-variant: #d5d8ce;
-  --cb-lime: #d4ee87;
-  --cb-on-lime: #141d03;
-  --cb-accent-text: #233d2e;
+  --cb-lime: var(--ws-accent, #d4ee87);
+  --cb-on-lime: var(--ws-accent-fg, #141d03);
+  --cb-accent-text: color-mix(in srgb, var(--ws-accent, #233d2e) 76%, #161e19);
   --cb-success-bg: #e2f2df;
   --cb-success-fg: #1b4d24;
   --cb-warning: #c4841d;
@@ -1719,9 +1719,9 @@
     --cb-on-surface-variant: #9baea3;
     --cb-outline: #6e8277;
     --cb-outline-variant: #223029;
-    --cb-lime: #d4ee87;
-    --cb-on-lime: #141d03;
-    --cb-accent-text: #d4ee87;
+    --cb-lime: var(--ws-accent, #d4ee87);
+    --cb-on-lime: var(--ws-accent-fg, #141d03);
+    --cb-accent-text: color-mix(in srgb, var(--ws-accent, #d4ee87) 84%, #ffffff);
     --cb-success-bg: #182c1c;
     --cb-success-fg: #bce8af;
     --cb-warning: #e2b05e;
@@ -1749,9 +1749,9 @@
   --cb-on-surface-variant: #9baea3;
   --cb-outline: #6e8277;
   --cb-outline-variant: #223029;
-  --cb-lime: #d4ee87;
-  --cb-on-lime: #141d03;
-  --cb-accent-text: #d4ee87;
+  --cb-lime: var(--ws-accent, #d4ee87);
+  --cb-on-lime: var(--ws-accent-fg, #141d03);
+  --cb-accent-text: color-mix(in srgb, var(--ws-accent, #d4ee87) 84%, #ffffff);
   --cb-success-bg: #182c1c;
   --cb-success-fg: #bce8af;
   --cb-warning: #e2b05e;
@@ -3590,9 +3590,9 @@
   --cb-sb-fg: #161e19;
   --cb-sb-fg-soft: #4f5b53;
   --cb-sb-hover: #eae8dd;
-  --cb-sb-active-bg: #d4ee87;
-  --cb-sb-active-fg: #141d03;
-  --cb-sb-active-border: #d5d8ce;
+  --cb-sb-active-bg: var(--ws-accent, #d4ee87);
+  --cb-sb-active-fg: var(--ws-accent-fg, #141d03);
+  --cb-sb-active-border: color-mix(in srgb, var(--ws-accent, #d5d8ce) 45%, #d5d8ce);
 
   background: var(--cb-sb-bg);
   color: var(--cb-sb-fg);
@@ -3606,9 +3606,9 @@
     --cb-sb-fg: #e8efea;
     --cb-sb-fg-soft: #9baea3;
     --cb-sb-hover: #1b2621;
-    --cb-sb-active-bg: #243514;
-    --cb-sb-active-fg: #d4ee87;
-    --cb-sb-active-border: #223029;
+    --cb-sb-active-bg: color-mix(in srgb, var(--ws-accent, #68b824) 22%, #0d1611);
+    --cb-sb-active-fg: color-mix(in srgb, var(--ws-accent, #d4ee87) 86%, #ffffff);
+    --cb-sb-active-border: color-mix(in srgb, var(--ws-accent, #223029) 45%, #223029);
   }
 }
 
@@ -3618,9 +3618,9 @@
   --cb-sb-fg: #e8efea;
   --cb-sb-fg-soft: #9baea3;
   --cb-sb-hover: #1b2621;
-  --cb-sb-active-bg: #243514;
-  --cb-sb-active-fg: #d4ee87;
-  --cb-sb-active-border: #223029;
+  --cb-sb-active-bg: color-mix(in srgb, var(--ws-accent, #68b824) 22%, #0d1611);
+  --cb-sb-active-fg: color-mix(in srgb, var(--ws-accent, #d4ee87) 86%, #ffffff);
+  --cb-sb-active-border: color-mix(in srgb, var(--ws-accent, #223029) 45%, #223029);
 }
 
 .dashboard-shell:has(.courses-bento) .sidebar .sidebar-collapse-toggle,
@@ -3664,7 +3664,7 @@
   --cb-tb-border: #d5d8ce;
   --cb-tb-fg: #161e19;
   --cb-tb-fg-soft: #4f5b53;
-  --cb-tb-accent: #233d2e;
+  --cb-tb-accent: color-mix(in srgb, var(--ws-accent, #233d2e) 76%, #161e19);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -3678,7 +3678,7 @@
     --cb-tb-border: #223029;
     --cb-tb-fg: #e8efea;
     --cb-tb-fg-soft: #9baea3;
-    --cb-tb-accent: #d4ee87;
+    --cb-tb-accent: color-mix(in srgb, var(--ws-accent, #d4ee87) 84%, #ffffff);
   }
 }
 
@@ -3692,7 +3692,7 @@
   --cb-tb-border: #223029;
   --cb-tb-fg: #e8efea;
   --cb-tb-fg-soft: #9baea3;
-  --cb-tb-accent: #d4ee87;
+  --cb-tb-accent: color-mix(in srgb, var(--ws-accent, #d4ee87) 84%, #ffffff);
 }
 
 .dashboard-shell:has(.courses-bento) .dashboard-content {
@@ -3725,11 +3725,11 @@
   border-radius: 9999px;
   padding: 6px 12px;
   background: var(--cb-tb-high);
-  border: 1px solid var(--cb-tb-border);
+  border: 1px solid color-mix(in srgb, var(--ws-accent, var(--cb-tb-border)) 48%, var(--cb-tb-border));
   color: var(--cb-tb-fg);
   font-size: 12px;
   font-weight: 500;
-  transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1);
+  transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1), border-color 120ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .dashboard-shell:has(.courses-bento) .topbar .workspace-switcher-trigger:hover {

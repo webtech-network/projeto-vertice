@@ -170,6 +170,26 @@ export function WorkspaceScopeProvider({ children }) {
       : selected[0];
   })();
 
+  useEffect(() => {
+    const root = document.documentElement;
+    const hex = activeWorkspace?.color;
+    if (typeof hex === 'string' && /^#[0-9a-f]{6}$/i.test(hex)) {
+      const r = parseInt(hex.slice(1, 3), 16) / 255;
+      const g = parseInt(hex.slice(3, 5), 16) / 255;
+      const b = parseInt(hex.slice(5, 7), 16) / 255;
+      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      root.style.setProperty('--ws-accent', hex);
+      root.style.setProperty('--ws-accent-fg', lum > 0.52 ? '#141d03' : '#ffffff');
+    } else {
+      root.style.removeProperty('--ws-accent');
+      root.style.removeProperty('--ws-accent-fg');
+    }
+    return () => {
+      root.style.removeProperty('--ws-accent');
+      root.style.removeProperty('--ws-accent-fg');
+    };
+  }, [activeWorkspace?.color]);
+
   const setActiveWorkspaceIds = useCallback((ids) => {
     const normalized = normalizeWorkspaceIds(ids);
     persistActiveWorkspaceIds(normalized);
