@@ -55,6 +55,7 @@ import {
   applyMissedMarks,
   formatNumber,
   gradeSelectionIds,
+  matchesQuickFilter,
   nextDue,
   openItems,
   relativeDay,
@@ -199,14 +200,28 @@ export default function StudentCourseOverview({
   };
   const [order, setOrder] = useState('prazo');
   const [search, setSearch] = useState('');
+  const [quickFilter, setQuickFilter] = useState(null); // null | 'late' | 'below60'
   const [showOthers, setShowOthers] = useState(false);
-  const [weekOffset, setWeekOffset] = useState(0);
+  const [weekNav, setWeekNav] = useState({ offset: 0, dir: 'reset', seq: 0 });
+  const weekOffset = weekNav.offset;
   const [messagesModalCourseId, setMessagesModalCourseId] = useState(null);
   const closeMessagesModal = useCallback(() => setMessagesModalCourseId(null), []);
   const [open, setOpen] = useState(null); // { courseId, section, assignmentId? }
   const [enlarged, setEnlarged] = useState(false);
   const returnFocusRef = useRef(null);
   const panelTitleRef = useRef(null);
+  const searchInputRef = useRef(null);
+
+  const shiftWeek = useCallback((delta) => {
+    setWeekNav((prev) => ({
+      offset: prev.offset + delta,
+      dir: delta > 0 ? 'next' : 'prev',
+      seq: prev.seq + 1,
+    }));
+  }, []);
+  const resetWeek = useCallback(() => {
+    setWeekNav((prev) => (prev.offset === 0 ? prev : { offset: 0, dir: prev.offset > 0 ? 'prev' : 'next', seq: prev.seq + 1 }));
+  }, []);
 
   const studentCourses = useMemo(
     () =>
@@ -231,11 +246,12 @@ export default function StudentCourseOverview({
           c.is_favorite ||
           !hasFavorites ||
           showOthers ||
+          Boolean(quickFilter) ||
           open?.courseId === String(c.id) ||
           (q && normalize(`${c.name} ${c.course_code}`).includes(q)),
       )
       .map((c) => String(c.id));
-  }, [studentCourses, hasFavorites, showOthers, search, open]);
+  }, [studentCourses, hasFavorites, showOthers, quickFilter, search, open]);
 
   const assignmentsQueries = useQueries({
     queries: studentCourses.map((c) => ({
@@ -322,16 +338,19 @@ export default function StudentCourseOverview({
 
   const visible = useMemo(() => {
     const q = normalize(search.trim());
-    const list = rows.filter(
-      (r) => !q || normalize(`${r.course.name} ${r.course.course_code} ${r.items.map((i) => i.name).join(' ')}`).includes(q),
-    );
+    const list = rows.filter((r) => {
+      if (q && !normalize(`${r.course.name} ${r.course.course_code} ${r.items.map((i) => i.name).join(' ')}`).includes(q)) {
+        return false;
+      }
+      return matchesQuickFilter(r, quickFilter);
+    });
     const byName = (a, b) => a.course.name.localeCompare(b.course.name, 'pt-BR');
     const due = (r) => nextDue(r.items)?.d ?? (r.failed.atividades ? 998 : 999);
     if (order === 'nome') return list.sort(byName);
     if (order === 'pontuacao') return list.sort((a, b) => (b.board.gained - a.board.gained) || byName(a, b));
     if (order === 'nota') return list.sort((a, b) => difficulty(b.board) - difficulty(a.board) || byName(a, b));
     return list.sort((a, b) => due(a) - due(b) || byName(a, b));
-  }, [rows, search, order]);
+  }, [rows, search, order, quickFilter]);
 
   // Pílula do cabeçalho: mesmo recorte do resumo (favoritos carregados).
   const headerStats = useMemo(() => computeHeaderStats(rows), [rows]);
@@ -340,7 +359,7 @@ export default function StudentCourseOverview({
   const others = visible.filter((r) => !r.course.is_favorite);
   const ordered = [...favorites, ...others];
   const othersOpen =
-    favorites.length === 0 || showOthers || Boolean(search.trim()) || (open && others.some((r) => r.id === open.courseId));
+    favorites.length === 0 || showOthers || Boolean(search.trim()) || Boolean(quickFilter) || (open && others.some((r) => r.id === open.courseId));
 
   const urgent = useMemo(
     () =>
@@ -430,12 +449,53 @@ export default function StudentCourseOverview({
     const el = returnFocusRef.current;
     if (el && document.contains(el)) requestAnimationFrame(() => el.focus());
   }, []);
-  const step = (n) => {
-    if (!ordered.length || !open) return;
-    const i = ordered.findIndex((r) => r.id === open.courseId);
-    const next = ordered[(i + n + ordered.length) % ordered.length];
-    setOpen({ courseId: next.id, section: open.section });
-  };
+  const step = useCallback(
+    (n) => {
+      if (!ordered.length || !open) return;
+      const i = ordered.findIndex((r) => r.id === open.courseId);
+      const next = ordered[(i + n + ordered.length) % ordered.length];
+      setOpen({ courseId: next.id, section: open.section });
+    },
+    [ordered, open],
+  );
+
+  // Atalhos de teclado contextuais na aba Cursos:
+  // `/` foca busca, `←`/`→` troca semanas no Mapa, `↑`/`↓` navega cursos no painel.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target;
+      const isEditable =
+        target instanceof HTMLElement &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
+      if (isEditable) return;
+      const otherDialog = document.querySelector('dialog[open], [role="dialog"]:not(.so-panel)');
+      if (otherDialog || messagesModalCourseId) return;
+
+      if (e.key === '/' && !open) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+        return;
+      }
+      if (!open && wide && layout === 'mapa') {
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          shiftWeek(-1);
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          shiftWeek(1);
+        }
+        return;
+      }
+      if (open && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        e.preventDefault();
+        step(e.key === 'ArrowUp' ? -1 : 1);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, wide, layout, messagesModalCourseId, shiftWeek, step]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -485,22 +545,44 @@ export default function StudentCourseOverview({
       </div>
       <div className="cb-hero-right">
         {headerStats.hasStats && (
-          <div className="cb-stats-pill">
-            <div className="cb-stat">
+          <div className="cb-stats-pill" role="group" aria-label="Filtros rápidos do painel">
+            <button
+              type="button"
+              className={`cb-stat cb-stat-btn${quickFilter === 'late' ? ' is-active' : ''}`}
+              aria-pressed={quickFilter === 'late'}
+              disabled={headerStats.lateCount === 0 && quickFilter !== 'late'}
+              onClick={() => setQuickFilter((f) => (f === 'late' ? null : 'late'))}
+              title={
+                headerStats.lateCount > 0
+                  ? 'Filtrar apenas cursos com entregas atrasadas'
+                  : 'Nenhuma entrega atrasada'
+              }
+            >
               <span className="cb-stat-label">Pendências</span>
               <span className={`cb-stat-value${headerStats.lateCount > 0 ? ' is-error' : ' is-ok'}`}>
                 {headerStats.lateCount > 0
                   ? `${headerStats.lateCount} ${headerStats.lateCount === 1 ? 'atrasada' : 'atrasadas'}`
                   : 'Em dia'}
               </span>
-            </div>
+            </button>
             <div className="cb-stat-divider" aria-hidden="true" />
-            <div className="cb-stat">
+            <button
+              type="button"
+              className={`cb-stat cb-stat-btn${quickFilter === 'below60' ? ' is-active' : ''}`}
+              aria-pressed={quickFilter === 'below60'}
+              disabled={headerStats.approvedCount >= headerStats.gradedCoursesCount && quickFilter !== 'below60'}
+              onClick={() => setQuickFilter((f) => (f === 'below60' ? null : 'below60'))}
+              title={
+                headerStats.approvedCount < headerStats.gradedCoursesCount
+                  ? 'Filtrar cursos avaliados abaixo de 60 pontos'
+                  : 'Todos os cursos avaliados já atingiram 60 pontos'
+              }
+            >
               <span className="cb-stat-label">Aprovação 60+</span>
               <span className="cb-stat-value is-accent">
                 {headerStats.approvedCount} de {headerStats.gradedCoursesCount}
               </span>
-            </div>
+            </button>
           </div>
         )}
         {infoHint}
@@ -538,20 +620,24 @@ export default function StudentCourseOverview({
         <MapHeader
           weekDays={weekDays}
           weekOffset={weekOffset}
-          onPrevWeek={() => setWeekOffset((w) => w - 1)}
-          onNextWeek={() => setWeekOffset((w) => w + 1)}
-          onResetWeek={() => setWeekOffset(0)}
+          onPrevWeek={() => shiftWeek(-1)}
+          onNextWeek={() => shiftWeek(1)}
+          onResetWeek={resetWeek}
         />
         <tbody>
-          {list.map((r) => (
-            <MapRow key={r.id} row={r} {...shared} />
+          {list.map((r, idx) => (
+            <MapRow key={r.id} row={r} index={idx} weekNav={weekNav} {...shared} />
           ))}
         </tbody>
       </table>
     ) : (
       <ul className={compact ? 'so-compact-list' : 'so-cards'}>
-        {list.map((r) =>
-          compact ? <CompactRow key={r.id} row={r} open={open} {...shared} /> : <CourseCard key={r.id} row={r} {...shared} />,
+        {list.map((r, idx) =>
+          compact ? (
+            <CompactRow key={r.id} row={r} index={idx} open={open} {...shared} />
+          ) : (
+            <CourseCard key={r.id} row={r} index={idx} {...shared} />
+          ),
         )}
       </ul>
     );
@@ -641,18 +727,39 @@ export default function StudentCourseOverview({
 
         {!compact && (
           <div className="browser-controls so-controls">
-            <label className="so-search">
-              <Search size={16} strokeWidth={2} aria-hidden="true" />
-              <span className="sr-only">Buscar curso ou atividade</span>
-              <input
-                type="search"
-                className="search-input"
-                placeholder="Buscar curso ou atividade"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                autoComplete="off"
-              />
-            </label>
+            <div className="cb-toolbar-left">
+              <label className="so-search">
+                <Search size={16} strokeWidth={2} aria-hidden="true" />
+                <span className="sr-only">Buscar curso ou atividade</span>
+                <input
+                  ref={searchInputRef}
+                  type="search"
+                  className="search-input"
+                  placeholder="Buscar curso ou atividade"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape' && search) {
+                      e.preventDefault();
+                      setSearch('');
+                    }
+                  }}
+                  autoComplete="off"
+                />
+                {!search && <kbd className="cb-kbd" aria-hidden="true">/</kbd>}
+              </label>
+              {quickFilter && (
+                <button
+                  type="button"
+                  className="cb-active-filter-chip"
+                  onClick={() => setQuickFilter(null)}
+                  title="Remover filtro rápido"
+                >
+                  <span>{quickFilter === 'late' ? 'Com pendências' : 'Abaixo de 60 pts'}</span>
+                  <X size={13} strokeWidth={2.2} aria-hidden="true" />
+                </button>
+              )}
+            </div>
             <div className="cb-toolbar-right">
               <label className="provider-select so-order">
                 <span>Ordenar por</span>
@@ -681,8 +788,21 @@ export default function StudentCourseOverview({
 
         {visible.length === 0 ? (
           <div className="so-empty">
-            <p>Nenhum curso ou atividade com esse nome.</p>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSearch('')}>
+            <p>
+              {quickFilter
+                ? quickFilter === 'late'
+                  ? 'Nenhum curso com entregas atrasadas no momento.'
+                  : 'Nenhum curso avaliado abaixo de 60 pontos.'
+                : 'Nenhum curso ou atividade com esse nome.'}
+            </p>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => {
+                setSearch('');
+                setQuickFilter(null);
+              }}
+            >
               Mostrar todos os cursos
             </button>
           </div>
@@ -702,11 +822,15 @@ export default function StudentCourseOverview({
                     {others.length}
                   </span>
                 </button>
-                {othersOpen && (
-                  <div className="so-board">
-                    {renderList(others)}
+                <div className={`cb-collapsible${othersOpen ? ' is-open' : ''}`} aria-hidden={!othersOpen || undefined}>
+                  <div className="cb-collapsible-inner">
+                    {othersOpen && (
+                      <div className="so-board">
+                        {renderList(others)}
+                      </div>
+                    )}
                   </div>
-                )}
+                </div>
               </>
             )}
             {useMap ? <Legend /> : !compact && <CardLegend />}
@@ -1148,7 +1272,7 @@ function UnreadCount({ count }) {
   );
 }
 
-function MapRow({ row, today, weekDays, onOpen, onOpenMessagesModal, onToggleFavorite, pendingFavoriteId, currentUserId }) {
+function MapRow({ row, index = 0, weekNav, today, weekDays, onOpen, onOpenMessagesModal, onToggleFavorite, pendingFavoriteId, currentUserId }) {
   const { course, board } = row;
   const on = Boolean(course.is_favorite);
   const tone = Math.abs(Number(course.id) || 0) % 4;
@@ -1194,8 +1318,17 @@ function MapRow({ row, today, weekDays, onOpen, onOpenMessagesModal, onToggleFav
     else onOpen(row.id, 'arquivos', null, null, row.latestFile?.id ?? null);
   };
 
+  const weekSlideClass =
+    weekNav && weekNav.seq > 0
+      ? weekNav.dir === 'next'
+        ? ' is-week-next'
+        : weekNav.dir === 'prev'
+          ? ' is-week-prev'
+          : ''
+      : '';
+
   return (
-    <tr>
+    <tr className="cb-map-row" style={{ '--cb-i': Math.min(index, 8) }}>
       {/* 1. Curso */}
       <td className="cb-map-td-course">
         <div className="cb-map-course-cell">
@@ -1242,7 +1375,7 @@ function MapRow({ row, today, weekDays, onOpen, onOpenMessagesModal, onToggleFav
           {row.failed.atividades || row.loading.atividades ? (
             <div className="cb-map-track" />
           ) : (
-            <div className="cb-map-track">
+            <div key={weekNav?.seq ?? 0} className={`cb-map-track${weekSlideClass}`}>
               <span className="so-day is-before" style={{ gridColumn: 1 }} />
               {weekDays.map(({ d, isToday, weekend }, idx) => (
                 <span
@@ -1255,19 +1388,23 @@ function MapRow({ row, today, weekDays, onOpen, onOpenMessagesModal, onToggleFav
                 <div className="cb-map-before-dots">
                   {beforeItems.slice(0, 5).map((item) => {
                     const label = `${item.name}, ${formatNumber(item.pts)} pontos, ${dueSentence(item, today)}`;
+                    const tip = `${item.name} · ${formatNumber(item.pts)} pts · ${dueSentence(item, today)}`;
                     return (
                       <button
                         key={item.id}
                         type="button"
-                        className="cb-map-mini-dot"
+                        className="cb-map-mini-dot cb-has-tip"
                         onClick={() => onOpen(row.id, 'atividades', item.id)}
                         aria-label={label}
-                        title={`${item.name} — ${formatNumber(item.pts)} pts, ${dueSentence(item, today)}`}
+                        data-tooltip={tip}
                       />
                     );
                   })}
                   {beforeItems.length > 5 && (
-                    <span className="cb-map-mini-more" title={`${beforeItems.length} entregas atrasadas antes da semana exibida`}>
+                    <span
+                      className="cb-map-mini-more cb-has-tip"
+                      data-tooltip={`${beforeItems.length} entregas atrasadas antes da semana exibida`}
+                    >
                       +{beforeItems.length - 5}
                     </span>
                   )}
@@ -1278,15 +1415,16 @@ function MapRow({ row, today, weekDays, onOpen, onOpenMessagesModal, onToggleFav
                   {colItems.map((item) => {
                     const st = situation(item);
                     const label = `${item.name}, ${formatNumber(item.pts)} pontos, ${dueSentence(item, today)}`;
+                    const tip = `${item.name} · ${formatNumber(item.pts)} pts · ${dueSentence(item, today)}`;
                     return (
                       <button
                         key={item.id}
                         type="button"
-                        className={`so-dot is-${st}`}
+                        className={`so-dot is-${st} cb-has-tip`}
                         style={{ '--t': `${Math.min(dotSize(item.pts), colItems.length > 1 ? 14 : 22)}px` }}
                         onClick={() => onOpen(row.id, 'atividades', item.id)}
                         aria-label={label}
-                        title={`${item.name} — ${formatNumber(item.pts)} pts, ${dueSentence(item, today)}`}
+                        data-tooltip={tip}
                       >
                         {st === 'entregue' && <Check size={11} strokeWidth={3} aria-hidden="true" />}
                       </button>
@@ -1447,8 +1585,10 @@ function isImageFile(name) {
 
 function CompactCardTimeline({ items, today, calm = false }) {
   const tl = timelineItems(items);
-  const hasLate = tl.some((i) => i.d < 0 && situation(i) === 'atrasada');
+  const lateItems = tl.filter((i) => i.d < 0 && situation(i) === 'atrasada');
+  const hasLate = lateItems.length > 0;
   const byDay = new Map();
+  const namesByDay = new Map();
   for (const item of tl) {
     if (item.d >= 0 && item.d < WINDOW_DAYS) {
       const st = situation(item);
@@ -1457,29 +1597,48 @@ function CompactCardTimeline({ items, today, calm = false }) {
       if (!prev || st === 'urgente' || (st === 'aberta' && prev === 'entregue')) {
         byDay.set(item.d, st);
       }
+      const list = namesByDay.get(item.d) ?? [];
+      list.push(`${item.name} (${formatNumber(item.pts)} pts)`);
+      namesByDay.set(item.d, list);
     }
   }
   const days = dayLabels(today);
   return (
     <div className={`cb-card-timeline${calm ? ' is-calm' : ''}`} aria-hidden="true">
-      {hasLate && <span className="cb-tl-late-dot" />}
+      {hasLate && (
+        <span
+          className="cb-tl-late-dot cb-has-tip"
+          data-tooltip={
+            lateItems.length === 1
+              ? `Atrasada: ${lateItems[0].name}`
+              : `${lateItems.length} entregas atrasadas`
+          }
+        />
+      )}
       {days.map(({ d, weekend }) => {
         const st = byDay.get(d);
+        const dayItems = namesByDay.get(d);
+        const tip = dayItems
+          ? `${capitalize(relativeDay(d, today))}: ${dayItems.slice(0, 2).join(', ')}${dayItems.length > 2 ? ` +${dayItems.length - 2}` : ''}`
+          : d === 0
+            ? 'Hoje'
+            : undefined;
         const cls = [
           'cb-tl-slot',
           d === 0 ? 'is-today' : '',
           weekend && d !== 0 && !st ? 'is-weekend' : '',
           st && d !== 0 ? `is-${st}` : '',
+          tip ? 'cb-has-tip' : '',
         ]
           .filter(Boolean)
           .join(' ');
-        return <span key={d} className={cls} />;
+        return <span key={d} className={cls} data-tooltip={tip} />;
       })}
     </div>
   );
 }
 
-function CourseCard({ row, today, onOpen, onOpenMessagesModal, onToggleFavorite, pendingFavoriteId, currentUserId }) {
+function CourseCard({ row, index = 0, today, onOpen, onOpenMessagesModal, onToggleFavorite, pendingFavoriteId, currentUserId }) {
   const { course, board } = row;
   const on = Boolean(course.is_favorite);
   const tone = Math.abs(Number(course.id) || 0) % 4;
@@ -1539,7 +1698,7 @@ function CourseCard({ row, today, onOpen, onOpenMessagesModal, onToggleFavorite,
     : Folder;
 
   return (
-    <li className="cb-card">
+    <li className="cb-card" style={{ '--cb-i': Math.min(index, 8) }}>
       <div className="cb-card-body">
         {/* Grupo 1: Cabeçalho */}
         <header className="cb-card-head">
@@ -1776,10 +1935,10 @@ function CourseCard({ row, today, onOpen, onOpenMessagesModal, onToggleFavorite,
   );
 }
 
-function CompactRow({ row, open, today, onOpen, sections = SECTIONS }) {
+function CompactRow({ row, index = 0, open, today, onOpen, sections = SECTIONS }) {
   const current = open?.courseId === row.id;
   return (
-    <li className={`so-compact${current ? ' is-current' : ''}`}>
+    <li className={`so-compact${current ? ' is-current' : ''}`} style={{ '--cb-i': Math.min(index, 8) }}>
       <button type="button" className="so-compact-name" onClick={() => onOpen(row.id, open.section)} aria-current={current || undefined}>
         <CourseBadge course={row.course} />
         <span>
@@ -1905,10 +2064,22 @@ function MessagesPreviewModal({ row, today, currentUserId, onClose, onOpenFull }
   const { course, recentConversations } = row;
   const tone = Math.abs(Number(course.id) || 0) % 4;
   const closeBtnRef = useRef(null);
+  const [isClosing, setIsClosing] = useState(false);
+  const isClosingRef = useRef(false);
   // `onClose` num ref: o efeito roda só ao abrir, então re-renders do pai
   // (refetch de dados) não puxam o foco de volta para "Fechar".
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const closingTimerRef = useRef(null);
+
+  const requestClose = useCallback(() => {
+    if (isClosingRef.current) return;
+    isClosingRef.current = true;
+    setIsClosing(true);
+    closingTimerRef.current = window.setTimeout(() => {
+      onCloseRef.current?.();
+    }, 150);
+  }, []);
 
   useEffect(() => {
     closeBtnRef.current?.focus();
@@ -1917,24 +2088,30 @@ function MessagesPreviewModal({ row, today, currentUserId, onClose, onOpenFull }
     const onKey = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onCloseRef.current();
+        requestClose();
       }
     };
     document.addEventListener('keydown', onKey);
     return () => {
+      if (closingTimerRef.current) window.clearTimeout(closingTimerRef.current);
       document.body.style.overflow = prevOverflow;
       document.removeEventListener('keydown', onKey);
     };
-  }, []);
+  }, [requestClose]);
 
   return (
     <div
-      className="cb-msg-backdrop"
+      className={`cb-msg-backdrop${isClosing ? ' is-closing' : ''}`}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) requestClose();
       }}
     >
-      <div className="cb-msg-modal" role="dialog" aria-modal="true" aria-labelledby="cb-msg-modal-title">
+      <div
+        className={`cb-msg-modal${isClosing ? ' is-closing' : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cb-msg-modal-title"
+      >
         <header className="cb-msg-modal-head">
           <div className="cb-msg-modal-ident">
             <span className={`cb-initials is-sm is-tone-${tone}`} aria-hidden="true">
@@ -1951,7 +2128,7 @@ function MessagesPreviewModal({ row, today, currentUserId, onClose, onOpenFull }
             ref={closeBtnRef}
             type="button"
             className="cb-msg-close"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="Fechar mensagens recentes"
             title="Fechar (Esc)"
           >
@@ -1969,13 +2146,13 @@ function MessagesPreviewModal({ row, today, currentUserId, onClose, onOpenFull }
             </div>
           ) : (
             <ul className="cb-msg-list">
-              {recentConversations.map((c) => {
+              {recentConversations.map((c, idx) => {
                 const unread = c.workflow_state === 'unread';
                 const d = c.last_message_at
                   ? relativeDay(Math.round((startOfDay(new Date(c.last_message_at)) - today) / 86400000), today)
                   : '';
                 return (
-                  <li key={c.id}>
+                  <li key={c.id} style={{ '--cb-i': Math.min(idx, 6) }}>
                     <button type="button" className="cb-msg-item" onClick={() => onOpenFull(c.id)}>
                       <div className="cb-msg-item-top">
                         <span className="cb-msg-item-subject">
@@ -1995,7 +2172,7 @@ function MessagesPreviewModal({ row, today, currentUserId, onClose, onOpenFull }
         </div>
 
         <footer className="cb-msg-modal-foot">
-          <button type="button" className="cb-msg-btn-secondary" onClick={onClose}>
+          <button type="button" className="cb-msg-btn-secondary" onClick={requestClose}>
             Fechar
           </button>
           <button type="button" className="cb-msg-btn-primary" onClick={() => onOpenFull()}>

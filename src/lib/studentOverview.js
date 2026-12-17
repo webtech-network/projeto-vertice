@@ -314,3 +314,19 @@ export function headerStats(rows) {
     hasStats: graded.length > 0 || lateCount > 0,
   };
 }
+
+/**
+ * Aplica os filtros rápidos do cabeçalho do Painel de Cursos (`'late'` ou `'below60'`).
+ * Cursos ainda carregando ou com falha nunca passam nos filtros ativos.
+ */
+export function matchesQuickFilter(row, quickFilter) {
+  if (!quickFilter) return true;
+  if (row?.loading?.atividades || row?.failed?.atividades) return false;
+  if (quickFilter === 'late') {
+    return openItems(row.items ?? []).some((i) => i.d < 0);
+  }
+  if (quickFilter === 'below60') {
+    return (row.board?.gradedCount ?? 0) > 0 && (row.board?.missing ?? 0) > 0;
+  }
+  return true;
+}

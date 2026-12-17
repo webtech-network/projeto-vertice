@@ -2407,30 +2407,20 @@
   padding: 12px;
   border: 0;
   border-radius: 10px;
-  background: var(--cb-container-high);
+  background: var(--cb-container-low);
   text-align: left;
   cursor: pointer;
   transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .courses-bento .cb-activity-box:hover {
-  background: var(--cb-container-highest);
+  background: var(--cb-container-high);
 }
 
 .courses-bento .cb-activity-box.is-idle {
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  background: var(--cb-container-low);
-}
-
-.courses-bento .cb-activity-box.is-calm {
-  background: var(--cb-container-low);
-}
-
-.courses-bento .cb-activity-box.is-idle:hover,
-.courses-bento .cb-activity-box.is-calm:hover {
-  background: var(--cb-container-high);
 }
 
 .courses-bento .cb-activity-status-muted {
@@ -4019,4 +4009,629 @@
 }
 .courses-bento .message-group.is-drag-over {
   box-shadow: 0 -3px 0 0 var(--cb-lime-strong);
+}
+
+/* ==========================================================================
+   Animações, transições suaves e interações isoladas em /courses (.courses-bento)
+   ========================================================================== */
+
+.courses-bento {
+  --cb-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --cb-ease-std: cubic-bezier(0.2, 0, 0, 1);
+  --cb-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --cb-card-shadow: 0 10px 26px rgba(15, 23, 19, 0.08);
+  --cb-skel-base: var(--cb-container-high);
+  --cb-skel-shine: rgba(255, 255, 255, 0.55);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .courses-bento {
+    --cb-card-shadow: 0 12px 28px rgba(0, 0, 0, 0.34);
+    --cb-skel-shine: rgba(255, 255, 255, 0.08);
+  }
+}
+
+:root[data-theme='dark'] .courses-bento {
+  --cb-card-shadow: 0 12px 28px rgba(0, 0, 0, 0.34);
+  --cb-skel-shine: rgba(255, 255, 255, 0.08);
+}
+
+@keyframes cbCardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cbShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes cbStarPop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.28);
+  }
+  72% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes cbBarGrow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes cbWeekSlideNext {
+  from {
+    opacity: 0.25;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes cbWeekSlidePrev {
+  from {
+    opacity: 0.25;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes cbPanelSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes cbFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cbModalFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes cbModalPopOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+}
+
+@keyframes cbPulseLate {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--cb-error) 55%, transparent);
+  }
+  60% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--cb-error) 0%, transparent);
+  }
+}
+
+@keyframes cbRowFocusPulse {
+  0% {
+    background: color-mix(in srgb, var(--cb-lime) 34%, var(--cb-container));
+  }
+  100% {
+    background: color-mix(in srgb, var(--cb-lime) 14%, var(--cb-container));
+  }
+}
+
+@keyframes cbChipIn {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes cbSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Botão Recarregar girando */
+.courses-bento .cb-spin {
+  animation: cbSpin 800ms linear infinite;
+}
+
+/* Skeleton Shimmer no carregamento inicial de /courses */
+.courses-bento .cb-skeleton-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.courses-bento .cb-skeleton-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.courses-bento .cb-skel {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(
+    110deg,
+    var(--cb-skel-base) 25%,
+    var(--cb-skel-shine) 50%,
+    var(--cb-skel-base) 75%
+  );
+  background-size: 200% 100%;
+  animation: cbShimmer 1.5s var(--cb-ease-std) infinite;
+}
+
+.courses-bento .cb-skel-search {
+  width: min(340px, 60%);
+  height: 38px;
+}
+
+.courses-bento .cb-skel-toggle {
+  width: 180px;
+  height: 38px;
+}
+
+.courses-bento .cb-skeleton-card {
+  pointer-events: none;
+  animation: cbCardEnter 240ms var(--cb-ease-out) both;
+  animation-delay: calc(var(--cb-i, 0) * 35ms);
+}
+
+.courses-bento .cb-skeleton-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.courses-bento .cb-skel-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+.courses-bento .cb-skeleton-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.courses-bento .cb-skel-title {
+  width: 78%;
+  height: 15px;
+}
+
+.courses-bento .cb-skel-sub {
+  width: 48%;
+  height: 11px;
+}
+
+.courses-bento .cb-skeleton-mid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.courses-bento .cb-skel-score {
+  width: 40%;
+  height: 18px;
+}
+
+.courses-bento .cb-skel-bar {
+  width: 100%;
+  height: 8px;
+  border-radius: 9999px;
+}
+
+.courses-bento .cb-skel-box {
+  width: 100%;
+  height: 68px;
+  border-radius: 10px;
+}
+
+.courses-bento .cb-skeleton-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid var(--cb-outline-variant);
+}
+
+.courses-bento .cb-skel-foot-l {
+  width: 46%;
+  height: 14px;
+}
+
+.courses-bento .cb-skel-foot-r {
+  width: 76px;
+  height: 26px;
+  border-radius: 9999px;
+}
+
+/* Filtros rápidos interativos na pílula do cabeçalho */
+.courses-bento .cb-stats-pill {
+  padding: 4px;
+  gap: 4px;
+}
+
+.courses-bento .cb-stat-btn {
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--cb-ease-std),
+    border-color 140ms var(--cb-ease-std),
+    transform 120ms var(--cb-ease-std);
+}
+
+.courses-bento .cb-stat-btn:hover:not(:disabled) {
+  background: var(--cb-container-high);
+}
+
+.courses-bento .cb-stat-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.courses-bento .cb-stat-btn.is-active {
+  background: color-mix(in srgb, var(--cb-lime) 18%, var(--cb-container-high));
+  border-color: color-mix(in srgb, var(--cb-lime-strong) 55%, var(--cb-outline-variant));
+}
+
+.courses-bento .cb-stat-btn:disabled {
+  cursor: default;
+  opacity: 0.78;
+}
+
+/* Barra de busca + tecla `/` + chip de filtro ativo */
+.courses-bento .cb-toolbar-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.courses-bento .so-controls .so-search {
+  position: relative;
+}
+
+.courses-bento .cb-kbd {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--cb-container-high);
+  border: 1px solid var(--cb-outline-variant);
+  color: var(--cb-on-surface-variant);
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  line-height: 1;
+  pointer-events: none;
+  transition: opacity 120ms var(--cb-ease-std);
+}
+
+.courses-bento .so-controls .so-search:focus-within .cb-kbd {
+  opacity: 0;
+}
+
+.courses-bento .cb-active-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--cb-lime-strong) 55%, var(--cb-outline-variant));
+  background: color-mix(in srgb, var(--cb-lime) 16%, var(--cb-container));
+  color: var(--cb-on-surface);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  animation: cbChipIn 160ms var(--cb-ease-out) both;
+  transition:
+    background-color 120ms var(--cb-ease-std),
+    transform 120ms var(--cb-ease-std);
+}
+
+.courses-bento .cb-active-filter-chip:hover {
+  background: color-mix(in srgb, var(--cb-lime) 26%, var(--cb-container));
+}
+
+.courses-bento .cb-active-filter-chip:active {
+  transform: scale(0.96);
+}
+
+/* Sanfona suave em "Outros cursos" */
+.courses-bento .cb-collapsible {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 240ms var(--cb-ease-out),
+    opacity 200ms var(--cb-ease-std);
+}
+
+.courses-bento .cb-collapsible.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.courses-bento .cb-collapsible-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.courses-bento .cb-collapsible.is-open .cb-collapsible-inner {
+  overflow: visible;
+}
+
+/* Coreografia de entrada e micro-interações nos Cartões */
+.courses-bento .cb-card {
+  animation: cbCardEnter 240ms var(--cb-ease-out) both;
+  animation-delay: calc(var(--cb-i, 0) * 28ms);
+  transition:
+    transform 180ms var(--cb-ease-out),
+    border-color 160ms var(--cb-ease-std),
+    box-shadow 180ms var(--cb-ease-out);
+}
+
+.courses-bento .cb-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--cb-lime-strong) 40%, var(--cb-outline));
+  box-shadow: var(--cb-card-shadow);
+}
+
+.courses-bento .cb-initials {
+  transition: transform 180ms var(--cb-ease-out);
+}
+
+.courses-bento .cb-card:hover .cb-initials {
+  transform: scale(1.05);
+}
+
+.courses-bento .cb-star {
+  transition:
+    color 140ms var(--cb-ease-std),
+    background-color 140ms var(--cb-ease-std),
+    transform 140ms var(--cb-ease-spring);
+}
+
+.courses-bento .cb-star:active {
+  transform: scale(0.86);
+}
+
+.courses-bento .cb-star.is-on svg {
+  animation: cbStarPop 280ms var(--cb-ease-spring);
+}
+
+/* Barras de progresso de notas fluidas + realce na meta 60% */
+.courses-bento .cb-progress-fill,
+.courses-bento .cb-map-bar-fill {
+  transform-origin: left center;
+  animation: cbBarGrow 420ms var(--cb-ease-out) both;
+  animation-delay: calc(var(--cb-i, 0) * 28ms + 60ms);
+  transition: width 420ms var(--cb-ease-out);
+}
+
+.courses-bento .cb-progress-cut {
+  transition:
+    transform 160ms var(--cb-ease-out),
+    background-color 160ms var(--cb-ease-std);
+}
+
+.courses-bento .cb-grade-btn:hover .cb-progress-cut {
+  transform: scaleY(1.3);
+  background: var(--cb-lime-strong);
+}
+
+/* Pontinho de atrasada pulsante na mini linha do tempo do cartão */
+.courses-bento .cb-tl-late-dot {
+  animation: cbPulseLate 2.4s ease-out infinite;
+}
+
+/* Coreografia de entrada e transição direcional de semana no Mapa */
+.courses-bento .cb-map-row {
+  animation: cbCardEnter 220ms var(--cb-ease-out) both;
+  animation-delay: calc(var(--cb-i, 0) * 22ms);
+}
+
+.courses-bento .cb-map-track.is-week-next {
+  animation: cbWeekSlideNext 190ms var(--cb-ease-out) both;
+}
+
+.courses-bento .cb-map-track.is-week-prev {
+  animation: cbWeekSlidePrev 190ms var(--cb-ease-out) both;
+}
+
+.courses-bento .cb-map-mini-dot,
+.courses-bento .cb-map-track .so-dot {
+  transition:
+    transform 140ms var(--cb-ease-spring),
+    box-shadow 140ms var(--cb-ease-std);
+}
+
+.courses-bento .cb-map-mini-dot:hover,
+.courses-bento .cb-map-track .so-dot:hover {
+  transform: scale(1.24);
+  z-index: 6;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cb-lime-strong) 32%, transparent);
+}
+
+/* Tooltip instantâneo estilizado (Cartões + Mapa) */
+.courses-bento .cb-has-tip {
+  position: relative;
+}
+
+.courses-bento .cb-has-tip[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%) translateY(4px);
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: var(--cb-container-lowest);
+  border: 1px solid var(--cb-outline-variant);
+  color: var(--cb-on-surface);
+  font-family: var(--ds-font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 15px;
+  white-space: nowrap;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
+  pointer-events: none;
+  opacity: 0;
+  z-index: 40;
+  transition:
+    opacity 120ms var(--cb-ease-std),
+    transform 140ms var(--cb-ease-out);
+}
+
+.courses-bento .cb-has-tip[data-tooltip]:hover::after,
+.courses-bento .cb-has-tip[data-tooltip]:focus-visible::after {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Garante que o tooltip não seja cortado dentro do bloco de atividade ou tabela */
+.courses-bento .cb-activity-box,
+.courses-bento .cb-card-timeline,
+.courses-bento .cb-map-td-timeline,
+.courses-bento .cb-map-track-wrap,
+.courses-bento .cb-map-track {
+  overflow: visible;
+}
+
+/* Painel Lateral (split / overlay) e lista compacta */
+.courses-bento .so-panel {
+  animation: cbPanelSlideIn 240ms var(--cb-ease-out) both;
+}
+
+.courses-bento .so-panel-body {
+  animation: cbFadeIn 180ms var(--cb-ease-std) both;
+}
+
+.courses-bento .so-compact {
+  position: relative;
+  animation: cbCardEnter 200ms var(--cb-ease-out) both;
+  animation-delay: calc(var(--cb-i, 0) * 20ms);
+  transition:
+    background-color 140ms var(--cb-ease-std),
+    border-color 140ms var(--cb-ease-std);
+}
+
+.courses-bento .so-compact.is-current::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--cb-lime-strong);
+}
+
+/* Pop-up de mensagens: fechamento animado + stagger nos itens */
+.courses-bento .cb-msg-backdrop.is-closing {
+  pointer-events: none;
+  animation: cbModalFadeOut 150ms var(--cb-ease-std) both;
+}
+
+.courses-bento .cb-msg-modal.is-closing {
+  animation: cbModalPopOut 150ms var(--cb-ease-std) both;
+}
+
+.courses-bento .cb-msg-list > li {
+  animation: cbCardEnter 200ms var(--cb-ease-out) both;
+  animation-delay: calc(var(--cb-i, 0) * 30ms + 40ms);
+}
+
+.courses-bento .cb-msg-item {
+  transition:
+    background-color 120ms var(--cb-ease-std),
+    border-color 120ms var(--cb-ease-std),
+    transform 140ms var(--cb-ease-out);
+}
+
+.courses-bento .cb-msg-item:hover {
+  transform: translateX(3px);
+}
+
+/* Destaque inicial pulsante em arquivo/atividade focado */
+.courses-bento tr.is-focused-row > td {
+  animation: cbRowFocusPulse 1.35s var(--cb-ease-out) 1;
+}
+
+/* Acessibilidade: desativa animações e deslocamentos quando o usuário prefere movimento reduzido */
+@media (prefers-reduced-motion: reduce) {
+  .courses-bento *,
+  .courses-bento *::before,
+  .courses-bento *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
