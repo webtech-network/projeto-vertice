@@ -239,6 +239,44 @@ export function courseModality(course) {
 }
 
 /**
+ * Extrai título limpo, local (campus), horário/turno e código numérico do curso
+ * a partir de `course.name` e `course.course_code` para exibição enxuta nos cartões.
+ */
+export function parseCourseMeta(course) {
+  const rawName = String(course?.name ?? '').trim();
+  const parts = rawName.split(/\s+[–-]\s+/).map((p) => p.trim()).filter(Boolean);
+
+  let location = null;
+  let shift = null;
+  let hasCanvasMeta = false;
+
+  for (const part of parts.slice(1)) {
+    const campusMatch = part.match(/^Campus\s+(.+)$/i);
+    if (campusMatch) {
+      location = campusMatch[1].trim();
+      hasCanvasMeta = true;
+      continue;
+    }
+    if (/^(Manhã|Tarde|Noite|Integral|Matutino|Vespertino|Noturno)$/i.test(part)) {
+      shift = part[0].toUpperCase() + part.slice(1).toLowerCase();
+      hasCanvasMeta = true;
+      continue;
+    }
+    if (/^\d{4}\/\d$/.test(part) || /^[A-Z]{2,5}$/.test(part)) {
+      hasCanvasMeta = true;
+    }
+  }
+
+  const title = (hasCanvasMeta || parts.length >= 3) && parts[0] ? parts[0] : rawName;
+
+  const rawCode = String(course?.course_code ?? '').trim();
+  const numMatch = rawCode.match(/^\(?(\d{4,})\)?(?=$|[^/\d])/);
+  const code = numMatch ? numMatch[1] : rawCode || null;
+
+  return { title, location, shift, code };
+}
+
+/**
  * Ordena as seções (atalhos) na ordem das abas salva pelo aluno. Abas que não
  * são seções (ex.: de professor) são ignoradas; seções que faltam na ordem
  * salva (ordem antiga) vão para o fim, na ordem original, sem repetir.

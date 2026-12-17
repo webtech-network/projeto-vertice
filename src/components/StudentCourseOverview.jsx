@@ -58,6 +58,7 @@ import {
   matchesQuickFilter,
   nextDue,
   openItems,
+  parseCourseMeta,
   relativeDay,
   scoreSentence,
   scoreboard,
@@ -939,11 +940,31 @@ export default function StudentCourseOverview({
 
 // Bolinha com a cor de cada workspace em que o curso está (na ordem dos
 // workspaces). Sem vínculo, ou workspace sem cor, não mostra nada.
-function WorkspaceDots({ courseId }) {
+// `pill`: encapsula as bolinhas numa pílula discreta ao lado da estrela nos cartões.
+function WorkspaceDots({ courseId, pill = false }) {
   const { workspaces, getWorkspaceIdsForResource } = useWorkspaceScope();
   const ids = new Set(getWorkspaceIdsForResource('course', courseId));
   const linked = workspaces.filter((w) => ids.has(w.id) && w.color);
   if (!linked.length) return null;
+  if (pill) {
+    const names = linked.map((w) => w.name).join(', ');
+    return (
+      <span
+        className="cb-ws-pill"
+        title={`Workspaces: ${names}`}
+        aria-label={`Workspaces do curso: ${names}`}
+      >
+        {linked.map((w) => (
+          <span
+            key={w.id}
+            className="cb-ws-pill-dot"
+            style={{ '--ws-dot': w.color }}
+            aria-hidden="true"
+          />
+        ))}
+      </span>
+    );
+  }
   return (
     <span className="cb-ws-dots">
       {linked.map((w) => (
@@ -1274,6 +1295,8 @@ function UnreadCount({ count }) {
 
 function MapRow({ row, index = 0, weekNav, today, weekDays, onOpen, onOpenMessagesModal, onToggleFavorite, pendingFavoriteId, currentUserId }) {
   const { course, board } = row;
+  const meta = parseCourseMeta(course);
+  const mod = courseModality(course);
   const on = Boolean(course.is_favorite);
   const tone = Math.abs(Number(course.id) || 0) % 4;
   const next = nextDue(row.items);
@@ -1640,6 +1663,8 @@ function CompactCardTimeline({ items, today, calm = false }) {
 
 function CourseCard({ row, index = 0, today, onOpen, onOpenMessagesModal, onToggleFavorite, pendingFavoriteId, currentUserId }) {
   const { course, board } = row;
+  const meta = parseCourseMeta(course);
+  const mod = courseModality(course);
   const on = Boolean(course.is_favorite);
   const tone = Math.abs(Number(course.id) || 0) % 4;
   const next = nextDue(row.items);
@@ -1704,38 +1729,42 @@ function CourseCard({ row, index = 0, today, onOpen, onOpenMessagesModal, onTogg
         <header className="cb-card-head">
           <div className="cb-card-ident">
             <span className={`cb-initials is-tone-${tone}`} aria-hidden="true">
-              {initials(course.name)}
+              {initials(meta.title)}
             </span>
             <div className="cb-title-wrap">
-              <button type="button" className="cb-course-title" onClick={() => onOpen(row.id, null)}>
-                {course.name}
+              <button
+                type="button"
+                className="cb-course-title"
+                onClick={() => onOpen(row.id, null)}
+                title={meta.title !== course.name ? course.name : undefined}
+              >
+                {meta.title}
               </button>
-              {(course.course_code || courseModality(course)) && (
+              {(mod || meta.location || meta.shift) && (
                 <div className="cb-course-subrow">
                   <ModalityBadge course={course} />
-                  {course.course_code && (
-                    <p className="cb-course-meta">
-                      <span className="cb-code-text">{course.course_code}</span>
-                      <WorkspaceDots courseId={course.id} />
-                    </p>
-                  )}
+                  {meta.location && <span className="cb-meta-pill is-location">{meta.location}</span>}
+                  {meta.shift && <span className="cb-meta-pill is-shift">{meta.shift}</span>}
                 </div>
               )}
             </div>
           </div>
-          {onToggleFavorite && (
-            <button
-              type="button"
-              className={`cb-star${on ? ' is-on' : ''}`}
-              aria-pressed={on}
-              disabled={pendingFavoriteId === course.id}
-              onClick={() => onToggleFavorite(course)}
-              aria-label={`${on ? 'Tirar' : 'Pôr'} ${course.name} ${on ? 'dos' : 'nos'} favoritos`}
-              title={on ? 'Tirar dos favoritos' : 'Pôr nos favoritos'}
-            >
-              <Star size={18} strokeWidth={1.8} fill={on ? 'currentColor' : 'none'} aria-hidden="true" />
-            </button>
-          )}
+          <div className="cb-card-head-actions">
+            <WorkspaceDots courseId={course.id} pill />
+            {onToggleFavorite && (
+              <button
+                type="button"
+                className={`cb-star${on ? ' is-on' : ''}`}
+                aria-pressed={on}
+                disabled={pendingFavoriteId === course.id}
+                onClick={() => onToggleFavorite(course)}
+                aria-label={`${on ? 'Tirar' : 'Pôr'} ${course.name} ${on ? 'dos' : 'nos'} favoritos`}
+                title={on ? 'Tirar dos favoritos' : 'Pôr nos favoritos'}
+              >
+                <Star size={18} strokeWidth={1.8} fill={on ? 'currentColor' : 'none'} aria-hidden="true" />
+              </button>
+            )}
+          </div>
         </header>
 
         {/* Grupo 2: Progresso Acadêmico (Atual, Meta 60, Diferença) */}
@@ -1889,7 +1918,16 @@ function CourseCard({ row, index = 0, today, onOpen, onOpenMessagesModal, onTogg
                 {msgSummary.text}
               </span>
             </span>
-            {msgSummary.sub && <span className="cb-meta-date">{msgSummary.sub.replace(', ', ' · ')}</span>}
+            {msgSummary.sub && (() => {
+              const sep = msgSummary.sub.lastIndexOf(', ');
+              if (sep < 0) return <span className="cb-meta-date">{msgSummary.sub}</span>;
+              return (
+                <span className="cb-meta-right">
+                  <span className="cb-meta-sender">{msgSummary.sub.slice(0, sep)}</span>
+                  <span className="cb-meta-when">· {msgSummary.sub.slice(sep + 2)}</span>
+                </span>
+              );
+            })()}
           </button>
 
           <button
@@ -1911,26 +1949,37 @@ function CourseCard({ row, index = 0, today, onOpen, onOpenMessagesModal, onTogg
         </div>
       </div>
 
-      {/* Footer: Anotações */}
-      <button
-        type="button"
-        className="cb-card-foot"
-        onClick={() => onOpen(row.id, 'anotacoes')}
-        title={`Abrir Anotações de ${course.name}`}
-      >
-        <span className="cb-foot-left">
+      {/* Footer: Anotações, Código centralizado e Ação */}
+      <footer className="cb-card-foot">
+        <button
+          type="button"
+          className="cb-foot-left"
+          onClick={() => onOpen(row.id, 'anotacoes')}
+          title={`Abrir Anotações de ${course.name}`}
+        >
           <NotebookPen size={15} strokeWidth={1.8} aria-hidden="true" />
           {noteSummary.empty ? (
             <span>Anotações</span>
           ) : (
             <span className="cb-foot-preview">{noteSummary.text}</span>
           )}
-        </span>
-        <span className="cb-foot-action">
-          {noteSummary.empty ? 'Escrever' : noteSummary.sub || 'Abrir'}
+        </button>
+        {meta.code && (
+          <span className="cb-foot-code" title={course.course_code || meta.code}>
+            <span className="cb-foot-hash" aria-hidden="true">#</span>
+            {meta.code}
+          </span>
+        )}
+        <button
+          type="button"
+          className="cb-foot-action"
+          onClick={() => onOpen(row.id, 'anotacoes')}
+          title={`Abrir Anotações de ${course.name}`}
+        >
+          <span>{noteSummary.empty ? 'Escrever' : noteSummary.sub || 'Abrir'}</span>
           <ChevronRight size={13} strokeWidth={2} aria-hidden="true" />
-        </span>
-      </button>
+        </button>
+      </footer>
     </li>
   );
 }

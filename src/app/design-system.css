@@ -2124,11 +2124,11 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 16px;
+  gap: 20px;
   height: 100%;
   min-width: 0;
   padding: 20px;
-  border-radius: 14px;
+  border-radius: 18px;
   background: var(--cb-container);
   border: 1px solid var(--cb-outline-variant);
   box-sizing: border-box;
@@ -2142,7 +2142,7 @@
 .courses-bento .cb-card-body {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
   min-width: 0;
 }
 
@@ -2167,8 +2167,8 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 10px;
   background: var(--cb-container-high);
   border: 1px solid var(--cb-outline-variant);
@@ -2201,8 +2201,35 @@
 .courses-bento .cb-title-wrap {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
   min-width: 0;
+  flex: 1;
+}
+
+.courses-bento .cb-card-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.courses-bento .cb-ws-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 9999px;
+  background: var(--cb-container-low);
+  border: 1px solid color-mix(in srgb, var(--cb-outline-variant) 75%, transparent);
+  flex: none;
+}
+
+.courses-bento .cb-ws-pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--ws-dot);
+  flex: none;
 }
 
 .courses-bento .cb-course-title {
@@ -2402,19 +2429,21 @@
 .courses-bento .cb-activity-box {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
   width: 100%;
   padding: 12px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--cb-container-low);
+  border: 1px solid color-mix(in srgb, var(--cb-outline-variant) 65%, transparent);
+  border-radius: 14px;
+  background: var(--cb-container-lowest);
   text-align: left;
   cursor: pointer;
-  transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1);
+  transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 120ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .courses-bento .cb-activity-box:hover {
-  background: var(--cb-container-high);
+  background: var(--cb-container-low);
+  border-color: var(--cb-outline-variant);
 }
 
 .courses-bento .cb-activity-box.is-idle {
@@ -2433,7 +2462,7 @@
 .courses-bento .cb-card-timeline {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   height: 20px;
 }
 
@@ -2451,8 +2480,8 @@
 
 .courses-bento .cb-tl-slot {
   flex: 1;
-  height: 8px;
-  border-radius: 4px;
+  height: 6px;
+  border-radius: 9999px;
   background: var(--cb-container-highest);
 }
 
@@ -2465,9 +2494,12 @@
 }
 
 .courses-bento .cb-tl-slot.is-today {
-  height: 100%;
-  background: color-mix(in srgb, var(--cb-lime) 45%, transparent);
-  border: 2px solid var(--cb-lime-strong);
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 6px;
+  background: var(--cb-success-bg);
+  border: 1.5px solid var(--cb-lime-strong);
 }
 
 .courses-bento .cb-tl-slot.is-urgente {
@@ -3142,7 +3174,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
   width: 100%;
   padding: 2px 0;
   border: 0;
@@ -3161,7 +3193,33 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  flex: 1;
+  flex: 0 1 auto;
+}
+
+.courses-bento .cb-meta-right {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--cb-on-surface-variant);
+}
+
+.courses-bento .cb-meta-sender {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.courses-bento .cb-meta-when {
+  flex: none;
+  white-space: nowrap;
 }
 
 .courses-bento .cb-meta-icon {
@@ -3201,19 +3259,15 @@
   color: var(--cb-on-surface-variant);
 }
 
-/* Footer do Card: Anotações */
+/* Footer do Card: Anotações, Código # centralizado e Ação */
 .courses-bento .cb-card-foot {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   width: 100%;
   padding: 12px 0 0;
-  border: 0;
   border-top: 1px solid var(--cb-outline-variant);
-  background: none;
-  text-align: left;
-  cursor: pointer;
 }
 
 .courses-bento .cb-foot-left {
@@ -3221,14 +3275,42 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
+  max-width: 100%;
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--cb-on-surface-variant);
   font-size: 12px;
   font-weight: 500;
+  text-align: left;
+  cursor: pointer;
   transition: color 120ms cubic-bezier(0.2, 0, 0, 1);
 }
 
-.courses-bento .cb-card-foot:hover .cb-foot-left {
+.courses-bento .cb-foot-left:hover {
   color: var(--cb-on-surface);
+}
+
+.courses-bento .cb-foot-code {
+  grid-column: 2;
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-family: var(--ds-font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  letter-spacing: 0.05em;
+  color: var(--cb-on-surface);
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+}
+
+.courses-bento .cb-foot-hash {
+  color: var(--cb-on-surface-variant);
 }
 
 .courses-bento .cb-foot-preview {
@@ -3240,29 +3322,31 @@
 }
 
 .courses-bento .cb-foot-action {
+  grid-column: 3;
+  justify-self: end;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  flex: none;
-  padding: 5px 11px;
-  border-radius: 8px;
-  background: var(--cb-container-high);
-  border: 1px solid var(--cb-outline-variant);
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--cb-success-bg) 65%, transparent);
+  border: 1px solid color-mix(in srgb, var(--cb-success-fg) 38%, transparent);
   font-size: 12px;
   font-weight: 500;
   line-height: 16px;
-  color: var(--cb-accent-text);
+  color: var(--cb-success-fg);
+  cursor: pointer;
   transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1),
     border-color 120ms cubic-bezier(0.2, 0, 0, 1),
     transform 120ms cubic-bezier(0.2, 0, 0, 1);
 }
 
-.courses-bento .cb-card-foot:hover .cb-foot-action {
-  background: color-mix(in srgb, var(--cb-lime) 14%, var(--cb-container-high));
-  border-color: color-mix(in srgb, var(--cb-lime) 55%, var(--cb-outline-variant));
+.courses-bento .cb-foot-action:hover {
+  background: var(--cb-success-bg);
+  border-color: color-mix(in srgb, var(--cb-success-fg) 60%, transparent);
 }
 
-.courses-bento .cb-card-foot:active .cb-foot-action {
+.courses-bento .cb-foot-action:active {
   transform: translateY(1px);
 }
 
@@ -3620,6 +3704,44 @@
   line-height: 15px;
 }
 
+.courses-bento .cb-card-ws-row:empty {
+  display: none;
+}
+
+.courses-bento .cb-card-ws-row .cb-ws-dots {
+  margin-left: 0;
+}
+
+.courses-bento .cb-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  font-family: var(--ds-font-mono, monospace);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 15px;
+  background: var(--cb-container-high);
+  color: var(--cb-on-surface-variant);
+  border: 1px solid var(--cb-outline-variant);
+}
+
+.courses-bento .cb-meta-pill.is-location {
+  background: var(--cb-secondary-bg);
+  color: var(--cb-secondary-fg);
+  border-color: color-mix(in srgb, var(--cb-secondary-fg) 22%, transparent);
+}
+
+.courses-bento .cb-meta-pill.is-shift {
+  background: var(--cb-success-bg);
+  color: var(--cb-success-fg);
+  border-color: color-mix(in srgb, var(--cb-success-fg) 24%, transparent);
+}
+
+.courses-bento .cb-modality-pill.is-teorico,
 .cb-modality-pill.is-teorico {
   background: var(--cb-info-bg, rgba(127, 179, 213, 0.16));
   color: var(--cb-info-fg, #135580);

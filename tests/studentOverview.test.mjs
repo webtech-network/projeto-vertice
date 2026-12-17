@@ -14,6 +14,7 @@ import {
   applyMissedMarks,
   gradeSelectionIds,
   courseModality,
+  parseCourseMeta,
   getWeekDays,
   weekMapItems,
   headerStats,
@@ -125,6 +126,33 @@ test('placar usa a seleção inteligente de 100 pts (ou a salva pelo aluno)', ()
   assert.equal(p.gained, 80);
   // Seleção salva na aba Notas vale no lugar da inteligente.
   assert.deepEqual([...gradeSelectionIds(raw, [1, 3, 99])].sort(), ['1', '3']);
+});
+
+test('parseCourseMeta extrai título limpo, local, horário e código numérico', () => {
+  assert.deepEqual(
+    parseCourseMeta({
+      name: 'Algoritmos e Estruturas de Dados II - Ciência da Computação - Campus Lourdes - PLU - Manhã - 2026/2',
+      course_code: '(4350100) Algoritmos e Estruturas de Dados II',
+    }),
+    {
+      title: 'Algoritmos e Estruturas de Dados II',
+      location: 'Lourdes',
+      shift: 'Manhã',
+      code: '4350100',
+    },
+  );
+  assert.deepEqual(
+    parseCourseMeta({
+      name: 'Extensão Universitária',
+      course_code: 'EXT-2026',
+    }),
+    {
+      title: 'Extensão Universitária',
+      location: null,
+      shift: null,
+      code: 'EXT-2026',
+    },
+  );
 });
 
 test('courseModality identifica Teórico (final 00) e Lab (demais finais) pelo course_code', () => {

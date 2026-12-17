@@ -14,8 +14,10 @@ updated: 2026-12-17
 ## Cartões
 
 - Grade de até 3 colunas (1 mobile, 2 tablet, 3 desktop), altura uniforme: cabeçalho
-  (iniciais, nome, favorito), notas (barra com meta de 60 e selo de situação), próxima
-  atividade (mini linha do tempo de 14 dias) e mensagem/arquivo recentes; rodapé Anotações.
+  (iniciais, nome limpo do curso, tags de modalidade/local/horário, pílula com bolinhas dos
+  workspaces ao lado do favorito), notas (barra com meta de 60 e selo de situação), próxima
+  atividade (mini linha do tempo de 14 dias) e mensagem/arquivo recentes; rodapé em 3 colunas
+  com Anotações à esquerda, código `#XXXXXXX` selecionável ao centro e botão de ação à direita.
 - Legenda abaixo da grade: atrasada, hoje, hoje ou amanhã, a entregar, entregue, fim de semana,
   pontos ganhos, em risco e 60% para passar. Some com o painel aberto.
 
