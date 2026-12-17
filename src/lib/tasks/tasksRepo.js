@@ -70,11 +70,16 @@ export async function getTask(id) {
 // Quick-create (spec section 6): only a title is required. Every other
 // field starts at a sensible empty default and is filled in later via
 // updateTask from TaskDetailModal.jsx.
-export async function createTask({ title, projectId = null }) {
+// `description`/`canvasReferences` opcionais: "Criar tarefa" a partir de uma
+// mensagem (specs/capabilities/messages-ai-assist.md) já cria com eles.
+export async function createTask({ title, projectId = null, description, canvasReferences }) {
   const supabase = createSupabaseBrowserClient();
+  const row = { title, project_id: projectId };
+  if (description) row.description = description;
+  if (canvasReferences) row.canvas_references = canvasReferences;
   const { data, error } = await supabase
     .from('tasks')
-    .insert({ title, project_id: projectId })
+    .insert(row)
     .select()
     .single();
   if (error) throw error;

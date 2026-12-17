@@ -38,6 +38,7 @@ import { canvasKeys, fetchCourseAssignments, fetchCourseFiles, useMessagesInboxQ
 import { STALE } from '@/lib/query/queryClient';
 import { listCourseNotes } from '@/lib/courseNotes/courseNotesRepo';
 import { useMissedAssignments } from '@/lib/missedAssignments';
+import { conversationCourseId } from '@/lib/messageInsights';
 import { getStoredStudentGradeSelections } from '@/lib/studentGradePreferences';
 import {
   WINDOW_DAYS,
@@ -170,10 +171,6 @@ function initials(name) {
   return (words.slice(0, 2).map((w) => w[0]).join('') || String(name ?? '?').slice(0, 2)).toUpperCase();
 }
 
-function courseCourseIds(conversation) {
-  return Object.keys(conversation.audience_contexts?.courses || {});
-}
-
 function senderName(conversation, currentUserId) {
   if (conversation.properties?.includes('last_author')) return 'Você';
   const people = (conversation.participants || []).filter((p) => !currentUserId || p.id !== currentUserId);
@@ -282,7 +279,9 @@ export default function StudentCourseOverview({
         .filter((f) => !f.hidden)
         .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
       const courseConversations = conversations
-        .filter((c) => courseCourseIds(c).includes(id))
+        // Só conversas cujo curso é certo (`conversationCourseId`): uma mensagem
+        // a quem tem vários cursos em comum não aparece em todos eles.
+        .filter((c) => conversationCourseId(c) === id)
         .sort((a, b) => new Date(b.last_message_at ?? 0) - new Date(a.last_message_at ?? 0));
       const latestConversation = courseConversations[0];
       const note = notes.find((n) => n.courseCode === course.course_code || String(n.courseId) === id);
@@ -314,6 +313,7 @@ export default function StudentCourseOverview({
         retry: { atividades: aq?.refetch, notas: aq?.refetch, arquivos: fq?.refetch, mensagens: inboxQuery.refetch },
         latestFile: files[0] ?? null,
         latestConversation: latestConversation ?? null,
+        unreadMessages: courseConversations.filter((c) => c.workflow_state === 'unread').length,
         recentConversations: courseConversations.slice(0, 6),
         note: note ?? null,
       };
@@ -937,7 +937,12 @@ function sectionSummary(row, section, today, currentUserId) {
     const c = row.latestConversation;
     if (!c) return { text: 'Nenhuma mensagem', empty: true };
     const d = c.last_message_at ? relativeDay(Math.round((startOfDay(new Date(c.last_message_at)) - today) / 86400000), today) : '';
-    return { text: c.subject || '(sem assunto)', sub: [senderName(c, currentUserId), d].filter(Boolean).join(', '), unread: c.workflow_state === 'unread' };
+    return {
+      text: c.subject || '(sem assunto)',
+      sub: [senderName(c, currentUserId), d].filter(Boolean).join(', '),
+      unread: c.workflow_state === 'unread',
+      unreadCount: row.unreadMessages ?? 0,
+    };
   }
   if (section === 'arquivos') {
     if (row.loading.arquivos) return { text: 'Carregando…', empty: true };
@@ -1130,6 +1135,16 @@ function MapHeader({ weekDays, weekOffset, onPrevWeek, onNextWeek, onResetWeek }
         </th>
       </tr>
     </thead>
+  );
+}
+
+// Quantas conversas do curso estão não lidas (specs/capabilities/messages-inbox-tools.md).
+function UnreadCount({ count }) {
+  const label = `${count} não lida${count === 1 ? '' : 's'}`;
+  return (
+    <span className="cb-unread-count" title={label} aria-label={label}>
+      {count > 99 ? '99+' : count}
+    </span>
   );
 }
 
@@ -1360,7 +1375,10 @@ function MapRow({ row, today, weekDays, onOpen, onOpenMessagesModal, onToggleFav
             <span className="cb-map-cell-sub">Nenhuma mensagem</span>
           ) : (
             <>
-              <span className={`cb-map-cell-title${msgSummary.unread ? ' is-unread' : ''}`}>{msgSummary.text}</span>
+              <span className={`cb-map-cell-title${msgSummary.unread ? ' is-unread' : ''}`}>
+                {msgSummary.unreadCount > 0 && <UnreadCount count={msgSummary.unreadCount} />}
+                {msgSummary.text}
+              </span>
               {msgSummary.sub && <span className="cb-map-cell-sub">{msgSummary.sub.replace(', ', ' · ')}</span>}
             </>
           )}
@@ -1705,6 +1723,7 @@ function CourseCard({ row, today, onOpen, onOpenMessagesModal, onToggleFavorite,
           >
             <span className="cb-meta-left">
               <Mail size={15} strokeWidth={1.8} className="cb-meta-icon" aria-hidden="true" />
+              {msgSummary.unreadCount > 0 && <UnreadCount count={msgSummary.unreadCount} />}
               <span
                 className={`cb-meta-text${msgSummary.empty ? ' is-muted' : ''}${msgSummary.unread ? ' is-unread' : ''}${msgSummary.failed ? ' is-error' : ''}`}
               >

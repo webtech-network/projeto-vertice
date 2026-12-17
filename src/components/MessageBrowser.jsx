@@ -1,10 +1,14 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { ChevronRight, ChevronsDown, ChevronsUp, ExternalLink, RefreshCw, SquarePen } from 'lucide-react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ChevronRight, ChevronsDown, ChevronsUp, ExternalLink, GripVertical, RefreshCw, SquarePen } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { MessageFavorites, MessageArchived } from './MessageSections';
 import MessageList from './MessageList';
+import MessageFilterBar, { EMPTY_MESSAGE_FILTERS, useFilteredConversations } from './MessageFilterBar';
+import { useRole } from './ViewRoleProvider';
+import { moveKey, orderByKeys } from '@/lib/messageInsights';
+import { saveMessageGroupOrder, useMessagePreferences } from '@/lib/messagePreferences';
 import { groupConversationsByCourse } from '@/lib/messageGrouping';
 import { cacheStatus, useMessagesInboxQuery } from '@/lib/query/canvasQueries';
 import { courseMessagesUrl } from '@/lib/canvasLinks';
@@ -37,6 +41,13 @@ export default function MessageBrowser({ currentUserId, baseUrl, integrations })
   const [courseFilter, setCourseFilter] = useState('other');
   const [collapsedKeys, setCollapsedKeys] = useState(() => new Set());
   const [composing, setComposing] = useState(false);
+  const contextSelectRef = useRef(null);
+  const { groupOrder } = useMessagePreferences();
+  const [draggedKey, setDraggedKey] = useState(null);
+  const [dragOverKey, setDragOverKey] = useState(null);
+  const [filters, setFilters] = useState(EMPTY_MESSAGE_FILTERS);
+  const { can, rolesFeatureEnabled } = useRole();
+  const canUseMessageAI = !rolesFeatureEnabled || can('useMessageAI');
 
   const inboxQuery = useMessagesInboxQuery();
   const courses = useMemo(() => inboxQuery.data?.courses ?? [], [inboxQuery.data]);
@@ -51,11 +62,79 @@ export default function MessageBrowser({ currentUserId, baseUrl, integrations })
   // Favorite courses with zero messages don't get a section at all — the
   // select still lists every favorite course, so picking one of those just
   // shows the "nenhuma mensagem" empty state instead of an empty section.
+  const filteredConversations = useFilteredConversations(conversations, filters, currentUserId);
+  // Ordem arrastada pelo usuário (salva na conta); curso sem posição salva
+  // fica depois, na ordem de sempre.
   const groups = useMemo(
-    () => groupConversationsByCourse(conversations, courses).filter((g) => g.conversations.length > 0),
-    [conversations, courses],
+    () =>
+      orderByKeys(
+        groupConversationsByCourse(filteredConversations, courses).filter((g) => g.conversations.length > 0),
+        groupOrder,
+        groupKey,
+      ),
+    [filteredConversations, courses, groupOrder],
+  );
+  // Todas as chaves possíveis (inclusive grupos vazios agora), na ordem atual.
+  const allGroupKeys = useMemo(
+    () => orderByKeys([...courses.map((c) => String(c.id)), 'other'], groupOrder, (k) => k),
+    [courses, groupOrder],
   );
   const visibleGroups = courseFilter ? groups.filter((g) => groupKey(g) === courseFilter) : groups;
+  const visibleConversations = useMemo(() => visibleGroups.flatMap((g) => g.conversations), [visibleGroups]);
+
+  // A caixa de Contexto tem a largura do texto escolhido, em qualquer
+  // navegador: mede uma cópia invisível da própria caixa com só a opção
+  // escolhida (um <select> sem largura fixa tem a largura da maior opção, aqui
+  // a única — texto + padding + seta, como o navegador desenha). Mede de novo
+  // quando as fontes terminam de carregar.
+  useLayoutEffect(() => {
+    const select = contextSelectRef.current;
+    if (!select) return undefined;
+    let cancelled = false;
+    const fit = () => {
+      if (cancelled || !select.isConnected) return;
+      const probe = select.cloneNode(false);
+      probe.removeAttribute('id');
+      probe.setAttribute('aria-hidden', 'true');
+      probe.tabIndex = -1;
+      const option = document.createElement('option');
+      option.text = select.options[select.selectedIndex]?.text ?? '';
+      probe.appendChild(option);
+      Object.assign(probe.style, {
+        position: 'absolute',
+        visibility: 'hidden',
+        pointerEvents: 'none',
+        width: 'auto',
+        minWidth: '0',
+        maxWidth: 'none',
+        fieldSizing: 'fixed',
+      });
+      select.parentNode.appendChild(probe);
+      const width = Math.ceil(probe.getBoundingClientRect().width) + 2;
+      probe.remove();
+      if (width > 2) select.style.width = `${width}px`;
+    };
+    fit();
+    document.fonts?.ready.then(fit);
+    return () => {
+      cancelled = true;
+    };
+  }, [courseFilter, courses]);
+
+  const canReorder = courseFilter === '' && groups.length > 1;
+
+  function moveGroup(fromKey, toKey) {
+    if (!fromKey || !toKey || fromKey === toKey) return;
+    saveMessageGroupOrder(moveKey(allGroupKeys, fromKey, toKey));
+  }
+
+  // Alt+↑/↓ no título move o grupo (mesmo atalho das abas do curso).
+  function handleGroupKeyDown(e, key, index) {
+    if (!canReorder || !e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    const target = groups[index + (e.key === 'ArrowUp' ? -1 : 1)];
+    if (target) moveGroup(key, groupKey(target));
+  }
 
   function toggleGroup(key) {
     setCollapsedKeys((prev) => {
@@ -93,7 +172,13 @@ export default function MessageBrowser({ currentUserId, baseUrl, integrations })
       <div className="browser-controls">
         <div className="provider-select">
           <label htmlFor="course-filter">Contexto</label>
-          <select id="course-filter" value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)}>
+          <select
+            id="course-filter"
+            ref={contextSelectRef}
+            className="context-select"
+            value={courseFilter}
+            onChange={(e) => setCourseFilter(e.target.value)}
+          >
             <option value="">Todos os favoritos</option>
             <option value="other">Mensagens diretas</option>
             {courses.map((course) => (
@@ -137,6 +222,17 @@ export default function MessageBrowser({ currentUserId, baseUrl, integrations })
         </div>
       </div>
 
+      {!isEmpty && (
+        <MessageFilterBar
+          conversations={visibleConversations}
+          filters={filters}
+          onChange={setFilters}
+          integrations={integrations}
+          canUseMessageAI={canUseMessageAI}
+          resultCount={visibleConversations.length}
+        />
+      )}
+
       {composing && (
         <NewMessagePanel
           courses={courses}
@@ -154,8 +250,8 @@ export default function MessageBrowser({ currentUserId, baseUrl, integrations })
 
       {inboxQuery.data?.truncated && (
         <p className="alert alert-warning" role="status">
-          Mostrando apenas as 300 conversas mais recentes da caixa de entrada; mensagens mais antigas não foram
-          carregadas. Use o Canvas para ver o histórico completo.
+          Mostrando apenas as conversas mais recentes (até 300 da caixa de entrada e 300 dos cursos favoritos);
+          mensagens mais antigas não foram carregadas. Use o Canvas para ver o histórico completo.
         </p>
       )}
 
@@ -166,18 +262,58 @@ export default function MessageBrowser({ currentUserId, baseUrl, integrations })
       ) : visibleGroups.length === 0 ? (
         <p className="lede">Nenhuma mensagem encontrada.</p>
       ) : (
-        visibleGroups.map((group) => {
+        visibleGroups.map((group, index) => {
           const key = groupKey(group);
           const collapsed = collapsedKeys.has(key);
           const title = group.course ? group.course.name : 'Mensagens diretas';
           return (
-            <section className="message-group" key={key}>
-              <div className="message-group-header">
+            <section
+              className={`message-group${draggedKey === key ? ' is-dragging' : ''}${
+                dragOverKey === key && draggedKey && draggedKey !== key ? ' is-drag-over' : ''
+              }`}
+              key={key}
+              onDragOver={(e) => {
+                if (!draggedKey) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                if (dragOverKey !== key) setDragOverKey(key);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                moveGroup(draggedKey, key);
+                setDraggedKey(null);
+                setDragOverKey(null);
+              }}
+            >
+              <div
+                className="message-group-header"
+                draggable={canReorder}
+                onDragStart={(e) => {
+                  setDraggedKey(key);
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', key);
+                }}
+                onDragEnd={() => {
+                  setDraggedKey(null);
+                  setDragOverKey(null);
+                }}
+              >
+                {canReorder && (
+                  <span
+                    className="message-group-grip"
+                    title="Arraste para mudar a ordem (ou Alt + ↑/↓)"
+                    aria-hidden="true"
+                  >
+                    <GripVertical size={16} strokeWidth={2} />
+                  </span>
+                )}
                 <button
                   type="button"
                   className="message-group-toggle"
                   onClick={() => toggleGroup(key)}
+                  onKeyDown={(e) => handleGroupKeyDown(e, key, index)}
                   aria-expanded={!collapsed}
+                  aria-keyshortcuts={canReorder ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
                 >
                   <span className={`group-chevron${collapsed ? '' : ' expanded'}`} aria-hidden="true">
                     <ChevronRight size={16} strokeWidth={2} />

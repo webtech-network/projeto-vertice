@@ -51,7 +51,7 @@ test('logout apaga só as preferências que são dados da conta', () => {
   const storage = { removeItem: (k) => data.delete(k) };
   clearUserScopedPreferences(storage);
   assert.deepEqual([...data.keys()], ['vertice:theme']);
-  assert.equal(USER_SCOPED_PREFERENCE_KEYS.length, 3);
+  assert.equal(USER_SCOPED_PREFERENCE_KEYS.length, 6);
   // Sem storage (servidor) não quebra.
   clearUserScopedPreferences(undefined);
 });

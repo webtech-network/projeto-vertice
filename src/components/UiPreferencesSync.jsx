@@ -22,6 +22,7 @@ import {
   hasUserChangedMissedAssignments,
   setStoredMissedAssignments,
 } from '@/lib/missedAssignments';
+import { hasUserChangedMessagePreferences, setStoredMessagePreferences } from '@/lib/messagePreferences';
 import {
   getStoredCourseTabsOrder,
   setStoredCourseTabsOrder,
@@ -115,6 +116,9 @@ async function performSync() {
     if (prefs.missedAssignments && !hasUserChangedMissedAssignments()) {
       setStoredMissedAssignments(prefs.missedAssignments, { syncRemote: false });
     }
+    if (prefs.messagePreferences && !hasUserChangedMessagePreferences()) {
+      setStoredMessagePreferences(prefs.messagePreferences, { syncRemote: false });
+    }
     if (Array.isArray(prefs.courseTabsOrder) && prefs.courseTabsOrder.length > 0 && !hasUserChangedCourseTabsOrder()) {
       setStoredCourseTabsOrder(prefs.courseTabsOrder, { syncRemote: false });
     }
@@ -129,6 +133,7 @@ async function performSync() {
     if (!hasUserChangedCourseRole()) setStoredRoleByCourse({}, { syncRemote: false });
     if (!hasUserChangedStudentGradeSelections()) setStoredStudentGradeSelections({}, { syncRemote: false });
     if (!hasUserChangedMissedAssignments()) setStoredMissedAssignments({}, { syncRemote: false });
+    if (!hasUserChangedMessagePreferences()) setStoredMessagePreferences({}, { syncRemote: false });
     const payload = {
       theme: getStoredTheme(),
       active_workspace_id: activeId === BASE_WORKSPACE_ID ? null : activeId,

@@ -27,6 +27,12 @@ export function toApp(row) {
       : row.missed_assignments && typeof row.missed_assignments === 'object'
         ? row.missed_assignments
         : {},
+    // null = coluna ausente (migração 21 não aplicada), mesmo critério acima.
+    messagePreferences: !('message_preferences' in row)
+      ? null
+      : row.message_preferences && typeof row.message_preferences === 'object'
+        ? row.message_preferences
+        : {},
     courseTabsOrder: Array.isArray(row.course_tabs_order) ? row.course_tabs_order : [],
     updatedAt: new Date(row.updated_at).getTime(),
   };

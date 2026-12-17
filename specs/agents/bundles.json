@@ -6,6 +6,7 @@
       "files": [
         "platform/auth-and-session.md",
         "contracts/supabase-schema.md",
+        "contracts/ui-preferences-schema.md",
         "capabilities/administracao.md",
         "capabilities/admin-email.md",
         "capabilities/admin-mensagens.md",
@@ -73,12 +74,15 @@
     },
     {
       "id": "canvas-messages",
-      "keywords": ["mensagem", "mensagens", "conversa", "conversation", "inbox", "responder", "reply", "compor"],
+      "keywords": ["mensagem", "mensagens", "conversa", "conversation", "inbox", "responder", "reply", "compor", "não lida", "aguardando resposta", "modelo de resposta", "rascunho", "triagem"],
       "files": [
         "platform/canvas-integration.md",
         "contracts/canvas-api.md",
         "contracts/ai-adapter-contract.md",
-        "capabilities/messages.md"
+        "capabilities/messages.md",
+        "capabilities/messages-inbox-tools.md",
+        "capabilities/messages-starred-archived.md",
+        "capabilities/messages-ai-assist.md"
       ],
       "note": "Mensagens do Canvas + resposta com IA"
     },
@@ -88,6 +92,7 @@
       "files": [
         "contracts/ai-adapter-contract.md",
         "contracts/supabase-schema.md",
+        "contracts/ui-preferences-schema.md",
         "capabilities/ai-integrations.md",
         "capabilities/perfil.md",
         "capabilities/prompt-customization.md"
@@ -111,6 +116,7 @@
       "files": [
         "platform/data-storage.md",
         "contracts/supabase-schema.md",
+        "contracts/ui-preferences-schema.md",
         "capabilities/tasks.md",
         "capabilities/workspaces.md",
         "capabilities/course-notes.md"
@@ -134,7 +140,8 @@
       "files": [
         "platform/data-storage.md",
         "platform/validation-model.md",
-        "contracts/supabase-schema.md"
+        "contracts/supabase-schema.md",
+        "contracts/ui-preferences-schema.md"
       ],
       "note": "Modelo de dados, RLS e persistência"
     },
@@ -182,6 +189,7 @@
         "platform/deployment-and-infra.md",
         "platform/data-storage.md",
         "contracts/supabase-schema.md",
+        "contracts/ui-preferences-schema.md",
         "decisions/0008-postgres-realtime-migracao.md"
       ],
       "note": "Deploy, containers, Supabase self-hosted e variáveis de ambiente"

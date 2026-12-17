@@ -585,6 +585,39 @@ export async function setConversationStarred(client, conversationId, starred) {
   return response.data;
 }
 
+// Marca como lida ou não lida (não mexe em arquivada/estrela).
+export async function setConversationReadState(client, conversationId, workflowState) {
+  const response = await client.put(`/conversations/${conversationId}`, {
+    conversation: { workflow_state: workflowState === 'unread' ? 'unread' : 'read' },
+  });
+  return response.data;
+}
+
+// Lote: uma chamada `PUT /conversations` com até 500 ids e o `event`
+// (mark_as_read, mark_as_unread, archive…). O Canvas aplica num job e devolve
+// um Progress; esperamos o job terminar (até `waitMs`) para o erro aparecer.
+// `done: false` = ainda rodando quando o tempo acabou (o job segue no Canvas).
+export async function batchUpdateConversations(client, ids, event, { waitMs = 8000, intervalMs = 300 } = {}) {
+  const response = await client.put('/conversations', { conversation_ids: ids, event });
+  const progress = response.data;
+  if (!progress?.id || progress.workflow_state === 'completed') return { done: true };
+  if (progress.workflow_state === 'failed') throw new Error('Canvas não aplicou a ação em lote.');
+  const deadline = Date.now() + waitMs;
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+    const { data } = await client.get(`/progress/${progress.id}`);
+    if (data?.workflow_state === 'completed') return { done: true };
+    if (data?.workflow_state === 'failed') throw new Error('Canvas não aplicou a ação em lote.');
+  }
+  return { done: false };
+}
+
+// Total de conversas não lidas do usuário (Canvas devolve `unread_count` como string).
+export async function getUnreadConversationCount(client) {
+  const response = await client.get('/conversations/unread_count');
+  return Number(response.data?.unread_count) || 0;
+}
+
 // Desarquiva: volta a conversa para a Caixa de Entrada como 'unread' ou 'read'
 // (o Canvas perde o estado original ao arquivar; quem chama informa).
 export async function unarchiveConversation(client, conversationId, workflowState = 'unread') {

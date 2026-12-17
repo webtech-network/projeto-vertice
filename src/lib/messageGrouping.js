@@ -25,6 +25,23 @@ export function countMessagesByCourse(conversations, courseIds) {
 }
 
 /**
+ * Busca de contagem cortada no teto (conversas do mais recente ao mais antigo):
+ * ids (string) dos cursos cuja contagem pode estar baixa — os que aparecem na
+ * última página lida (`tail` conversas finais; podem continuar além do corte) e
+ * os que ficaram em 0. Um curso que só aparece bem antes do fim está completo.
+ */
+export function possiblyUndercountedCourses(conversations, counts, tail = 100) {
+  const partial = new Set();
+  for (const [courseId, count] of counts) if (count === 0) partial.add(courseId);
+  for (const conversation of conversations.slice(-tail)) {
+    for (const courseId of conversationCourseIds(conversation)) {
+      if (counts.has(courseId)) partial.add(courseId);
+    }
+  }
+  return partial;
+}
+
+/**
  * Groups conversations by course for the messages screen's collapsible
  * sections. A trailing `{ course: null, ... }` bucket holds any conversation
  * that matched no course (e.g. a direct message with no shared course

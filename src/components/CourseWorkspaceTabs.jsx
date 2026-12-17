@@ -9,6 +9,7 @@ import AssignmentsTable from './AssignmentsTable';
 import dynamic from 'next/dynamic';
 import MessageList from './MessageList';
 import { MessageFavorites, MessageArchived } from './MessageSections';
+import MessageFilterBar, { EMPTY_MESSAGE_FILTERS, useFilteredConversations } from './MessageFilterBar';
 import StudentCourseGradesPanel from './StudentCourseGradesPanel';
 import { useRole, useViewRole } from './ViewRoleProvider';
 import { clearActiveCourseId, setActiveCourseId } from '@/lib/activeCourseStore';
@@ -247,6 +248,8 @@ export default function CourseWorkspaceTabs({
     currentUserId: statusQuery.data?.providerUserId ? Number(statusQuery.data.providerUserId) : null,
     integrations: integrationsQuery.data ?? [],
   };
+  const [messageFilters, setMessageFilters] = useState(EMPTY_MESSAGE_FILTERS);
+  const filteredConversations = useFilteredConversations(conversations.data, messageFilters, session.currentUserId);
 
   async function handleMessageAboutAssignment(assignment) {
     let teachers = [];
@@ -410,9 +413,19 @@ export default function CourseWorkspaceTabs({
                 initialRecipients={composeDraft?.recipients ?? []}
               />
             )}
+            {canViewMessages && conversations.data.length > 0 && (
+              <MessageFilterBar
+                conversations={filteredConversations}
+                filters={messageFilters}
+                onChange={setMessageFilters}
+                integrations={session.integrations}
+                canUseMessageAI={canUseMessageAI}
+                resultCount={filteredConversations.length}
+              />
+            )}
             {canViewMessages && (
               <MessageFavorites
-                conversations={conversations.data}
+                conversations={filteredConversations}
                 focusConversationId={focusConversationId}
                 listProps={{
                   currentUserId: session.currentUserId,
@@ -430,9 +443,9 @@ export default function CourseWorkspaceTabs({
               <p className="alert alert-error" role="alert">
                 {conversations.error}
               </p>
-            ) : conversations.data.length > 0 && conversations.data.every((c) => c.starred) ? null : (
+            ) : filteredConversations.length > 0 && filteredConversations.every((c) => c.starred) ? null : (
               <MessageList
-                conversations={conversations.data.filter((c) => !c.starred)}
+                conversations={filteredConversations.filter((c) => !c.starred)}
                 currentUserId={session.currentUserId}
                 baseUrl={session.baseUrl}
                 integrations={session.integrations}

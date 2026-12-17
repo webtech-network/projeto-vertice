@@ -2,7 +2,7 @@
 title: Rotas de API e runtime de servidor
 status: implemented
 domain: backend
-updated: 2026-12-09
+updated: 2026-12-17
 ---
 
 # Rotas de API e runtime de servidor
@@ -15,11 +15,13 @@ updated: 2026-12-09
 
 - **`/api/canvas/**`** — proxy do Canvas LMS (integração opcional): cursos, atividades,
   `grades` (consolidação de notas por curso), `student-grades` (notas do aluno), `recipients` (destinatários permitidos),
-  import, mensagens/conversas (incluindo `messages/archived`), correção de rubrica, favorito, status, disconnect,
-  analytics/students, courses/[courseId]/files (arquivos do curso, por envio), students/[userId]/message, assignment-analytics, peer-reviews
+  import, mensagens/conversas (incluindo `messages/archived`, `messages/unread-count` e o lote
+  `PUT /api/canvas/conversations`), correção de rubrica, favorito, status, disconnect,
+  analytics/students, courses/[courseId]/files, students/[userId]/message, assignment-analytics, peer-reviews
   (POST/DELETE de uma revisão) e group-categories/[categoryId]/groups.
 - **`/api/ai/**`** — IA: `integrations` (CRUD), `integrations/[id]` (models,
-  generate-questions, improve-message, suggest-reply), `configured`, `analyze-student`.
+  generate-questions, improve-message, suggest-reply, summarize-conversation, triage-messages),
+  `configured`, `analyze-student`.
 - **`/api/auth/**`** — `login` (magic-link do Canvas → sessão Supabase) e `logout`.
 - **`/api/github/**` e `/api/google/**`** — OAuth de conexões (login, disconnect,
   pending-connection; google também `refresh`).

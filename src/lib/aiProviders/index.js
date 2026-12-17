@@ -63,3 +63,20 @@ export function listProviders() {
     supportsPenalties,
   }));
 }
+
+// Texto livre a partir de um prompt de sistema + texto do usuário. Reaproveita
+// `improveMessage` de cada driver, que já é exatamente isso (o texto vai como
+// está, ver improvePrompt.js) — usado pelo resumo e pela triagem de mensagens.
+export function completeText(provider, config, { text, systemPrompt }) {
+  return provider.improveMessage({
+    apiKey: config.apiKey,
+    baseUrl: config.baseUrl,
+    model: config.model,
+    temperature: config.temperature,
+    maxTokens: config.maxTokens,
+    presencePenalty: config.presencePenalty,
+    frequencyPenalty: config.frequencyPenalty,
+    text,
+    systemPrompt,
+  });
+}

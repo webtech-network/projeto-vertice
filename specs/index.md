@@ -30,6 +30,7 @@ Legenda: `canvas` · `ai` · `data` · `frontend` (domínios de produto) · `bac
 | [canvas-api.md](contracts/canvas-api.md) | canvas | implemented | Endpoints Canvas usados, `include[]` e gotchas |
 | [ai-adapter-contract.md](contracts/ai-adapter-contract.md) | ai | implemented | Contrato dos drivers de IA (openai/gemini/claude/zai/deepseek) |
 | [quiz-schema.md](contracts/quiz-schema.md) | data | implemented | `quiz.schema.json` + mapeamento `toCanvasPayload` |
+| [ui-preferences-schema.md](contracts/ui-preferences-schema.md) | data | implemented | Colunas de `ui_preferences`, Vault e RPCs de tokens/chaves |
 | [supabase-schema.md](contracts/supabase-schema.md) | data | implemented | Tabelas, RLS, RPCs SECURITY DEFINER, Vault, publicação Realtime |
 
 ## Capabilities (funcionalidades)
@@ -62,6 +63,9 @@ Legenda: `canvas` · `ai` · `data` · `frontend` (domínios de produto) · `bac
 | [google-connection.md](capabilities/google-connection.md) | frontend | implemented | Conexão Google (token no navegador; Drive sync removido) |
 | [tasks.md](capabilities/tasks.md) | data | implemented | Tarefas (Kanban/Eisenhower/Tabela), projetos e export/import |
 | [messages.md](capabilities/messages.md) | canvas | implemented | Mensagens do Canvas (inbox, resposta, IA) |
+| [messages-inbox-tools.md](capabilities/messages-inbox-tools.md) | canvas | implemented | Busca, filtros, lida/não lida, lote, "Aguardando sua resposta" e contador |
+| [messages-starred-archived.md](capabilities/messages-starred-archived.md) | canvas | implemented | Favoritar conversas, seções Favoritadas e Arquivadas, desarquivar sem marcar como lida |
+| [messages-ai-assist.md](capabilities/messages-ai-assist.md) | canvas | implemented | Mensagem → tarefa, atividade citada, quem não entregou, modelos, rascunho, resumo e triagem por IA |
 | [workspaces.md](capabilities/workspaces.md) | data | implemented | Ambientes (workspaces) e escopo ativo |
 | [course-notes.md](capabilities/course-notes.md) | data | implemented | Anotações Markdown por curso |
 | [cli.md](capabilities/cli.md) | cli | implemented | CLI de importação de questões (token fixo do `.env`) |

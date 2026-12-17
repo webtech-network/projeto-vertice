@@ -1,5 +1,6 @@
 import { getQueryClient } from './queryClient';
 import { canvasKeys } from './canvasQueries';
+import { setFavoriteCourse } from './messageListOps';
 
 // Invalidações após mutações no Canvas (ADR-0015). Invalidar só marca como
 // vencido: consultas na tela revalidam já; as demais, quando forem lidas de
@@ -29,8 +30,27 @@ export function invalidateAfterGrading(courseId) {
 // contadores (lista de cursos e painel).
 export function invalidateAfterMessaging(courseId) {
   invalidate(canvasKeys.messagesInbox);
+  invalidate(canvasKeys.messagesUnreadCount);
   invalidate(['canvas', 'messages', 'archived']);
   invalidate(courseId ? canvasKeys.courseMessages(courseId) : anyCourseMessages);
   invalidate(canvasKeys.courses);
+  invalidate(canvasKeys.dashboardSummaryAll);
+}
+
+// Lida/não lida mudou (marcar ou abrir a conversa): só o contador da Sidebar;
+// as listas já foram corrigidas no cache (messageCache.js).
+export function invalidateUnreadCount() {
+  invalidate(canvasKeys.messagesUnreadCount);
+}
+
+// Curso favoritado/desfavoritado: a caixa de Mensagens agrupa pelos cursos
+// favoritos (vêm no mesmo payload da caixa). Ajusta a lista em cache já (o
+// grupo aparece/some na hora) e marca para buscar de novo ao abrir. O painel
+// também conta só favoritos.
+export function invalidateAfterFavoriteChange(course, isFavorite) {
+  getQueryClient().setQueryData(canvasKeys.messagesInbox, (prev) =>
+    setFavoriteCourse(prev, { ...course, is_favorite: isFavorite }, isFavorite),
+  );
+  invalidate(canvasKeys.messagesInbox);
   invalidate(canvasKeys.dashboardSummaryAll);
 }

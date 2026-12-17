@@ -31,6 +31,7 @@ import { useRole, useViewRole } from './ViewRoleProvider';
 import { BASE_WORKSPACE_ID } from '@/lib/workspaces/workspacesRepo';
 import { isPublished } from '@/lib/dashboard';
 import { canvasKeys, cacheStatus, useCoursesQuery } from '@/lib/query/canvasQueries';
+import { invalidateAfterFavoriteChange } from '@/lib/query/invalidation';
 import { COURSE_ROLE_LABELS } from '@/lib/courseRoles';
 import StudentCourseOverview from './StudentCourseOverview';
 import { readCourseBrowserState, writeCourseBrowserState } from '@/lib/courseBrowserState';
@@ -147,6 +148,7 @@ function StudentCoursesView({ currentUserId, infoHint }) {
     try {
       const response = await fetch(`/api/canvas/courses/${course.id}/favorite`, { method: next ? 'POST' : 'DELETE' });
       if (!response.ok) throw new Error();
+      invalidateAfterFavoriteChange(course, next);
     } catch {
       setCache(course.is_favorite);
       setFavoriteError(`Não foi possível ${next ? 'favoritar' : 'desfavoritar'} "${course.name}". Tente novamente.`);
@@ -384,6 +386,7 @@ function TeacherCourseBrowser({ infoHint = null }) {
         method: nextFavorite ? 'POST' : 'DELETE',
       });
       if (!response.ok) throw new Error();
+      invalidateAfterFavoriteChange(course, nextFavorite);
     } catch {
       setFavoriteInCache(course.id, course.is_favorite);
       setFavoriteError(`Não foi possível ${nextFavorite ? 'favoritar' : 'desfavoritar'} "${course.name}". Tente novamente.`);
@@ -747,11 +750,15 @@ function TeacherCourseBrowser({ infoHint = null }) {
                     <span className="pending-badge" title="Não foi possível carregar as mensagens">
                       —
                     </span>
+                  ) : course.message_count === 0 && course.message_count_more ? (
+                    <span className="pending-badge" title="Nenhuma entre as 300 conversas mais recentes; pode haver mais antigas">
+                      —
+                    </span>
                   ) : course.message_count === 0 ? null : (
                     <button
                       type="button"
                       className="pending-badge has-pending pending-badge-btn"
-                      title="Mensagens"
+                      title={course.message_count_more ? 'Mensagens (só as 300 conversas mais recentes foram contadas; pode haver mais)' : 'Mensagens'}
                       onClick={() => openWithFocus(course.id, 'message')}
                     >
                       {course.message_count}
