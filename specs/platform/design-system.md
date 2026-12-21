@@ -8,7 +8,7 @@ updated: 2026-09-17
 # Sistema de design (tokens e primitivas)
 
 > A linguagem visual do Vértice: tokens CSS, o mecanismo de tema (3 estados) e as
-> primitivas de componente reutilizáveis. O *layout* do shell (Sidebar/Topbar, route
+> primitivas de componente reutilizáveis. O _layout_ do shell (Sidebar/Topbar, route
 > groups) vive em [routing-and-shell.md](routing-and-shell.md); aqui é o "como parece".
 
 ## Tokens (`:root`, em `globals.css`)
@@ -20,6 +20,19 @@ updated: 2026-09-17
 - Forma: `--radius` (10px), `--shadow`.
 - Sidebar **sempre escura**: `--sidebar-bg`/`--sidebar-fg`; o logo WebTech é marca em
   traço claro e exige fundo escuro.
+
+## Tipografia e espaçamento Bento
+
+Os tokens de `src/app/foundation-tokens.css` valem para Verde, Clássico e
+Essencial nos dois modos. As famílias e a escala de espaço seguem a
+[biblioteca de fundamentos no Figma](https://www.figma.com/design/qolbbzwjDbpEwsUiLcyYP3?node-id=89-1247).
+
+- `--ds-font-serif` (Libre Baskerville) para títulos, `--ds-font-sans` (Inter)
+  para leitura e controles e `--ds-font-mono` (IBM Plex Mono) para metadados e código.
+- `--ds-space-xxs` a `--ds-space-xxxl` equivalem a 4, 8, 12, 16, 24, 32, 40 e
+  48 px com a raiz em 16 px. Use `padding: var(--ds-space-m)` para um preenchimento de 16 px.
+- `--ds-font-size-xxs` a `--ds-font-size-xxxl` equivalem a 11, 12, 14, 16,
+  18, 20, 24 e 32 px com a raiz em 16 px.
 
 ## Tema (3 estados, sem pré-processador)
 

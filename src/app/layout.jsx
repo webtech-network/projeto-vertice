@@ -1,37 +1,49 @@
-import { Fraunces, IBM_Plex_Sans } from 'next/font/google';
+import { IBM_Plex_Mono, Inter, Libre_Baskerville } from 'next/font/google';
 import Script from 'next/script';
 import bannerOg from '@/assets/images/banner_og.jpeg';
 import { DEFAULT_PALETTE, THEME_INIT_SCRIPT } from '@/lib/theme';
 import { INSTALL_PROMPT_CAPTURE_SCRIPT } from '@/lib/pwaInstall';
 import InstantTooltip from '@/components/InstantTooltip';
 import './globals.css';
+import './foundation-tokens.css';
 import './theme-tokens.css';
 
 const GA_MEASUREMENT_ID = 'G-P5YTWPHMFR';
 const SITE_URL = 'https://vertice.apps.webtech.network/';
 
-const display = Fraunces({
+const display = Libre_Baskerville({
   subsets: ['latin'],
   variable: '--font-display',
-  weight: ['500', '600'],
+  weight: 'variable',
+  style: ['normal', 'italic'],
 });
 
-const body = IBM_Plex_Sans({
+const body = Inter({
   subsets: ['latin'],
   variable: '--font-body',
-  weight: ['400', '500', '600'],
+  weight: 'variable',
+});
+
+const metadataFont = IBM_Plex_Mono({
+  subsets: ['latin'],
+  variable: '--font-metadata',
+  weight: ['400', '500'],
 });
 
 export const metadata = {
   metadataBase: new URL(SITE_URL),
   title: 'Vértice',
-  description: 'Organização pessoal e acadêmica, com o Canvas LMS como uma integração opcional',
+  description:
+    'Organização pessoal e acadêmica, com o Canvas LMS como uma integração opcional',
   openGraph: {
     title: 'Vértice',
-    description: 'Um único painel com as informações relevantes para facilitar o acompanhamento da sua rotina acadêmica.',
+    description:
+      'Um único painel com as informações relevantes para facilitar o acompanhamento da sua rotina acadêmica.',
     url: SITE_URL,
     siteName: 'Vértice | WebTech Network',
-    images: [{ url: bannerOg.src, width: bannerOg.width, height: bannerOg.height }],
+    images: [
+      { url: bannerOg.src, width: bannerOg.width, height: bannerOg.height },
+    ],
     locale: 'pt_BR',
     type: 'website',
   },
@@ -56,7 +68,12 @@ export const viewport = {
 export default function RootLayout({ children }) {
   return (
     // O script de aparência pode trocar data-theme e data-palette antes da hidratação.
-    <html lang="pt-BR" data-palette={DEFAULT_PALETTE} className={`${display.variable} ${body.variable}`} suppressHydrationWarning>
+    <html
+      lang="pt-BR"
+      data-palette={DEFAULT_PALETTE}
+      className={`${display.variable} ${body.variable} ${metadataFont.variable}`}
+      suppressHydrationWarning
+    >
       <body>
         <Script id="theme-init" strategy="beforeInteractive">
           {THEME_INIT_SCRIPT}
@@ -70,7 +87,10 @@ export default function RootLayout({ children }) {
         <Script id="install-prompt-capture" strategy="beforeInteractive">
           {INSTALL_PROMPT_CAPTURE_SCRIPT}
         </Script>
-        <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`} strategy="afterInteractive" />
+        <Script
+          src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
+          strategy="afterInteractive"
+        />
         <Script id="google-analytics" strategy="afterInteractive">
           {`
             window.dataLayer = window.dataLayer || [];
