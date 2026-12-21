@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Archive, ArchiveRestore, ExternalLink, RefreshCw, Star, X } from 'lucide-react';
 import ReplyComposer from './ReplyComposer';
 import ThreadList from './ThreadList';
+import ColorModeSelector from './ColorModeSelector';
 import { useRole } from './ViewRoleProvider';
 import { forgetReadState, recallReadState, rememberReadState } from '@/lib/archivedReadState';
 import { conversationUrl, sortThread } from '@/lib/messageThread';
@@ -126,7 +127,10 @@ export default function MessageWindow({ conversationId, courseId = null, current
   return (
     <main className="message-window">
       <header className="message-window-header">
-        <h1>{conversation ? conversation.subject || '(sem assunto)' : 'Mensagem'}</h1>
+        <div className="message-window-title-row">
+          <h1>{conversation ? conversation.subject || '(sem assunto)' : 'Mensagem'}</h1>
+          <ColorModeSelector compact />
+        </div>
         {participants.length > 0 && (
           <p className="message-window-participants">{participants.map((p) => p.name).join(', ')}</p>
         )}

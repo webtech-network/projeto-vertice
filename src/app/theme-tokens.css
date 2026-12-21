@@ -59,6 +59,29 @@
   --ds-pending-bg: var(--ds-disabled-bg);
 }
 
+/* Conecta as cores compartilhadas das telas existentes à paleta ativa. */
+:root[data-palette] {
+  --ink: var(--ds-text);
+  --ink-soft: var(--ds-text-soft);
+  --paper: var(--ds-page);
+  --paper-raised: var(--ds-surface);
+  --line: var(--ds-divider);
+  --accent: var(--ds-link);
+  --accent-strong: var(--ds-focus);
+  --brand-fg: var(--ds-link);
+  --brand-bg-strong: var(--ds-surface-support);
+  --sidebar-bg: var(--ds-nav);
+  --sidebar-fg: var(--ds-nav-fg);
+  --sidebar-fg-soft: var(--ds-nav-fg);
+  --sidebar-border: color-mix(in srgb, var(--ds-nav) 75%, var(--ds-nav-fg));
+  --ok: var(--ds-success);
+  --ok-bg: var(--ds-success-bg);
+  --err: var(--ds-error);
+  --err-bg: var(--ds-error-bg);
+  --warn: var(--ds-warning);
+  --warn-bg: var(--ds-warning-bg);
+}
+
 :root {
   --_ds-light-page: #F7F5ED;
   --_ds-dark-page: #0E2125;

@@ -1,7 +1,7 @@
 import { Fraunces, IBM_Plex_Sans } from 'next/font/google';
 import Script from 'next/script';
 import bannerOg from '@/assets/images/banner_og.jpeg';
-import { THEME_INIT_SCRIPT } from '@/lib/theme';
+import { DEFAULT_PALETTE, THEME_INIT_SCRIPT } from '@/lib/theme';
 import { INSTALL_PROMPT_CAPTURE_SCRIPT } from '@/lib/pwaInstall';
 import InstantTooltip from '@/components/InstantTooltip';
 import './globals.css';
@@ -55,16 +55,9 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    // suppressHydrationWarning: the theme-init script below sets data-theme
-    // on this element before hydration, on purpose (see its own comment) —
-    // that's an expected, intentional mismatch versus the server-rendered
-    // markup (which can't know the client's localStorage preference), not a
-    // real bug for React to warn about.
-    <html lang="pt-BR" className={`${display.variable} ${body.variable}`} suppressHydrationWarning>
+    // O script de aparência pode trocar data-theme e data-palette antes da hidratação.
+    <html lang="pt-BR" data-palette={DEFAULT_PALETTE} className={`${display.variable} ${body.variable}`} suppressHydrationWarning>
       <body>
-        {/* Sets data-theme on <html> from localStorage before first paint, so a
-            saved dark/light preference never flashes the wrong theme on load —
-            see src/lib/theme.js. */}
         <Script id="theme-init" strategy="beforeInteractive">
           {THEME_INIT_SCRIPT}
         </Script>

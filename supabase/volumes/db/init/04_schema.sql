@@ -616,6 +616,7 @@ create table public.ui_preferences (
   active_workspace_id uuid references public.workspaces(id) on delete set null,
   active_workspace_ids uuid[] not null default '{}',
   theme text not null default 'system' check (theme in ('light', 'dark', 'system')),
+  theme_palette text check (theme_palette in ('verde', 'classico', 'essencial')),
   sidebar_collapsed boolean not null default false,
   active_view_mode text check (active_view_mode in ('teacher', 'ta', 'student', 'designer', 'observer')),
   active_role_by_course jsonb not null default '{}'::jsonb,

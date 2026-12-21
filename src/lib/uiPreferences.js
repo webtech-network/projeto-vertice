@@ -12,6 +12,7 @@ export function toApp(row) {
     activeWorkspaceId: row.active_workspace_id,
     activeWorkspaceIds: row.active_workspace_ids ?? null,
     theme: row.theme,
+    themePalette: row.theme_palette ?? null,
     sidebarCollapsed: row.sidebar_collapsed,
     activeViewMode: row.active_view_mode ?? null,
     activeRoleByCourse: row.active_role_by_course && typeof row.active_role_by_course === 'object' ? row.active_role_by_course : {},

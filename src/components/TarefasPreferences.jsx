@@ -5,9 +5,8 @@ import { Rows3, Rows4, Columns3, Grid2x2, Table2, Layers, PanelLeftClose, PanelL
 import { getDefaultPreferences, patchDefaultPreferences, FALLBACK_PREFERENCES } from '@/lib/tasks/tasksViewPreferences';
 
 // Edits only the persistent "default" tier of the Tarefas module's view
-// state — see tasksViewPreferences.js. Auto-saves on every click (same
-// pattern as ThemeToggle.jsx, its neighbor in the Geral tab), no separate
-// save button. Read after mount only, so the server-rendered markup never
+// state — see tasksViewPreferences.js. Auto-saves on every click, with no
+// separate save button. Read after mount only, so the server-rendered markup never
 // has to guess a localStorage value that isn't available during SSR.
 //
 // Same controls/icons as TasksView.jsx's own Tarefas toolbar (icon-only

@@ -9,7 +9,8 @@ import PromptCustomizer from './PromptCustomizer';
 import CanvasConnection from './CanvasConnection';
 import GithubConnection from './GithubConnection';
 import GoogleConnection from './GoogleConnection';
-import ThemeToggle from './ThemeToggle';
+import PaletteSelector from './PaletteSelector';
+import ColorModeSelector from './ColorModeSelector';
 import TarefasPreferences from './TarefasPreferences';
 import PasskeyManager from './PasskeyManager';
 import AccountEmail from './AccountEmail';
@@ -108,8 +109,11 @@ export default function ProfileTabs({ userName, email, baseUrl, integrations, dr
 
             <div className="preferences-section">
               <h3>Aparência</h3>
-              <p className="tab-folder-description">Escolha entre o tema claro, escuro ou o padrão do seu sistema.</p>
-              <ThemeToggle />
+              <PaletteSelector />
+              <div className="profile-appearance-mode">
+                <h4>Modo de cor</h4>
+                <ColorModeSelector />
+              </div>
             </div>
 
             {PASSKEYS_ENABLED && (
