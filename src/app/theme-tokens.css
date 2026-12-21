@@ -1,0 +1,318 @@
+/*
+ * Cores semânticas da biblioteca do Vértice.
+ * Figma: https://www.figma.com/design/qolbbzwjDbpEwsUiLcyYP3?node-id=141-23489
+ * data-palette seleciona a paleta no <html> (Verde por padrão).
+ * data-theme seleciona light/dark. Sem preferência explícita, vale o modo do sistema.
+ * Componentes consomem --ds-*. Os valores --_ds-* pertencem à implementação.
+ */
+
+:root {
+  --ds-page: var(--_ds-light-page);
+  --ds-surface: var(--_ds-light-surface);
+  --ds-surface-support: var(--_ds-light-surface-support);
+  --ds-nav: var(--_ds-light-nav);
+  --ds-hero: var(--_ds-light-hero);
+  --ds-divider: var(--_ds-light-divider);
+  --ds-control-border: var(--_ds-light-control-border);
+  --ds-text: var(--_ds-light-text);
+  --ds-text-soft: var(--_ds-light-text-soft);
+  --ds-nav-fg: var(--_ds-light-nav-fg);
+  --ds-hero-fg: var(--ds-nav-fg);
+  --ds-hero-fg-soft: var(--ds-hero-fg);
+  --ds-hero-highlight: var(--ds-action-bg);
+  /* Títulos grandes da abertura. */
+  --ds-icon: var(--ds-text);
+  --ds-icon-on-nav: var(--ds-nav-fg);
+  --ds-icon-on-hero: var(--ds-hero-fg);
+
+  --ds-action-bg: var(--_ds-light-action-bg);
+  --ds-action-fg: var(--_ds-light-action-fg);
+  --ds-action-hover: var(--_ds-light-action-hover);
+  --ds-action-pressed: var(--_ds-light-action-pressed);
+  --ds-secondary: var(--_ds-light-secondary);
+  --ds-link: var(--_ds-light-link);
+  --ds-link-hover: var(--_ds-light-link-hover);
+  --ds-link-pressed: var(--_ds-light-link-pressed);
+  --ds-link-visited: var(--_ds-light-link-visited);
+  --ds-focus: var(--_ds-light-focus);
+  --ds-focus-on-nav: var(--ds-action-bg);
+  --ds-focus-on-hero: var(--ds-focus-on-nav);
+  --ds-selected-bg: var(--_ds-light-selected-bg);
+  --ds-selected-fg: var(--_ds-light-selected-fg);
+  --ds-disabled-bg: var(--_ds-light-disabled-bg);
+  --ds-disabled-fg: var(--_ds-light-disabled-fg);
+  --ds-overlay: var(--_ds-light-overlay);
+
+  --ds-danger-bg: var(--_ds-light-danger-bg);
+  --ds-danger-fg: var(--_ds-light-danger-fg);
+  --ds-danger-hover: var(--_ds-light-danger-hover);
+  --ds-danger-pressed: var(--_ds-light-danger-pressed);
+  --ds-info: var(--_ds-light-info);
+  --ds-info-bg: var(--_ds-light-info-bg);
+  --ds-success: var(--_ds-light-success);
+  --ds-success-bg: var(--_ds-light-success-bg);
+  --ds-warning: var(--_ds-light-warning);
+  --ds-warning-bg: var(--_ds-light-warning-bg);
+  --ds-error: var(--_ds-light-error);
+  --ds-error-bg: var(--_ds-light-error-bg);
+  --ds-pending: var(--ds-text-soft);
+  --ds-pending-bg: var(--ds-disabled-bg);
+}
+
+:root {
+  --_ds-light-page: #F7F5ED;
+  --_ds-dark-page: #0E2125;
+  --_ds-light-surface: #FFFFFF;
+  --_ds-dark-surface: #162E32;
+  --_ds-light-surface-support: #E8EEE2;
+  --_ds-dark-surface-support: #1C3736;
+  --_ds-light-nav: #10282B;
+  --_ds-light-hero: #132E32;
+  --_ds-light-divider: #D2D9CF;
+  --_ds-dark-divider: #345053;
+  --_ds-light-control-border: #557958;
+  --_ds-dark-control-border: #78958A;
+  --_ds-light-text: #132E32;
+  --_ds-dark-text: #EAF2E8;
+  --_ds-light-text-soft: #536863;
+  --_ds-dark-text-soft: #A7BCB1;
+  --_ds-light-nav-fg: #EDF4DF;
+  --_ds-dark-nav-fg: var(--ds-text);
+  --_ds-light-action-bg: #D4EE87;
+  --_ds-light-action-fg: #132E32;
+  --_ds-light-action-hover: #C4E46E;
+  --_ds-light-action-pressed: #B5D75C;
+  --_ds-light-secondary: #375849;
+  --_ds-dark-secondary: #B4CEB7;
+  --_ds-light-link: var(--ds-secondary);
+  --_ds-dark-link: #D4EE87;
+  --_ds-light-link-hover: #284337;
+  --_ds-dark-link-hover: #E4F4AD;
+  --_ds-light-link-pressed: #223B30;
+  --_ds-dark-link-pressed: #C4E46E;
+  --_ds-light-link-visited: #5C4774;
+  --_ds-dark-link-visited: #C8B7E5;
+  --_ds-light-focus: #557958;
+  --_ds-dark-focus: #D4EE87;
+  --_ds-light-selected-bg: #D8E6D9;
+  --_ds-dark-selected-bg: #26403E;
+  --_ds-light-selected-fg: var(--ds-text);
+  --_ds-light-disabled-bg: #E8EEE2;
+  --_ds-dark-disabled-bg: #263B3D;
+  --_ds-light-disabled-fg: var(--ds-text-soft);
+  --_ds-light-overlay: #10282B70;
+  --_ds-dark-overlay: #00000099;
+  --_ds-light-danger-bg: #9C3B32;
+  --_ds-dark-danger-bg: #E8988F;
+  --_ds-light-danger-fg: #FFFFFF;
+  --_ds-dark-danger-fg: #321B1B;
+  --_ds-light-danger-hover: #7C2D26;
+  --_ds-dark-danger-hover: #F2AEA6;
+  --_ds-light-danger-pressed: #66231E;
+  --_ds-dark-danger-pressed: #DD8A81;
+  --_ds-light-info: #28535B;
+  --_ds-dark-info: #9BCBD1;
+  --_ds-light-info-bg: #E7F0EE;
+  --_ds-dark-info-bg: #16343B;
+  --_ds-light-success: #2F6B4F;
+  --_ds-dark-success: #7FCEA8;
+  --_ds-light-success-bg: #E8F3EC;
+  --_ds-dark-success-bg: #132920;
+  --_ds-light-warning: #8A6417;
+  --_ds-dark-warning: #E3C073;
+  --_ds-light-warning-bg: #FBF3DF;
+  --_ds-dark-warning-bg: #2A2314;
+  --_ds-light-error: #9C3B32;
+  --_ds-dark-error: #E8988F;
+  --_ds-light-error-bg: #FBEAE7;
+  --_ds-dark-error-bg: #2C191D;
+}
+
+:root[data-palette='classico'] {
+  --_ds-light-page: #EEF3F9;
+  --_ds-dark-page: #0F1623;
+  --_ds-light-surface: #FFFFFF;
+  --_ds-dark-surface: #172133;
+  --_ds-light-surface-support: #D3E4F7;
+  --_ds-dark-surface-support: #243B55;
+  --_ds-light-nav: #173A60;
+  --_ds-dark-nav: #172133;
+  --_ds-light-hero: #173A60;
+  --_ds-dark-hero: #172C45;
+  --_ds-light-divider: #D7E3EF;
+  --_ds-dark-divider: #27354D;
+  --_ds-light-control-border: #63758E;
+  --_ds-dark-control-border: #7B91AD;
+  --_ds-light-text: #1C2333;
+  --_ds-dark-text: #FFFFFF;
+  --_ds-light-text-soft: #4A5268;
+  --_ds-dark-text-soft: var(--ds-text);
+  --_ds-light-nav-fg: #F2F5FA;
+  --_ds-dark-nav-fg: var(--ds-text);
+  --_ds-light-action-bg: #F55E27;
+  --_ds-dark-action-bg: #FF8A5C;
+  --_ds-light-action-fg: #1C2333;
+  --_ds-dark-action-fg: #172133;
+  --_ds-light-action-hover: #FA784E;
+  --_ds-dark-action-hover: #FFAB84;
+  --_ds-light-action-pressed: #EB632D;
+  --_ds-dark-action-pressed: #FA784E;
+  --_ds-light-secondary: #173A60;
+  --_ds-dark-secondary: var(--ds-text);
+  --_ds-light-link: var(--ds-secondary);
+  --_ds-dark-link: var(--ds-text);
+  --_ds-light-link-hover: #102943;
+  --_ds-dark-link-hover: var(--ds-text);
+  --_ds-light-link-pressed: #0F2743;
+  --_ds-dark-link-pressed: var(--ds-text);
+  --_ds-light-focus: #C44B1F;
+  --_ds-dark-focus: #FFAB84;
+  --_ds-light-selected-bg: #DEE8F5;
+  --_ds-dark-selected-bg: #243B55;
+  --_ds-light-selected-fg: #173A60;
+  --_ds-dark-selected-fg: var(--ds-text);
+  --_ds-light-disabled-bg: #E3EAF3;
+  --_ds-dark-disabled-bg: #28354A;
+  --_ds-light-overlay: #173A6070;
+  --_ds-dark-info: var(--ds-text);
+}
+
+:root[data-palette='essencial'] {
+  --_ds-light-page: #F7F7F4;
+  --_ds-dark-page: #17181A;
+  --_ds-light-surface: #FFFFFF;
+  --_ds-dark-surface: #222427;
+  --_ds-light-surface-support: #F0F1F3;
+  --_ds-dark-surface-support: #2D3034;
+  --_ds-light-nav: #232529;
+  --_ds-dark-nav: #161719;
+  --_ds-light-hero: #F5C400;
+  --_ds-light-divider: #DADDE2;
+  --_ds-dark-divider: #41454B;
+  --_ds-light-control-border: #737984;
+  --_ds-dark-control-border: #858C95;
+  --_ds-light-text: #202124;
+  --_ds-dark-text: #F2F3F4;
+  --_ds-light-text-soft: #555B64;
+  --_ds-dark-text-soft: #B8BBC0;
+  --_ds-light-nav-fg: #F8F8F6;
+  --_ds-dark-nav-fg: #E5E7EA;
+  --_ds-light-action-bg: #F5C400;
+  --_ds-light-action-fg: #202124;
+  --_ds-light-action-hover: #E7B900;
+  --_ds-dark-action-hover: #FFD13A;
+  --_ds-light-action-pressed: #DDAE00;
+  --_ds-dark-action-pressed: #E7B900;
+  --_ds-light-secondary: #3A434F;
+  --_ds-dark-secondary: #D5DAE2;
+  --_ds-light-link: var(--ds-secondary);
+  --_ds-dark-link: #F3CC53;
+  --_ds-light-link-hover: #202124;
+  --_ds-dark-link-hover: #FFDF78;
+  --_ds-light-link-pressed: #202124;
+  --_ds-dark-link-pressed: #E5B925;
+  --_ds-light-focus: #795D00;
+  --_ds-dark-focus: #FFD13A;
+  --_ds-light-selected-bg: #FFF3C4;
+  --_ds-dark-selected-bg: #373219;
+  --_ds-light-selected-fg: var(--ds-hero-fg);
+  --_ds-dark-selected-fg: #FFE385;
+  --_ds-light-disabled-bg: #E7E8EB;
+  --_ds-dark-disabled-bg: #2B2E32;
+  --_ds-dark-disabled-fg: #A4A9B1;
+  --_ds-light-overlay: #23252970;
+  --ds-hero-fg: #202124;
+  --ds-hero-fg-soft: #4B421E;
+  --ds-hero-highlight: var(--ds-hero-fg);
+  --ds-focus-on-hero: var(--ds-hero-fg);
+  --_ds-dark-danger-bg: #F0A69E;
+  --_ds-dark-danger-hover: #FFBCB5;
+  --_ds-dark-danger-pressed: #E8988F;
+  --_ds-dark-warning: #E8CB7B;
+  --_ds-dark-warning-bg: #322713;
+  --_ds-dark-error: #F0A69E;
+}
+
+/* Os dois caminhos para o modo escuro usam o mesmo mapa de papéis. */
+
+:root[data-theme='dark'] {
+  --ds-page: var(--_ds-dark-page, var(--_ds-light-page));
+  --ds-surface: var(--_ds-dark-surface, var(--_ds-light-surface));
+  --ds-surface-support: var(--_ds-dark-surface-support, var(--_ds-light-surface-support));
+  --ds-nav: var(--_ds-dark-nav, var(--_ds-light-nav));
+  --ds-hero: var(--_ds-dark-hero, var(--_ds-light-hero));
+  --ds-divider: var(--_ds-dark-divider, var(--_ds-light-divider));
+  --ds-control-border: var(--_ds-dark-control-border, var(--_ds-light-control-border));
+  --ds-text: var(--_ds-dark-text, var(--_ds-light-text));
+  --ds-text-soft: var(--_ds-dark-text-soft, var(--_ds-light-text-soft));
+  --ds-nav-fg: var(--_ds-dark-nav-fg, var(--_ds-light-nav-fg));
+  --ds-action-bg: var(--_ds-dark-action-bg, var(--_ds-light-action-bg));
+  --ds-action-fg: var(--_ds-dark-action-fg, var(--_ds-light-action-fg));
+  --ds-action-hover: var(--_ds-dark-action-hover, var(--_ds-light-action-hover));
+  --ds-action-pressed: var(--_ds-dark-action-pressed, var(--_ds-light-action-pressed));
+  --ds-secondary: var(--_ds-dark-secondary, var(--_ds-light-secondary));
+  --ds-link: var(--_ds-dark-link, var(--_ds-light-link));
+  --ds-link-hover: var(--_ds-dark-link-hover, var(--_ds-light-link-hover));
+  --ds-link-pressed: var(--_ds-dark-link-pressed, var(--_ds-light-link-pressed));
+  --ds-link-visited: var(--_ds-dark-link-visited, var(--_ds-light-link-visited));
+  --ds-focus: var(--_ds-dark-focus, var(--_ds-light-focus));
+  --ds-selected-bg: var(--_ds-dark-selected-bg, var(--_ds-light-selected-bg));
+  --ds-selected-fg: var(--_ds-dark-selected-fg, var(--_ds-light-selected-fg));
+  --ds-disabled-bg: var(--_ds-dark-disabled-bg, var(--_ds-light-disabled-bg));
+  --ds-disabled-fg: var(--_ds-dark-disabled-fg, var(--_ds-light-disabled-fg));
+  --ds-overlay: var(--_ds-dark-overlay, var(--_ds-light-overlay));
+  --ds-danger-bg: var(--_ds-dark-danger-bg, var(--_ds-light-danger-bg));
+  --ds-danger-fg: var(--_ds-dark-danger-fg, var(--_ds-light-danger-fg));
+  --ds-danger-hover: var(--_ds-dark-danger-hover, var(--_ds-light-danger-hover));
+  --ds-danger-pressed: var(--_ds-dark-danger-pressed, var(--_ds-light-danger-pressed));
+  --ds-info: var(--_ds-dark-info, var(--_ds-light-info));
+  --ds-info-bg: var(--_ds-dark-info-bg, var(--_ds-light-info-bg));
+  --ds-success: var(--_ds-dark-success, var(--_ds-light-success));
+  --ds-success-bg: var(--_ds-dark-success-bg, var(--_ds-light-success-bg));
+  --ds-warning: var(--_ds-dark-warning, var(--_ds-light-warning));
+  --ds-warning-bg: var(--_ds-dark-warning-bg, var(--_ds-light-warning-bg));
+  --ds-error: var(--_ds-dark-error, var(--_ds-light-error));
+  --ds-error-bg: var(--_ds-dark-error-bg, var(--_ds-light-error-bg));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --ds-page: var(--_ds-dark-page, var(--_ds-light-page));
+    --ds-surface: var(--_ds-dark-surface, var(--_ds-light-surface));
+    --ds-surface-support: var(--_ds-dark-surface-support, var(--_ds-light-surface-support));
+    --ds-nav: var(--_ds-dark-nav, var(--_ds-light-nav));
+    --ds-hero: var(--_ds-dark-hero, var(--_ds-light-hero));
+    --ds-divider: var(--_ds-dark-divider, var(--_ds-light-divider));
+    --ds-control-border: var(--_ds-dark-control-border, var(--_ds-light-control-border));
+    --ds-text: var(--_ds-dark-text, var(--_ds-light-text));
+    --ds-text-soft: var(--_ds-dark-text-soft, var(--_ds-light-text-soft));
+    --ds-nav-fg: var(--_ds-dark-nav-fg, var(--_ds-light-nav-fg));
+    --ds-action-bg: var(--_ds-dark-action-bg, var(--_ds-light-action-bg));
+    --ds-action-fg: var(--_ds-dark-action-fg, var(--_ds-light-action-fg));
+    --ds-action-hover: var(--_ds-dark-action-hover, var(--_ds-light-action-hover));
+    --ds-action-pressed: var(--_ds-dark-action-pressed, var(--_ds-light-action-pressed));
+    --ds-secondary: var(--_ds-dark-secondary, var(--_ds-light-secondary));
+    --ds-link: var(--_ds-dark-link, var(--_ds-light-link));
+    --ds-link-hover: var(--_ds-dark-link-hover, var(--_ds-light-link-hover));
+    --ds-link-pressed: var(--_ds-dark-link-pressed, var(--_ds-light-link-pressed));
+    --ds-link-visited: var(--_ds-dark-link-visited, var(--_ds-light-link-visited));
+    --ds-focus: var(--_ds-dark-focus, var(--_ds-light-focus));
+    --ds-selected-bg: var(--_ds-dark-selected-bg, var(--_ds-light-selected-bg));
+    --ds-selected-fg: var(--_ds-dark-selected-fg, var(--_ds-light-selected-fg));
+    --ds-disabled-bg: var(--_ds-dark-disabled-bg, var(--_ds-light-disabled-bg));
+    --ds-disabled-fg: var(--_ds-dark-disabled-fg, var(--_ds-light-disabled-fg));
+    --ds-overlay: var(--_ds-dark-overlay, var(--_ds-light-overlay));
+    --ds-danger-bg: var(--_ds-dark-danger-bg, var(--_ds-light-danger-bg));
+    --ds-danger-fg: var(--_ds-dark-danger-fg, var(--_ds-light-danger-fg));
+    --ds-danger-hover: var(--_ds-dark-danger-hover, var(--_ds-light-danger-hover));
+    --ds-danger-pressed: var(--_ds-dark-danger-pressed, var(--_ds-light-danger-pressed));
+    --ds-info: var(--_ds-dark-info, var(--_ds-light-info));
+    --ds-info-bg: var(--_ds-dark-info-bg, var(--_ds-light-info-bg));
+    --ds-success: var(--_ds-dark-success, var(--_ds-light-success));
+    --ds-success-bg: var(--_ds-dark-success-bg, var(--_ds-light-success-bg));
+    --ds-warning: var(--_ds-dark-warning, var(--_ds-light-warning));
+    --ds-warning-bg: var(--_ds-dark-warning-bg, var(--_ds-light-warning-bg));
+    --ds-error: var(--_ds-dark-error, var(--_ds-light-error));
+    --ds-error-bg: var(--_ds-dark-error-bg, var(--_ds-light-error-bg));
+  }
+}

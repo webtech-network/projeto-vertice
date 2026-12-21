@@ -5,6 +5,7 @@ import { THEME_INIT_SCRIPT } from '@/lib/theme';
 import { INSTALL_PROMPT_CAPTURE_SCRIPT } from '@/lib/pwaInstall';
 import InstantTooltip from '@/components/InstantTooltip';
 import './globals.css';
+import './theme-tokens.css';
 
 const GA_MEASUREMENT_ID = 'G-P5YTWPHMFR';
 const SITE_URL = 'https://vertice.apps.webtech.network/';
