@@ -20,6 +20,57 @@ export function sumTotalStudents(courses) {
   return courses.reduce((sum, c) => sum + (c.total_students ?? 0), 0);
 }
 
+export function deriveDashboardGrades(assignments, courses) {
+  const names = new Map(courses.map((course) => [course.id, course.name]));
+  const recent = assignments
+    .flatMap((assignment) => {
+      const submission = assignment.submission;
+      const assessedAt = submission?.posted_at || submission?.graded_at;
+      const timestamp = Date.parse(assessedAt);
+      if (
+        !submission ||
+        !names.has(assignment.course_id) ||
+        !Number.isFinite(timestamp) ||
+        !Number.isFinite(submission.score) ||
+        ('posted_at' in submission && !submission.posted_at) ||
+        submission.excused ||
+        !(assignment.points_possible > 0)
+      ) {
+        return [];
+      }
+      return [
+        {
+          id: assignment.id,
+          courseId: assignment.course_id,
+          courseName: names.get(assignment.course_id),
+          name: assignment.name,
+          score: (submission.score / assignment.points_possible) * 10,
+          timestamp,
+        },
+      ];
+    })
+    .sort((a, b) => b.timestamp - a.timestamp)
+    .slice(0, 3);
+
+  const averages = courses
+    .flatMap((course) => {
+      const enrollment = course.enrollments?.find(
+        (enrollment) =>
+          ['student', 'studentenrollment'].includes(
+            String(enrollment.type || enrollment.role).toLowerCase(),
+          ) &&
+          (!enrollment.enrollment_state || enrollment.enrollment_state === 'active'),
+      );
+      const score = enrollment?.computed_current_score ?? enrollment?.grades?.current_score;
+      return Number.isFinite(score)
+        ? [{ id: course.id, name: course.name, score: score / 10 }]
+        : [];
+    })
+    .slice(0, 4);
+
+  return { recent, averages };
+}
+
 export function derivePendingGrading(assignments) {
   const withPending = assignments.filter((a) => (a.needs_grading_count ?? 0) > 0);
   return {

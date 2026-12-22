@@ -59,7 +59,7 @@ export default function LoginButtons() {
   const [passkeyLoading, setPasskeyLoading] = useState(false);
   const [passkeyError, setPasskeyError] = useState(null);
   // window.PublicKeyCredential não existe durante SSR — lido só após montar
-  // (mesmo padrão do ThemeToggle.jsx pra localStorage), senão o servidor e o
+  // (mesmo padrão do ColorModeSelector.jsx pra localStorage), senão o servidor e o
   // client renderizam o botão de forma diferente e o React acusa mismatch
   // de hidratação.
   const [passkeySupported, setPasskeySupported] = useState(false);

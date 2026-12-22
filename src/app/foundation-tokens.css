@@ -1,0 +1,32 @@
+/* Tipografia e espaço da biblioteca Bento, compartilhados pelas seis combinações de aparência. */
+:root {
+  --ds-font-serif: var(--font-display, 'Libre Baskerville'), Georgia, serif;
+  --ds-font-sans: var(--font-body, 'Inter'), system-ui, 'Segoe UI', sans-serif;
+  --ds-font-mono:
+    var(--font-metadata, 'IBM Plex Mono'), ui-monospace, Consolas, monospace;
+
+  --ds-font-size-xxs: 0.6875rem;
+  --ds-font-size-xs: 0.75rem;
+  --ds-font-size-sm: 0.875rem;
+  --ds-font-size-m: 1rem;
+  --ds-font-size-lg: 1.125rem;
+  --ds-font-size-xl: 1.25rem;
+  --ds-font-size-xxl: 1.5rem;
+  --ds-font-size-xxxl: 2rem;
+
+  --ds-line-height-title: 1.25;
+  --ds-line-height-ui: 1.4;
+  --ds-line-height-body: 1.5;
+  --ds-font-weight-regular: 400;
+  --ds-font-weight-medium: 500;
+  --ds-font-weight-semibold: 600;
+
+  --ds-space-xxs: 0.25rem;
+  --ds-space-xs: 0.5rem;
+  --ds-space-sm: 0.75rem;
+  --ds-space-m: 1rem;
+  --ds-space-lg: 1.5rem;
+  --ds-space-xl: 2rem;
+  --ds-space-xxl: 2.5rem;
+  --ds-space-xxxl: 3rem;
+}

@@ -5,7 +5,7 @@ import { getUiPreferences, upsertUiPreferences } from '@/lib/uiPreferences';
 import { getDefaultPreferences, patchDefaultPreferences } from '@/lib/tasks/tasksViewPreferences';
 import { getActiveWorkspaceId, getActiveWorkspaceIds, setActiveWorkspaceIds } from '@/lib/workspaces/activeWorkspacePreference';
 import { BASE_WORKSPACE_ID } from '@/lib/workspaces/workspacesRepo';
-import { getStoredTheme, applyTheme } from '@/lib/theme';
+import { applyPalette, applyTheme, DEFAULT_PALETTE, getStoredPalette, getStoredTheme } from '@/lib/theme';
 import { getSidebarCollapsed, setSidebarCollapsed } from '@/lib/sidebarPreference';
 import {
   getStoredViewRole,
@@ -40,6 +40,9 @@ import {
 // ativo refletir entre dispositivos mas não as prefs de Tarefas, exatamente
 // por essa diferença de timing de mount.
 let syncPromise = null;
+let appearanceWrite = Promise.resolve();
+let userChangedTheme = false;
+let userChangedPalette = false;
 
 // Sem UI própria, mesmo formato de ServiceWorkerRegistration.jsx — só
 // dispara `ensureUiPreferencesSynced()` cedo (no mount do layout), pra
@@ -54,9 +57,9 @@ export default function UiPreferencesSync() {
   return null;
 }
 
-// Reconcilia, uma vez por carregamento, as sete preferências de UI que hoje
+// Reconcilia, uma vez por carregamento, as preferências de UI que
 // moram no localStorage/sessionStorage do dispositivo (densidade/visão/
-// agrupamento/colunas fechadas de Tarefas, workspace ativo, tema, sidebar
+// agrupamento/colunas fechadas de Tarefas, workspace ativo, modo, paleta, sidebar
 // colapsada) com `public.ui_preferences` (Fase 2: sincroniza entre
 // dispositivos). O localStorage continua sendo o cache local rápido/
 // síncrono que cada domínio já lê no próprio mount (crítico pro tema, que
@@ -64,7 +67,7 @@ export default function UiPreferencesSync() {
 // theme.js's THEME_INIT_SCRIPT); isso só entra depois, corrigindo esse
 // cache se o Postgres tiver um valor diferente.
 //
-// Chamada por Sidebar.jsx/ThemeToggle.jsx/TasksProvider.jsx/
+// Chamada por Sidebar.jsx/ColorModeSelector.jsx/TasksProvider.jsx/
 // WorkspaceScopeProvider.jsx no próprio mount, além de UiPreferencesSync
 // acima. Nenhuma assinatura Realtime aqui de propósito — diferente de
 // tasks/projects/workspaces (sync ao vivo, ver useRealtimeTable.js), o
@@ -75,6 +78,17 @@ export function ensureUiPreferencesSynced() {
     syncPromise = performSync();
   }
   return syncPromise;
+}
+
+export function saveAppearancePreference(patch) {
+  if ('theme' in patch) userChangedTheme = true;
+  if ('theme_palette' in patch) userChangedPalette = true;
+
+  // Espera a leitura ou criação inicial da linha e grava na ordem dos cliques.
+  appearanceWrite = appearanceWrite
+    .then(ensureUiPreferencesSynced)
+    .then(() => upsertUiPreferences(patch))
+    .catch(() => {});
 }
 
 async function performSync() {
@@ -89,7 +103,8 @@ async function performSync() {
     // Postgres já tem uma linha — aplica cada campo pelo setter local já
     // existente de cada domínio (que também já escreve no localStorage),
     // sem duplicar essa lógica aqui.
-    applyTheme(prefs.theme);
+    if (!userChangedTheme) applyTheme(prefs.theme);
+    if (!userChangedPalette && prefs.themePalette) applyPalette(prefs.themePalette);
     // Lista (ADR-0021) quando o banco já tem a coluna preenchida; senão cai no id primário.
     setActiveWorkspaceIds(
       prefs.activeWorkspaceIds?.length ? prefs.activeWorkspaceIds : [prefs.activeWorkspaceId || BASE_WORKSPACE_ID],
@@ -136,5 +151,11 @@ async function performSync() {
     if (Object.keys(roleByCourse).length > 0) payload.active_role_by_course = roleByCourse;
     if (Object.keys(gradeSelections).length > 0) payload.student_grade_selections = gradeSelections;
     await upsertUiPreferences(payload).catch(() => {});
+  }
+
+  // Uma linha anterior à migração pode ainda não ter paleta. Salva a escolha
+  // local à parte para que um banco sem a coluna não impeça as outras prefs.
+  if (!prefs?.themePalette && !userChangedPalette && getStoredPalette() !== DEFAULT_PALETTE) {
+    await upsertUiPreferences({ theme_palette: getStoredPalette() }).catch(() => {});
   }
 }

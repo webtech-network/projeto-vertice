@@ -22,10 +22,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // than inventing a new palette; 'floating' (no due date, Canvas's own 4th
 // bucket) gets a neutral ink-soft since it isn't a good/bad state.
 const STATUS_META = {
-  on_time: { label: 'Em dia', color: 'var(--ok)' },
-  late: { label: 'Atrasada', color: 'var(--warn)' },
-  missing: { label: 'Não entregue', color: 'var(--err)' },
-  floating: { label: 'Sem prazo', color: 'var(--ink-soft)' },
+  on_time: { label: 'Em dia', color: 'var(--ds-success)' },
+  late: { label: 'Atrasada', color: 'var(--ds-warning)' },
+  missing: { label: 'Não entregue', color: 'var(--ds-error)' },
+  floating: { label: 'Sem prazo', color: 'var(--ds-text-soft)' },
 };
 
 function formatActivityTime(seconds) {
@@ -133,7 +133,13 @@ function Gauge({ label, valueLabel, fraction, color, sublabel, averageFraction, 
       );
     })
   ) : (
-    <path d={describeArc(cx, cy, r, -90, 90)} fill="none" stroke="var(--line)" strokeWidth={strokeWidth} strokeLinecap="round" />
+    <path
+      d={describeArc(cx, cy, r, -90, 90)}
+      fill="none"
+      stroke="var(--ds-divider)"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+    />
   );
 
   const valuePath = !spectrum && clamped > 0 ? describeArc(cx, cy, r, -90, -90 + 180 * clamped) : null;
@@ -148,7 +154,16 @@ function Gauge({ label, valueLabel, fraction, color, sublabel, averageFraction, 
     const inner = polarToCartesian(cx, cy, r - strokeWidth / 2 - 4, angle);
     const outer = polarToCartesian(cx, cy, r + strokeWidth / 2 + 4, angle);
     avgMarker = (
-      <line x1={inner.x} y1={inner.y} x2={outer.x} y2={outer.y} stroke="var(--ink)" strokeWidth={2.5} strokeLinecap="round" opacity={0.6}>
+      <line
+        x1={inner.x}
+        y1={inner.y}
+        x2={outer.x}
+        y2={outer.y}
+        stroke="var(--ds-text)"
+        strokeWidth={2.5}
+        strokeLinecap="round"
+        opacity={0.6}
+      >
         <title>{averageLabel || 'Média da turma'}</title>
       </line>
     );
@@ -165,7 +180,7 @@ function Gauge({ label, valueLabel, fraction, color, sublabel, averageFraction, 
             y1={needleInner.y}
             x2={needleOuter.x}
             y2={needleOuter.y}
-            stroke="var(--ink)"
+            stroke="var(--ds-text)"
             strokeWidth={3}
             strokeLinecap="round"
           />
@@ -195,8 +210,21 @@ function Donut({ segments, centerValue, centerLabel }) {
 
   return (
     <div className="engagement-donut">
-      <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} role="img" aria-label="Atividades entregues">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--line)" strokeWidth={strokeWidth} />
+      <svg
+        viewBox={`0 0 ${size} ${size}`}
+        width={size}
+        height={size}
+        role="img"
+        aria-label="Atividades entregues"
+      >
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke="var(--ds-divider)"
+          strokeWidth={strokeWidth}
+        />
         {total > 0 &&
           segments
             .filter((s) => s.value > 0)
@@ -459,7 +487,7 @@ export default function StudentEngagementDashboard({
           label="Tempo de acesso"
           valueLabel={formatActivityTime(student.totalActivityTime)}
           fraction={maxTime > 0 ? student.totalActivityTime / maxTime : 0}
-          color="var(--brand)"
+          color="var(--ds-secondary)"
           sublabel="Tempo total registrado no curso"
           averageFraction={maxTime > 0 ? medianTime / maxTime : undefined}
           averageLabel={`Mediana da turma: ${formatActivityTime(medianTime)}`}
@@ -477,7 +505,11 @@ export default function StudentEngagementDashboard({
           label="Atividades entregues"
           valueLabel={summariesLoading ? '…' : summariesError ? '—' : dueCount > 0 ? `${Math.round(deliveryFraction * 100)}%` : '—'}
           fraction={summariesLoading || summariesError ? 0 : deliveryFraction}
-          color={summariesLoading || summariesError ? 'var(--ink-soft)' : scoreColor(deliveryFraction * 100)}
+          color={
+            summariesLoading || summariesError
+              ? 'var(--ds-text-soft)'
+              : scoreColor(deliveryFraction * 100)
+          }
           sublabel="Frente às atividades já vencidas"
           averageFraction={!summariesLoading && !summariesError && avgDeliveryFraction != null ? avgDeliveryFraction : undefined}
           averageLabel={avgDeliveryFraction != null ? `Média da turma: ${Math.round(avgDeliveryFraction * 100)}%` : undefined}

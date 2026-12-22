@@ -1,12 +1,13 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { CalendarDays } from 'lucide-react';
 import { getSupabaseUser } from '@/lib/supabaseServerClient';
 import { getDisplayName, getAvatarUrl } from '@/lib/supabaseUserDisplay';
 import UserMenu from './UserMenu';
 import MobileNavToggle from './MobileNavToggle';
 import WorkspaceSwitcher from './WorkspaceSwitcher';
 import ViewRoleSwitcher from './ViewRoleSwitcher';
-import TopbarThemeSwitch from './TopbarThemeSwitch';
+import ColorModeSelector from './ColorModeSelector';
 import logoFull from '@/assets/images/vertice_logo_p.png';
 import logoFullDark from '@/assets/images/vertice_logo_dark.png';
 
@@ -35,11 +36,20 @@ export default async function Topbar() {
           <Image src={logoFull} alt="Vértice" priority className="topbar-logo-light" />
           <Image src={logoFullDark} alt="Vértice" priority className="topbar-logo-dark" />
         </Link>
+        <div id="dashboard-topbar-context" />
       </div>
       <div className="topbar-user">
+        {loggedIn && (
+          <div className="topbar-quick-actions">
+            <Link className="btn btn-secondary btn-sm" href="/calendario" aria-label="Calendário">
+              <CalendarDays size={15} aria-hidden="true" /> <span>Calendário</span>
+            </Link>
+            <div id="dashboard-topbar-actions" />
+          </div>
+        )}
         {loggedIn && <ViewRoleSwitcher />}
         {loggedIn && <WorkspaceSwitcher />}
-        <TopbarThemeSwitch />
+        <ColorModeSelector compact />
         {loggedIn && <UserMenu userName={getDisplayName(user)} avatarUrl={getAvatarUrl(user)} />}
       </div>
     </header>

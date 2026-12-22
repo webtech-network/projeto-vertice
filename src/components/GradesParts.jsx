@@ -7,7 +7,7 @@ import { ResizeHandle } from './GradesResize';
 // Peças visuais compartilhadas das visões de professor e aluno da aba Notas.
 // Cor nunca sozinha: situação sempre com ícone + texto.
 
-export const groupColor = (g) => `var(--chart-${(g?.colorIndex ?? 0) + 1})`;
+export const groupColor = (g) => `var(--ds-data-series-${(g?.colorIndex ?? 0) + 1})`;
 
 // Marca de cor do grupo de atividades (a cor nunca vem sozinha: o nome do grupo acompanha).
 export function GroupMark({ group }) {
@@ -132,8 +132,8 @@ export function HeatCell({ p, tip, text, dropped = false }) {
       className="gr-cell"
       title={tip}
       style={{
-        background: `var(--heat-${k + 1})`,
-        color: k >= 4 ? 'var(--heat-fg-dark)' : 'var(--heat-fg-light)',
+        background: `var(--ds-heat-${k + 1})`,
+        color: k >= 4 ? 'var(--ds-heat-fg-high)' : 'var(--ds-heat-fg-low)',
         ...(dropped ? { textDecoration: 'line-through', opacity: 0.55 } : null),
       }}
     >
@@ -197,7 +197,10 @@ export function CmpRow({ label, title, sp, tp, color, tip, sub, c1, c2, mark = f
         </div>
         {showTurma && (
           <div className="gr-track t2">
-            <div className="gr-fill" style={{ width: `${Math.min(100, tp ?? 0)}%`, background: 'var(--turma)' }} />
+            <div
+              className="gr-fill"
+              style={{ width: `${Math.min(100, tp ?? 0)}%`, background: 'var(--ds-data-class)' }}
+            />
           </div>
         )}
       </div>
@@ -243,7 +246,7 @@ export function NormalCurve({ totals, max, aprov }) {
         role="img"
         aria-label={`Histograma das notas com curva normal: média ${fmt(d.mean)}, desvio-padrão ${fmt(d.sd)}, ${d.n} alunos.`}
       >
-        <line x1={m.l} y1={m.t + ih} x2={W - m.r} y2={m.t + ih} stroke="var(--line)" />
+        <line x1={m.l} y1={m.t + ih} x2={W - m.r} y2={m.t + ih} stroke="var(--ds-divider)" />
         {d.bins.map((b) => (
           <rect
             key={b.from}
@@ -251,23 +254,44 @@ export function NormalCurve({ totals, max, aprov }) {
             y={Y(b.count)}
             width={Math.max(0, X(b.to) - X(b.from) - 2)}
             height={m.t + ih - Y(b.count)}
-            fill="var(--chart-1)"
+            fill="var(--ds-data-series-1)"
             opacity="0.55"
           >
             <title>{`${fmt(b.from)} a ${fmt(b.to)} pts: ${b.count} ${b.count === 1 ? 'aluno' : 'alunos'}`}</title>
           </rect>
         ))}
-        <path d={path} fill="none" stroke="var(--ink)" strokeWidth="2" />
-        <line x1={X(d.mean)} y1={m.t} x2={X(d.mean)} y2={m.t + ih} stroke="var(--ink)" strokeDasharray="4 3" />
+        <path d={path} fill="none" stroke="var(--ds-text)" strokeWidth="2" />
+        <line
+          x1={X(d.mean)}
+          y1={m.t}
+          x2={X(d.mean)}
+          y2={m.t + ih}
+          stroke="var(--ds-text)"
+          strokeDasharray="4 3"
+        />
         {aprov > 0 && aprov <= d.max && (
-          <line x1={X(aprov)} y1={m.t} x2={X(aprov)} y2={m.t + ih} stroke="var(--err)" strokeWidth="1.5" />
+          <line
+            x1={X(aprov)}
+            y1={m.t}
+            x2={X(aprov)}
+            y2={m.t + ih}
+            stroke="var(--ds-error)"
+            strokeWidth="1.5"
+          />
         )}
         {ticks.map((t) => (
-          <text key={t} x={X(t)} y={H - 8} fontSize="10" textAnchor="middle" fill="var(--ink-soft)">
+          <text
+            key={t}
+            x={X(t)}
+            y={H - 8}
+            fontSize="10"
+            textAnchor="middle"
+            fill="var(--ds-text-soft)"
+          >
             {fmt(t)}
           </text>
         ))}
-        <text x="4" y={m.t + 8} fontSize="10" fill="var(--ink-soft)">
+        <text x="4" y={m.t + 8} fontSize="10" fill="var(--ds-text-soft)">
           {Math.round(yTop)}
         </text>
       </svg>

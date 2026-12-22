@@ -145,7 +145,7 @@ export default function ProjectFormModal({ project = null, onClose }) {
                 role="radio"
                 aria-checked={color === c.hex}
               >
-                {color === c.hex && <Check size={14} strokeWidth={2.4} color="#fff" />}
+                {color === c.hex && <Check size={16} strokeWidth={2.4} />}
               </button>
             ))}
           </div>

@@ -603,7 +603,7 @@ function StudentsTable({ c, students, people, collapsed, setCollapsed, onOpen })
       <GroupLegend groups={c.groups} hidden={hidden} onChange={setHidden} abbrs={abbr ? abbrs : null}>
         {c.pendingMax > 0 && (
           <span>
-            <i className="gr-sw gr-pend" style={{ background: 'var(--paper)' }} />
+            <i className="gr-sw gr-pend" style={{ background: 'var(--ds-page)' }} />
             Pendentes ({fmt(c.pendingMax)} pts)
           </span>
         )}
@@ -720,7 +720,10 @@ function StudentsTable({ c, students, people, collapsed, setCollapsed, onOpen })
                           {c.pendingMax > 0 && (
                             <div
                               className="gr-seg gr-pend"
-                              style={{ width: `${(c.pendingMax / totalMaxSafe) * 100}%`, background: 'var(--paper)' }}
+                              style={{
+                                width: `${(c.pendingMax / totalMaxSafe) * 100}%`,
+                                background: 'var(--ds-page)',
+                              }}
                               title={`Pendentes: ${c.items
                                 .filter((i) => i.pending)
                                 .map((i) => `${i.short} (${fmt(i.max)})`)
@@ -795,14 +798,63 @@ function BoxPlot({ item, st }) {
   return (
     <svg className="gr-box" viewBox={`0 0 ${W} 22`} role="img"
       aria-label={`${item.name}: mínimo ${fmt(st.min)}, Q1 ${fmt(st.q1)}, mediana ${fmt(st.median)}, Q3 ${fmt(st.q3)}, máximo ${fmt(st.max)}, média ${fmt(st.mean)} de ${fmt(item.max)}`}>
-      <line x1="0" x2={W} y1="11" y2="11" stroke="var(--line)" />
-      <line x1={X((APROV_PCT / 100) * item.max)} x2={X((APROV_PCT / 100) * item.max)} y1="1" y2="21" stroke="var(--err)" strokeWidth="1.5" />
-      <line x1={X(st.min)} x2={X(st.max)} y1="11" y2="11" stroke="var(--ink-soft)" strokeWidth="2" />
-      <line x1={X(st.min)} x2={X(st.min)} y1="6" y2="16" stroke="var(--ink-soft)" strokeWidth="2" />
-      <line x1={X(st.max)} x2={X(st.max)} y1="6" y2="16" stroke="var(--ink-soft)" strokeWidth="2" />
-      <rect x={X(st.q1)} y="5" width={Math.max(2, X(st.q3) - X(st.q1))} height="12" rx="2" fill="var(--chart-1)" opacity="0.55" stroke="var(--chart-1)" />
-      <line x1={X(st.median)} x2={X(st.median)} y1="4" y2="18" stroke="var(--ink)" strokeWidth="2.5" />
-      <path d={`M${X(st.mean)},5 l4,6 l-4,6 l-4,-6 z`} fill="var(--paper-raised)" stroke="var(--ink)" strokeWidth="1.5" />
+      <line x1="0" x2={W} y1="11" y2="11" stroke="var(--ds-divider)" />
+      <line
+        x1={X((APROV_PCT / 100) * item.max)}
+        x2={X((APROV_PCT / 100) * item.max)}
+        y1="1"
+        y2="21"
+        stroke="var(--ds-error)"
+        strokeWidth="1.5"
+      />
+      <line
+        x1={X(st.min)}
+        x2={X(st.max)}
+        y1="11"
+        y2="11"
+        stroke="var(--ds-text-soft)"
+        strokeWidth="2"
+      />
+      <line
+        x1={X(st.min)}
+        x2={X(st.min)}
+        y1="6"
+        y2="16"
+        stroke="var(--ds-text-soft)"
+        strokeWidth="2"
+      />
+      <line
+        x1={X(st.max)}
+        x2={X(st.max)}
+        y1="6"
+        y2="16"
+        stroke="var(--ds-text-soft)"
+        strokeWidth="2"
+      />
+      <rect
+        x={X(st.q1)}
+        y="5"
+        width={Math.max(2, X(st.q3) - X(st.q1))}
+        height="12"
+        rx="2"
+        fill="var(--ds-data-series-1)"
+        opacity="0.55"
+        stroke="var(--ds-data-series-1)"
+      />
+      <line
+        x1={X(st.median)}
+        x2={X(st.median)}
+        y1="4"
+        y2="18"
+        stroke="var(--ds-text)"
+        strokeWidth="2.5"
+      />
+      <path
+        d={`M${X(st.mean)},5 l4,6 l-4,6 l-4,-6 z`}
+        fill="var(--ds-surface)"
+        stroke="var(--ds-text)"
+        strokeWidth="1.5"
+      />
     </svg>
   );
 }
@@ -867,7 +919,13 @@ function ActivityStatsPanel({ c, items, pool }) {
         <span className="gr-legend">
           {BAND_LABELS.map((l, k) => (
             <span key={l}>
-              <i className="gr-sw" style={{ background: `var(--heat-${k + 1})`, border: '1px solid var(--line)' }} />
+              <i
+                className="gr-sw"
+                style={{
+                  background: `var(--ds-heat-${k + 1})`,
+                  border: '1px solid var(--ds-divider)',
+                }}
+              />
               {l}
             </span>
           ))}
@@ -893,7 +951,15 @@ function ActivityStatsPanel({ c, items, pool }) {
                 <div className="gr-bands" role="img" aria-label={`Alunos por faixa: ${st.bands.map((n, k) => `${BAND_LABELS[k]} ${n}`).join(', ')}`}>
                   {st.bands.map((n, k) =>
                     n ? (
-                      <div key={k} style={{ flex: `${n} 1 0`, background: `var(--heat-${k + 1})` }} title={`${BAND_LABELS[k]}: ${n}`}>
+                      <div
+                        key={k}
+                        style={{
+                          flex: `${n} 1 0`,
+                          background: `var(--ds-heat-${k + 1})`,
+                          color: k >= 4 ? 'var(--ds-heat-fg-high)' : 'var(--ds-heat-fg-low)',
+                        }}
+                        title={`${BAND_LABELS[k]}: ${n}`}
+                      >
                         {n}
                       </div>
                     ) : null,

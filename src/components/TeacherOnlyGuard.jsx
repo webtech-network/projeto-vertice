@@ -25,8 +25,15 @@ export default function TeacherOnlyGuard({ courseId, action = 'editQuizzes', chi
       return (
         <main className="page">
           <div className="empty-state" style={{ padding: '2.5rem 1.5rem' }}>
-            <ShieldAlert size={32} strokeWidth={1.6} aria-hidden="true" style={{ color: 'var(--warn)', marginBottom: '0.75rem' }} />
-            <h1 style={{ fontSize: '1.25rem', marginBottom: '0.5rem' }}>Não foi possível verificar suas permissões</h1>
+            <ShieldAlert
+              size={32}
+              strokeWidth={1.6}
+              aria-hidden="true"
+              style={{ color: 'var(--ds-warning)', marginBottom: '0.75rem' }}
+            />
+            <h1 style={{ fontSize: '1.25rem', marginBottom: '0.5rem' }}>
+              Não foi possível verificar suas permissões
+            </h1>
             <p className="lede" style={{ maxWidth: '42ch', margin: '0 auto 1.25rem' }}>
               Houve uma falha temporária ao consultar o status da sua conta no Canvas. Tente novamente.
             </p>
@@ -42,8 +49,15 @@ export default function TeacherOnlyGuard({ courseId, action = 'editQuizzes', chi
       return (
         <main className="page">
           <div className="empty-state" style={{ padding: '2.5rem 1.5rem' }}>
-            <ShieldAlert size={32} strokeWidth={1.6} aria-hidden="true" style={{ color: 'var(--warn)', marginBottom: '0.75rem' }} />
-            <h1 style={{ fontSize: '1.25rem', marginBottom: '0.5rem' }}>Conexão com o Canvas necessária</h1>
+            <ShieldAlert
+              size={32}
+              strokeWidth={1.6}
+              aria-hidden="true"
+              style={{ color: 'var(--ds-warning)', marginBottom: '0.75rem' }}
+            />
+            <h1 style={{ fontSize: '1.25rem', marginBottom: '0.5rem' }}>
+              Conexão com o Canvas necessária
+            </h1>
             <p className="lede" style={{ maxWidth: '42ch', margin: '0 auto 1.25rem' }}>
               Conecte sua conta do Canvas para acessar ferramentas de cursos, quizzes e geração de questões.
             </p>
@@ -64,8 +78,15 @@ export default function TeacherOnlyGuard({ courseId, action = 'editQuizzes', chi
     return (
       <main className="page">
         <div className="empty-state" style={{ padding: '2.5rem 1.5rem' }}>
-          <ShieldAlert size={32} strokeWidth={1.6} aria-hidden="true" style={{ color: 'var(--warn)', marginBottom: '0.75rem' }} />
-          <h1 style={{ fontSize: '1.25rem', marginBottom: '0.5rem' }}>Permissão restrita ao papel docente</h1>
+          <ShieldAlert
+            size={32}
+            strokeWidth={1.6}
+            aria-hidden="true"
+            style={{ color: 'var(--ds-warning)', marginBottom: '0.75rem' }}
+          />
+          <h1 style={{ fontSize: '1.25rem', marginBottom: '0.5rem' }}>
+            Permissão restrita ao papel docente
+          </h1>
           <p className="lede" style={{ maxWidth: '42ch', margin: '0 auto 1.25rem' }}>
             Seu papel ativo atual não tem permissão para esta ferramenta (correção, importação de questões ou geração por IA).
           </p>
@@ -92,8 +113,15 @@ export default function TeacherOnlyGuard({ courseId, action = 'editQuizzes', chi
   return (
     <main className="page">
       <div className="empty-state" style={{ padding: '2.5rem 1.5rem' }}>
-        <ShieldAlert size={32} strokeWidth={1.6} aria-hidden="true" style={{ color: 'var(--warn)', marginBottom: '0.75rem' }} />
-        <h1 style={{ fontSize: '1.25rem', marginBottom: '0.5rem' }}>Área exclusiva da Visão Professor</h1>
+        <ShieldAlert
+          size={32}
+          strokeWidth={1.6}
+          aria-hidden="true"
+          style={{ color: 'var(--ds-warning)', marginBottom: '0.75rem' }}
+        />
+        <h1 style={{ fontSize: '1.25rem', marginBottom: '0.5rem' }}>
+          Área exclusiva da Visão Professor
+        </h1>
         <p className="lede" style={{ maxWidth: '42ch', margin: '0 auto 1.25rem' }}>
           Esta ferramenta é destinada ao gerenciamento docente (correção, importação de questões ou avaliação por pares).
         </p>

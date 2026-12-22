@@ -493,7 +493,13 @@ export default function AssignmentsTable({
 
           <ul className="icon-legend">
             <li>
-              <CircleCheckBig size={14} strokeWidth={1.8} aria-hidden="true" style={{ color: 'var(--ok)' }} /> Publicado
+              <CircleCheckBig
+                size={14}
+                strokeWidth={1.8}
+                aria-hidden="true"
+                style={{ color: 'var(--ds-success)' }}
+              />{' '}
+              Publicado
             </li>
             {isStudentView ? (
               <>

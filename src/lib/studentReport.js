@@ -12,10 +12,10 @@ export function mean(values) {
 // "atividades entregues" delivery-rate gauge, since both are "higher is
 // better, out of 100" values.
 export function scoreColor(score) {
-  if (score == null) return 'var(--ink-soft)';
-  if (score >= 70) return 'var(--ok)';
-  if (score >= 40) return 'var(--warn)';
-  return 'var(--err)';
+  if (score == null) return 'var(--ds-text-soft)';
+  if (score >= 70) return 'var(--ds-success)';
+  if (score >= 40) return 'var(--ds-warning)';
+  return 'var(--ds-error)';
 }
 
 // Linear-interpolation quartiles (the same method spreadsheet tools default
@@ -62,10 +62,10 @@ export function robustScaleMax(values) {
 // vocabulary as scoreColor (this app has no 4th "great" token), bucketed by
 // the class's own quartiles instead of a fixed scale.
 export function quartileColor(value, { q1, q2 }) {
-  if (value == null) return 'var(--ink-soft)';
-  if (value <= q1) return 'var(--err)';
-  if (value <= q2) return 'var(--warn)';
-  return 'var(--ok)';
+  if (value == null) return 'var(--ds-text-soft)';
+  if (value <= q1) return 'var(--ds-error)';
+  if (value <= q2) return 'var(--ds-warning)';
+  return 'var(--ds-success)';
 }
 
 export const ENROLLMENT_STATE_LABELS = {

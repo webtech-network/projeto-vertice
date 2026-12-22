@@ -36,11 +36,11 @@ import {
 } from '@/lib/peerReviewGrading';
 
 const STATUS_META = {
-  missing: { label: 'Não entregou', Icon: CircleX, color: 'var(--err)' },
-  unreviewed: { label: 'Sem avaliação dos pares', Icon: CircleAlert, color: 'var(--warn)' },
-  partial: { label: 'Revisões pendentes', Icon: Clock, color: 'var(--warn)' },
-  ok: { label: 'Avaliação completa', Icon: CircleCheckBig, color: 'var(--ok)' },
-  excused: { label: 'Dispensado', Icon: CircleMinus, color: 'var(--ink-soft)' },
+  missing: { label: 'Não entregou', Icon: CircleX, color: 'var(--ds-error)' },
+  unreviewed: { label: 'Sem avaliação dos pares', Icon: CircleAlert, color: 'var(--ds-warning)' },
+  partial: { label: 'Revisões pendentes', Icon: Clock, color: 'var(--ds-warning)' },
+  ok: { label: 'Avaliação completa', Icon: CircleCheckBig, color: 'var(--ds-success)' },
+  excused: { label: 'Dispensado', Icon: CircleMinus, color: 'var(--ds-text-soft)' },
 };
 
 const FILTERS = [
@@ -55,8 +55,8 @@ const FILTERS = [
 
 // Colour of the "Desvio" badge — see dispersionLevel().
 const DISPERSION_META = {
-  warn: { label: 'Desvio alto', color: 'var(--warn)' },
-  high: { label: 'Desvio muito alto', color: 'var(--err)' },
+  warn: { label: 'Desvio alto', color: 'var(--ds-warning)' },
+  high: { label: 'Desvio muito alto', color: 'var(--ds-error)' },
 };
 
 const SORTERS = {
@@ -933,8 +933,13 @@ export default function PeerReviewGrader({
           </li>
         ))}
         <li>
-          <TriangleAlert size={14} strokeWidth={1.8} aria-hidden="true" style={{ color: 'var(--warn)' }} /> Suspeita de
-          avaliação descuidada
+          <TriangleAlert
+            size={14}
+            strokeWidth={1.8}
+            aria-hidden="true"
+            style={{ color: 'var(--ds-warning)' }}
+          />{' '}
+          Suspeita de avaliação descuidada
         </li>
         <li>
           <span className="peer-grader-legend-discarded">8</span> Avaliação desconsiderada
