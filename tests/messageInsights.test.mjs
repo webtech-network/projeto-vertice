@@ -11,6 +11,7 @@ import {
   moveKey,
   orderByKeys,
   parseTriageResponse,
+  replyTemplateVars,
   runLimited,
   threadToText,
 } from '../src/lib/messageInsights.js';
@@ -247,4 +248,22 @@ test('lote no cache: muda só quem precisa, numa passada', async () => {
   assert.equal(patchConversations(prev, [2], () => null), prev);
   assert.deepEqual(removeConversations(prev, [1, 3]).conversations.map((c) => c.id), [2]);
   assert.equal(removeConversations(prev, [9]), prev);
+});
+
+test('selectStudentsBySubmission: faltante com zero automático conta como não entregue', () => {
+  const students = [{ id: 1 }, { id: 2 }, { id: 3 }];
+  const subs = [
+    { user_id: 1, workflow_state: 'graded', missing: true, submitted_at: null, score: 0 },
+    { user_id: 2, workflow_state: 'graded', missing: false, submitted_at: null, score: 8 },
+    { user_id: 3, workflow_state: 'graded', missing: true, submitted_at: '2026-12-01T10:00:00Z', score: 5 },
+  ];
+  const audience = { kind: 'missing', assignmentId: '9' };
+  assert.deepEqual(selectStudentsBySubmission(students, subs, audience).map((s) => s.id), [1]);
+});
+
+test('replyTemplateVars: nome só em conversa com uma pessoa', () => {
+  const participants = [{ id: 1, name: 'Eu' }, { id: 2, name: 'Ana Lima' }, { id: 3, name: 'Bia' }];
+  const vars = replyTemplateVars({ context_name: 'BD', participants: participants.slice(0, 2) }, 1);
+  assert.deepEqual(vars, { curso: 'BD', aluno: 'Ana' });
+  assert.equal(replyTemplateVars({ participants }, 1).aluno, undefined);
 });

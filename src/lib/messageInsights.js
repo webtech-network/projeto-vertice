@@ -139,6 +139,15 @@ export function firstName(name) {
   return String(name ?? '').trim().split(/\s+/)[0] || '';
 }
 
+// Variáveis conhecidas ao responder: o curso e, com uma pessoa só, o nome dela.
+export function replyTemplateVars(conversation, currentUserId) {
+  const other = (conversation.participants || []).find((p) => String(p.id) !== String(currentUserId));
+  return {
+    curso: conversation.context_name,
+    aluno: otherPeopleCount(conversation, currentUserId) === 1 ? firstName(other?.name) : undefined,
+  };
+}
+
 // Texto da thread para a IA: mais antiga primeiro, limitado.
 export function threadToText(messages = [], participants = [], currentUserId, { maxMessages = 40, maxChars = 1500 } = {}) {
   const byId = new Map(participants.map((p) => [String(p.id), p.name]));

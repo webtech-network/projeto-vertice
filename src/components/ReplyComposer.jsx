@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Wand2, Send, Copy } from 'lucide-react';
 import { getCustomPrompt } from '@/lib/customPrompts';
 import { senderName } from '@/lib/messageThread';
+import { applyTemplateVariables, replyTemplateVars } from '@/lib/messageInsights';
 
 // Caixa de resposta a uma conversa, usada no popup "Responder" da lista e na
 // janela da conversa. O texto é controlado por quem usa (para proteger o
@@ -83,7 +84,9 @@ export default function ReplyComposer({
       const response = await fetch(`/api/canvas/conversations/${conversation.id}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ body: text }),
+        body: JSON.stringify({
+          body: applyTemplateVariables(text, replyTemplateVars(conversation, currentUserId)),
+        }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Falha ao enviar a resposta pelo Canvas.');

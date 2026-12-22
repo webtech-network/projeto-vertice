@@ -28,9 +28,8 @@ import { createTask } from '@/lib/tasks/tasksRepo';
 import {
   conversationCourseId,
   currentTriage,
-  firstName,
+  replyTemplateVars,
   isAwaitingReply,
-  otherPeopleCount,
   threadToText,
   TRIAGE_LABELS,
 } from '@/lib/messageInsights';
@@ -346,12 +345,13 @@ export default function MessageList({
   // Lida/não lida pelo ponto da linha ou em lote; o cache muda já e volta se falhar.
   async function putReadState(conversation, state) {
     patchConversationInCaches(conversation.id, { workflow_state: state });
+    // Sem rede o fetch rejeita: também conta como falha e desfaz.
     const response = await fetch(`/api/canvas/conversations/${conversation.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ workflowState: state }),
-    });
-    if (!response.ok) {
+    }).catch(() => null);
+    if (!response?.ok) {
       patchConversationInCaches(conversation.id, { workflow_state: conversation.workflow_state });
       throw new Error('Falha ao marcar a mensagem.');
     }
@@ -943,15 +943,7 @@ export default function MessageList({
             onChange={(value) => {
               setAssist((prev) => (prev ? { ...prev, text: value, sent: false } : prev));
             }}
-            vars={{
-              curso: assist.conversation.context_name,
-              aluno:
-                otherPeopleCount(assist.conversation, currentUserId) === 1
-                  ? firstName(
-                      (assist.conversation.participants || []).find((p) => String(p.id) !== String(currentUserId))?.name,
-                    )
-                  : undefined,
-            }}
+            vars={replyTemplateVars(assist.conversation, currentUserId)}
           />
 
           <ReplyComposer

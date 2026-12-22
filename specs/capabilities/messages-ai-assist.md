@@ -37,8 +37,8 @@ updated: 2026-12-17
 
 - O compose do professor ganha **Para**: todos os alunos · **quem não entregou** uma atividade ·
   **nota abaixo de** um valor numa atividade. O servidor resolve a lista (`listSubmissions` da
-  atividade × alunos ativos), nunca o cliente: sem entrega = `workflow_state` `unsubmitted` e sem
-  `submitted_at`; nota abaixo = `score` numérico menor que o valor; dispensado (`excused`) nunca
+  atividade × alunos ativos), nunca o cliente: sem entrega = `workflow_state` `unsubmitted` ou marcada
+  `missing` pelo Canvas (zero automático a deixa `graded`), sempre sem `submitted_at`; nota abaixo = `score` numérico menor que o valor; dispensado (`excused`) nunca
   entra. Mesma guarda do envio em massa (validação do corpo só depois dela).
   Lista vazia → 400 "Nenhum aluno nessa situação".
 
@@ -48,7 +48,8 @@ updated: 2026-12-17
   inserir no compose, no "Responder" e na mensagem a um aluno; **Salvar como modelo** e excluir.
 - Variáveis: `{curso}` e, quando conhecidas, `{atividade}`/`{prazo}` (envio a quem não entregou)
   são trocadas no navegador; `{aluno}` (primeiro nome) é trocada no servidor, uma conversa por
-  destinatário. Variável desconhecida fica como está.
+  destinatário. No "Responder" (popup e janela da conversa), `{curso}` e `{aluno}` (conversa com uma
+  pessoa só) são trocadas também ao enviar. Variável desconhecida fica como está.
 
 ## Rascunho salvo
 

@@ -78,7 +78,8 @@ export function parseAudience(audience) {
 }
 
 // Alunos ativos (`students`) cuja entrega na atividade cai no recorte.
-// Sem entrega: nenhum registro, ou `unsubmitted` sem `submitted_at`.
+// Sem entrega: nenhum registro, ou sem `submitted_at` e `unsubmitted` ou `missing`
+// (com zero automático o Canvas deixa a entrega faltante como `graded`).
 // Nota abaixo: `score` numérico menor que `minScore` (sem nota não entra).
 // Dispensado (`excused`) nunca entra: o Canvas o guarda como `unsubmitted`.
 export function selectStudentsBySubmission(students, submissions, audience) {
@@ -87,7 +88,7 @@ export function selectStudentsBySubmission(students, submissions, audience) {
     const sub = byUser.get(String(student.id));
     if (sub?.excused) return false;
     if (audience.kind === 'missing') {
-      return !sub || (sub.workflow_state === 'unsubmitted' && !sub.submitted_at);
+      return !sub || (!sub.submitted_at && (sub.workflow_state === 'unsubmitted' || Boolean(sub.missing)));
     }
     return typeof sub?.score === 'number' && sub.score < audience.minScore;
   });
