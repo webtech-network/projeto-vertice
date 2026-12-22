@@ -31,6 +31,7 @@ updated: 2026-11-19
 - **Bolinha na lista de cursos**: `CourseBrowser` mostra, antes do nome de cada curso, uma bolinha
   com a cor de cada workspace ao qual ele está ligado (via `getWorkspaceIdsForResource`).
 - **Links são dados derivados**, não tabela: `projects.workspace_id` (1 workspace por projeto) + `course_workspace_links` (N:N — um curso pode pertencer a múltiplos workspaces simultaneamente).
+  Banco ainda sem a migração 22: o vínculo continua funcionando, com um workspace por curso.
   Qualquer mudança relevante → refetch completo (mesmo padrão pós-write).
 - Atalhos Alt+1..9 trocam de workspace (lê `e.code` `Digit1..9`, não `e.key`). Base é sempre #1.
 - Gerenciar via `WorkspaceFormModal`/`WorkspaceManagerModal`; ao criar um workspace, o fluxo já

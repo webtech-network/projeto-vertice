@@ -1,5 +1,5 @@
 import { createSupabaseBrowserClient } from '@/lib/supabaseBrowserClient';
-import { BASE_WORKSPACE_ID, diffWorkspaceTargets } from './workspaceLinks';
+import { attachCourseLinks, BASE_WORKSPACE_ID, diffWorkspaceTargets } from './workspaceLinks';
 
 // O workspace Base continua sendo um estado puramente de UI, nunca um
 // registro — agora nem existe mais uma tabela de link pra ele aparecer
@@ -192,13 +192,10 @@ export async function setResourceWorkspaces(resourceType, resourceId, workspaceI
 
     // Grava os novos antes de remover os antigos: se o insert falhar, nada se perde.
     if (toAttach.length > 0) {
-      const { error } = await supabase
-        .from('course_workspace_links')
-        .upsert(
-          toAttach.map((workspaceId) => ({ course_id: courseId, workspace_id: workspaceId })),
-          { onConflict: 'user_id,course_id,workspace_id', ignoreDuplicates: true },
-        );
-      if (error) throw error;
+      await attachCourseLinks(
+        supabase,
+        toAttach.map((workspaceId) => ({ course_id: courseId, workspace_id: workspaceId })),
+      );
     }
     if (toDetach.length > 0) {
       const { error } = await supabase
@@ -260,13 +257,10 @@ export async function setWorkspaceResources(workspaceId, resourceType, resourceI
 
     // Grava os novos antes de remover os antigos: se o insert falhar, nada se perde.
     if (toAttach.length > 0) {
-      const { error } = await supabase
-        .from('course_workspace_links')
-        .upsert(
-          toAttach.map((courseId) => ({ course_id: courseId, workspace_id: workspaceId })),
-          { onConflict: 'user_id,course_id,workspace_id', ignoreDuplicates: true },
-        );
-      if (error) throw error;
+      await attachCourseLinks(
+        supabase,
+        toAttach.map((courseId) => ({ course_id: courseId, workspace_id: workspaceId })),
+      );
     }
     if (toDetach.length > 0) {
       const { error } = await supabase.from('course_workspace_links').delete().eq('workspace_id', workspaceId).in('course_id', toDetach);
