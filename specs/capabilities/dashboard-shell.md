@@ -17,7 +17,7 @@ updated: 2026-11-19
   escuro** (`--sidebar-bg`/`--sidebar-fg`, independente do tema) — o `logo.png` é marca em
   traço claro e não lê sobre fundo claro. Logo → `<Link href="/">`.
 - **Topbar** (Server Component, lê `getSupabaseUser()`): `WorkspaceSwitcher`,
-  `ViewRoleSwitcher` (visão Professor/Aluno da conta, só no Dashboard e em `/courses/**`;
+  `ViewRoleSwitcher` (visão Professor/Aluno da conta; onde aparece: [course-roles.md](course-roles.md);
   selo quando há um papel só — [ADR-0034](../decisions/0034-visao-global-do-canvas-tools.md)),
   `TopbarThemeSwitch` (claro/escuro/sistema) e `UserMenu`. `UserMenu` é um **dropdown** aberto
   pelo avatar + nome + **ícone de engrenagem** (sinaliza que as configurações estão nesse botão);

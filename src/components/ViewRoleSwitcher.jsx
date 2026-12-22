@@ -22,18 +22,19 @@ const LEGACY_OPTIONS = [
 ];
 
 /**
- * Visão do Canvas Tools no Topbar (course-roles.md). Aparece onde a visão muda
- * a tela: `/courses`, as páginas de curso e o Dashboard (`/`), que mostra o
- * resumo da visão ativa. Quem tem os dois papéis (Professor e Aluno) troca a
- * visão aqui — ela vale para a conta inteira; quem tem um papel só vê o selo
- * cravado nele. Numa página de curso em que a pessoa tem um papel só, o selo
+ * Visão do Canvas Tools no Topbar (course-roles.md). O selo (um papel só)
+ * aparece apenas em Cursos e Mensagens; o switch (dois papéis), também no
+ * Dashboard (`/`) e no Calendário, que mostram os dados da visão ativa. Quem
+ * tem os dois papéis (Professor e Aluno) troca a visão aqui — ela vale para a
+ * conta inteira; quem tem um papel só vê o selo cravado nele. Numa página de curso em que a pessoa tem um papel só, o selo
  * mostra o papel daquele curso. Cada papel usa o próprio ícone.
  */
 export default function ViewRoleSwitcher() {
   const params = useParams();
   const pathname = usePathname();
   const activeCourseId = useActiveCourseId();
-  const inCanvasTools = pathname === '/' || pathname === '/courses' || pathname?.startsWith('/courses/');
+  const showsBadge = /^\/(courses|mensagens)(\/|$)/.test(pathname ?? '');
+  const showsSwitch = showsBadge || pathname === '/' || pathname === '/calendario';
   const urlCourseId = params?.courseId ? String(params.courseId) : null;
 
   const { rolesFeatureEnabled: granular } = useViewRole();
@@ -45,7 +46,7 @@ export default function ViewRoleSwitcher() {
     useRole(courseId);
 
   // Sem o status do Canvas o padrão é o menor privilégio, que não pode virar um selo.
-  if (!inCanvasTools || !rolesLoaded) return null;
+  if (!showsSwitch || !rolesLoaded) return null;
   if (rolesFeatureEnabled && !courseId) return null;
 
   // Modo granular (ADR-0028, atrás de NEXT_PUBLIC_ROLES_ENABLED=true)
@@ -91,6 +92,7 @@ export default function ViewRoleSwitcher() {
   // Modo padrão: visão Professor/Aluno da conta (ADR-0034).
   if (!canvasConnected) return null;
   if (!canSwitch) {
+    if (!showsBadge) return null;
     const option = LEGACY_OPTIONS.find((o) => o.value === role) ?? LEGACY_OPTIONS[1];
     const Icon = option.Icon;
     return (

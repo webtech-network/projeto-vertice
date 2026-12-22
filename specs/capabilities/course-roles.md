@@ -21,8 +21,9 @@ updated: 2026-12-16
 - **Os dois papéis = switch**: o Topbar mostra `Professor | Aluno` (`ViewRoleSwitcher`). A
   escolha vale para a conta inteira, fica em `localStorage` (`vertice:active-view-role`) e em
   `ui_preferences.active_view_mode`.
-- **Onde aparece**: `/courses`, `/courses/[courseId]/**` e o Dashboard (`/`, cujo resumo segue a
-  visão). Tarefas, Mensagens e Perfil não mostram selo nem switch.
+- **Onde aparece**: o **selo** (um papel só) aparece apenas em `/courses/**` e `/mensagens`. O
+  **switch** (dois papéis) aparece ali e também no Dashboard (`/`) e no Calendário (`/calendario`),
+  cujos dados seguem a visão. Tarefas e Perfil não mostram nenhum dos dois.
 - **Dentro de um curso** (`resolveCourseView`): a visão é a do papel naquele curso e o Topbar
   mostra o selo dele, mesmo que o switch global aponte para a outra. Ninguém é professor e aluno
   no mesmo curso; se o Canvas trouxesse os dois, o curso seguiria o switch global.
