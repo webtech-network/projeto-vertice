@@ -133,8 +133,8 @@ export async function deleteWorkspace(id) {
 // solto de antes pro 1:N direto de agora fica escondida aqui dentro:
 // projetos guardam o workspace_id na própria linha (projects.workspace_id);
 // cursos do Canvas não têm onde guardar isso (não são uma linha em
-// `projects`), então usam a tabela dedicada `course_workspace_links` — em
-// ambos os casos, no máximo um workspace por item, nunca N:N.
+// `projects`), então usam a tabela dedicada `course_workspace_links`. Projeto:
+// no máximo um workspace; curso: vários (N:N, migração 22).
 // =====================================================================
 
 function linkId(workspaceId, resourceType, resourceId) {
@@ -190,14 +190,7 @@ export async function setResourceWorkspaces(resourceType, resourceId, workspaceI
       workspaceIds,
     );
 
-    if (toDetach.length > 0) {
-      const { error } = await supabase
-        .from('course_workspace_links')
-        .delete()
-        .eq('course_id', courseId)
-        .in('workspace_id', toDetach);
-      if (error) throw error;
-    }
+    // Grava os novos antes de remover os antigos: se o insert falhar, nada se perde.
     if (toAttach.length > 0) {
       const { error } = await supabase
         .from('course_workspace_links')
@@ -205,6 +198,14 @@ export async function setResourceWorkspaces(resourceType, resourceId, workspaceI
           toAttach.map((workspaceId) => ({ course_id: courseId, workspace_id: workspaceId })),
           { onConflict: 'user_id,course_id,workspace_id', ignoreDuplicates: true },
         );
+      if (error) throw error;
+    }
+    if (toDetach.length > 0) {
+      const { error } = await supabase
+        .from('course_workspace_links')
+        .delete()
+        .eq('course_id', courseId)
+        .in('workspace_id', toDetach);
       if (error) throw error;
     }
     return target.length;
@@ -257,10 +258,7 @@ export async function setWorkspaceResources(workspaceId, resourceType, resourceI
     const toDetach = [...currentIds].filter((id) => !target.has(id));
     const toAttach = [...target].filter((id) => !currentIds.has(id));
 
-    if (toDetach.length > 0) {
-      const { error } = await supabase.from('course_workspace_links').delete().eq('workspace_id', workspaceId).in('course_id', toDetach);
-      if (error) throw error;
-    }
+    // Grava os novos antes de remover os antigos: se o insert falhar, nada se perde.
     if (toAttach.length > 0) {
       const { error } = await supabase
         .from('course_workspace_links')
@@ -268,6 +266,10 @@ export async function setWorkspaceResources(workspaceId, resourceType, resourceI
           toAttach.map((courseId) => ({ course_id: courseId, workspace_id: workspaceId })),
           { onConflict: 'user_id,course_id,workspace_id', ignoreDuplicates: true },
         );
+      if (error) throw error;
+    }
+    if (toDetach.length > 0) {
+      const { error } = await supabase.from('course_workspace_links').delete().eq('workspace_id', workspaceId).in('course_id', toDetach);
       if (error) throw error;
     }
     return target.size;
