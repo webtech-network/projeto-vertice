@@ -5,8 +5,52 @@ import {
   classifyTaskLevel,
   isAssignmentSubmitted,
   deriveDueDateItems,
+  deriveDashboardGrades,
   buildCalendarMonth,
 } from '../src/lib/dashboard.js';
+
+test('o widget de notas mostra publicações do aluno e mantém notas zero', () => {
+  const assignment = {
+    id: 1,
+    course_id: 101,
+    name: 'Protótipo',
+    points_possible: 20,
+    submission: { score: 19, posted_at: '2026-12-10T11:00:00Z' },
+  };
+  const data = deriveDashboardGrades(
+    [
+      assignment,
+      {
+        ...assignment,
+        id: 2,
+        submission: { score: 20, graded_at: '2026-12-11T11:00:00Z', posted_at: null },
+      },
+      { ...assignment, id: 3, submission: { score: 0, posted_at: '2026-12-12T11:00:00Z' } },
+      { ...assignment, id: 4, submission: { ...assignment.submission, excused: true } },
+      { ...assignment, id: 5, submission: undefined },
+      { ...assignment, id: 6, course_id: 404 },
+    ],
+    [
+      { id: 101, name: 'WebTech', enrollments: [{ type: 'student', computed_current_score: 95 }] },
+      {
+        id: 102,
+        name: 'Algoritmos',
+        enrollments: [
+          { type: 'StudentEnrollment', enrollment_state: 'completed', computed_current_score: 85 },
+        ],
+      },
+    ],
+  );
+
+  assert.deepEqual(
+    data.recent.map(({ id, score }) => [id, score]),
+    [
+      [3, 0],
+      [1, 9.5],
+    ],
+  );
+  assert.deepEqual(data.averages, [{ id: 101, name: 'WebTech', score: 9.5 }]);
+});
 
 test('classifyCanvasAssignmentLevel classifica pontos padrão (<=2 baixa, <8 média, >=8 alta) e distingue quizzes de 100 pts', () => {
   assert.equal(classifyCanvasAssignmentLevel({ points_possible: 1 }).level, 'low');

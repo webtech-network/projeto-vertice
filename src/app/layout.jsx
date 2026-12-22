@@ -7,6 +7,7 @@ import InstantTooltip from '@/components/InstantTooltip';
 import './globals.css';
 import './foundation-tokens.css';
 import './theme-tokens.css';
+import './dashboard-bento.css';
 
 const GA_MEASUREMENT_ID = 'G-P5YTWPHMFR';
 const SITE_URL = 'https://vertice.apps.webtech.network/';

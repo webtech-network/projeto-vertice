@@ -4,7 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Circle } from 'lucide-react';
 import { listEngagementHistory } from '@/lib/studentEngagement/studentEngagementRepo';
 
-const RISK_COLOR = { low: 'var(--ok)', medium: 'var(--warn)', high: 'var(--err)' };
+const RISK_COLOR = {
+  low: 'var(--ds-success)',
+  medium: 'var(--ds-warning)',
+  high: 'var(--ds-error)',
+};
 const RISK_LABEL = { low: 'Baixo', medium: 'Médio', high: 'Alto' };
 
 // Fixed 0-100 domain (never auto-scaled to the data's own min/max) — the
@@ -153,8 +157,8 @@ export default function EngagementHistoryChart({ courseId, studentId }) {
                 cx={xFor(i, points.length)}
                 cy={yFor(p.score)}
                 r={i === points.length - 1 ? 5 : 3}
-                fill={RISK_COLOR[p.riskLevel] || 'var(--ink-soft)'}
-                stroke="var(--paper)"
+                fill={RISK_COLOR[p.riskLevel] || 'var(--ds-text-soft)'}
+                stroke="var(--ds-page)"
                 strokeWidth={2}
               />
             ))}
@@ -186,13 +190,13 @@ export default function EngagementHistoryChart({ courseId, studentId }) {
 
           <ul className="icon-legend">
             <li>
-              <Circle size={10} fill="var(--ok)" strokeWidth={0} aria-hidden="true" /> Baixo
+              <Circle size={10} fill="var(--ds-success)" strokeWidth={0} aria-hidden="true" /> Baixo
             </li>
             <li>
-              <Circle size={10} fill="var(--warn)" strokeWidth={0} aria-hidden="true" /> Médio
+              <Circle size={10} fill="var(--ds-warning)" strokeWidth={0} aria-hidden="true" /> Médio
             </li>
             <li>
-              <Circle size={10} fill="var(--err)" strokeWidth={0} aria-hidden="true" /> Alto
+              <Circle size={10} fill="var(--ds-error)" strokeWidth={0} aria-hidden="true" /> Alto
             </li>
           </ul>
         </>

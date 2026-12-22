@@ -136,7 +136,7 @@ export default function TaskContextMenu({ task, position, onClose }) {
               >
                 <span
                   className="tasks-projects-color-dot"
-                  style={{ backgroundColor: project.color || 'var(--ink-soft)' }}
+                  style={{ backgroundColor: project.color || 'var(--ds-text-soft)' }}
                   aria-hidden="true"
                 />
                 {project.name}

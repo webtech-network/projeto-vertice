@@ -135,7 +135,7 @@ export async function getCourse(client, courseId) {
 export async function listCourses(client, { enrollmentType = 'teacher', enrollmentState = 'active' } = {}) {
   return fetchAllPages(client, '/courses', {
     per_page: 100,
-    'include[]': ['favorites', 'needs_grading_count', 'total_students'],
+    'include[]': ['favorites', 'needs_grading_count', 'total_students', 'total_scores'],
     ...(enrollmentState ? { enrollment_state: enrollmentState } : {}),
     ...(enrollmentType ? { enrollment_type: enrollmentType } : {}),
   });
@@ -231,6 +231,20 @@ export async function listStudentTodo(client) {
 
 export async function listMissingSubmissions(client) {
   return fetchAllPages(client, '/users/self/missing_submissions', { per_page: 100, 'include[]': ['course'] });
+}
+
+export async function listCourseAnnouncements(client, courseIds) {
+  if (!courseIds.length) return [];
+  return fetchAllPages(
+    client,
+    '/announcements',
+    {
+      'context_codes[]': courseIds.map((id) => `course_${id}`),
+      active_only: true,
+      per_page: 20,
+    },
+    { maxPages: 1 },
+  );
 }
 
 /**

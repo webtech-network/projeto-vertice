@@ -7,7 +7,9 @@ import {
   listConversations,
   listStudentTodo,
   listMissingSubmissions,
+  listCourseAnnouncements,
 } from '@/lib/canvasClient';
+import { htmlToText, sanitizeBody } from '@/lib/admin/broadcast/sanitize';
 import { isRealGroupAssignment, correctedGroupNeedsGradingCount } from '@/lib/groupGrading';
 import { mapWithConcurrency } from '@/lib/concurrency';
 import { cachedCanvasRead } from '@/lib/canvasServerCache';
@@ -20,6 +22,7 @@ import {
   deriveDueDateItems,
   deriveRecentWindow,
   deriveStudentTodoItems,
+  deriveDashboardGrades,
 } from '@/lib/dashboard';
 
 function serializeItem(item) {
@@ -111,26 +114,44 @@ export async function GET(request) {
   const favoriteCourseIds = new Set(courses.map((c) => c.id));
   const errors = [];
 
-  const [messagesResult, assignmentsResult, todoResult, missingResult] = await Promise.all([
-    settled(
-      canViewMessages && courses.length
-        ? listConversations(client, { filter: courses.map((c) => `course_${c.id}`), scope: 'unread' })
-        : Promise.resolve([]),
-    ),
-    settled(
-      calendarCourses.length
-        ? mapWithConcurrency(calendarCourses, 8, (c) =>
-            isStudentMode
-              ? cachedCanvasRead(user.id, `assignments:student:${c.id}`, () =>
-                  listAssignments(client, c.id, { include: ['submission'] }),
-                )
-              : cachedCanvasRead(user.id, `assignments:${c.id}`, () => listAssignments(client, c.id)),
-          ).then((lists) => lists.flat())
-        : Promise.resolve([]),
-    ),
-    todoPromise,
-    missingPromise,
-  ]);
+  const noticeCourses = calendarCourses.slice(0, 40);
+  const [messagesResult, assignmentsResult, todoResult, missingResult, noticesResult] =
+    await Promise.all([
+      settled(
+        canViewMessages && courses.length
+          ? listConversations(client, {
+              filter: courses.map((c) => `course_${c.id}`),
+              scope: 'unread',
+            })
+          : Promise.resolve([]),
+      ),
+      settled(
+        calendarCourses.length
+          ? mapWithConcurrency(calendarCourses, 8, (c) =>
+              isStudentMode
+                ? cachedCanvasRead(user.id, `assignments:student:${c.id}`, () =>
+                    listAssignments(client, c.id, { include: ['submission'] }),
+                  )
+                : cachedCanvasRead(user.id, `assignments:${c.id}`, () =>
+                    listAssignments(client, c.id),
+                  ),
+            ).then((lists) => lists.flat())
+          : Promise.resolve([]),
+      ),
+      todoPromise,
+      missingPromise,
+      settled(
+        cachedCanvasRead(
+          user.id,
+          `dashboard-announcements:${noticeCourses.map((course) => course.id).join(',')}`,
+          () =>
+            listCourseAnnouncements(
+              client,
+              noticeCourses.map((course) => course.id),
+            ),
+        ),
+      ),
+    ]);
 
   const pendingCount = messagesResult.status === 'fulfilled' ? messagesResult.value.length : null;
   if (messagesResult.status === 'rejected') errors.push('messages');
@@ -200,9 +221,36 @@ export async function GET(request) {
     dueDateItems = rawDueDateItems;
   }
   const recentItems = deriveRecentWindow(dueDateItems);
+  const coursesByContext = new Map(noticeCourses.map((course) => [`course_${course.id}`, course]));
+  const notices =
+    noticesResult.status === 'fulfilled'
+      ? noticesResult.value
+          .filter((notice) => coursesByContext.has(notice.context_code))
+          .sort((a, b) => (Date.parse(b.posted_at) || 0) - (Date.parse(a.posted_at) || 0))
+          .slice(0, 12)
+          .map((notice) => ({
+            id: notice.id,
+            title: notice.title,
+            postedAt: notice.posted_at,
+            courseName: coursesByContext.get(notice.context_code).name,
+            courseId: coursesByContext.get(notice.context_code).id,
+            htmlUrl: notice.html_url,
+            excerpt: htmlToText(sanitizeBody(notice.message).html)
+              .replace(/\s+/g, ' ')
+              .trim()
+              .slice(0, 150),
+          }))
+      : [];
+  const dashboardCourses = courses.length ? courses : calendarCourses;
 
   return NextResponse.json({
-    courses: { total: courses.length, items: courses.map((c) => ({ id: c.id, name: c.name })) },
+    courses: {
+      total: courses.length,
+      items: courses.map((c) => ({ id: c.id, name: c.name })),
+      classes: dashboardCourses
+        .slice(0, 4)
+        .map((c) => ({ id: c.id, name: c.name, students: c.total_students })),
+    },
     students: { total: sumTotalStudents(courses) },
     messages: { pendingCount },
     grading:
@@ -214,6 +262,8 @@ export async function GET(request) {
       : { total: todoItems.length, items: todoItems.map(serializeItem) },
     calendar: { items: dueDateItems.map(serializeItem) },
     recent: { items: recentItems.map(serializeItem) },
+    notices: { items: notices, unavailable: noticesResult.status === 'rejected' },
+    grades: isStudentMode ? deriveDashboardGrades(allRawAssignments, calendarCourses) : null,
     generatedAt: new Date().toISOString(),
     errors,
   });

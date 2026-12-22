@@ -591,7 +591,7 @@ export default function CourseBrowser() {
                       <span
                         key={w.id}
                         className="tasks-projects-color-dot course-workspace-dot"
-                        style={{ backgroundColor: w.color || 'var(--ink-soft)' }}
+                        style={{ backgroundColor: w.color || 'var(--ds-text-soft)' }}
                         title={w.name}
                         role="img"
                         aria-label={`Workspace: ${w.name}`}

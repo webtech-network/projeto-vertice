@@ -168,7 +168,12 @@ export default function CalendarDaySummary({ date, items = [], loading = false, 
                             </span>
                           )}
                           {!task.important && !task.urgent && (
-                            <CheckCircle2 size={13} strokeWidth={1.8} style={{ color: 'var(--ok)' }} aria-hidden="true" />
+                            <CheckCircle2
+                              size={13}
+                              strokeWidth={1.8}
+                              style={{ color: 'var(--ds-success)' }}
+                              aria-hidden="true"
+                            />
                           )}
                         </span>
                       </Link>

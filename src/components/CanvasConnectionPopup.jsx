@@ -45,9 +45,19 @@ export default function CanvasConnectionPopup() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
           {tokenInvalid ? (
-            <AlertTriangle size={22} strokeWidth={1.8} style={{ color: 'var(--warn)', flexShrink: 0 }} aria-hidden="true" />
+            <AlertTriangle
+              size={22}
+              strokeWidth={1.8}
+              style={{ color: 'var(--ds-warning)', flexShrink: 0 }}
+              aria-hidden="true"
+            />
           ) : (
-            <Link2 size={22} strokeWidth={1.8} style={{ color: 'var(--accent)', flexShrink: 0 }} aria-hidden="true" />
+            <Link2
+              size={22}
+              strokeWidth={1.8}
+              style={{ color: 'var(--ds-link)', flexShrink: 0 }}
+              aria-hidden="true"
+            />
           )}
           <p style={{ margin: 0, lineHeight: 1.5 }}>
             {tokenInvalid

@@ -1,7 +1,7 @@
 // Curated palette offered when picking a project color — base (fully
 // saturated) hues only. Each is mixed down to a soft tint at the point of
 // use (see projectCardStyle below) via CSS color-mix() against
-// var(--paper-raised), so the same hex reads as a pale pastel in light mode
+// var(--ds-surface), so the same hex reads as a pale pastel in light mode
 // and a muted dark tint in dark mode without needing separate light/dark
 // values per color.
 //
@@ -50,5 +50,5 @@ export function isValidProjectColor(hex) {
 // isn't found, so cards fall back to the default .kanban-card background.
 export function projectCardStyle(project) {
   if (!project?.color || !isValidProjectColor(project.color)) return undefined;
-  return { backgroundColor: `color-mix(in srgb, ${project.color} 16%, var(--paper-raised))` };
+  return { backgroundColor: `color-mix(in srgb, ${project.color} 16%, var(--ds-surface))` };
 }

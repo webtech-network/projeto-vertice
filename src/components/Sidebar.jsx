@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  CalendarDays,
   LayoutDashboard,
   GraduationCap,
   KanbanSquare,
@@ -31,6 +32,7 @@ const NAV_ITEMS = [
   { href: '/', label: 'Dashboard', Icon: LayoutDashboard, exact: true },
   { href: '/courses', label: 'Cursos', Icon: GraduationCap, requiredAction: 'viewCourses', requiresCanvas: true },
   { href: '/tarefas', label: 'Tarefas', Icon: KanbanSquare },
+  { href: '/calendario', label: 'Calendário', Icon: CalendarDays },
   { href: '/mensagens', label: 'Mensagens', Icon: Mail, requiredAction: 'viewMessages', requiresCanvas: true },
   { href: '/tutorial', label: 'Tutorial', Icon: BookOpen },
 ];
@@ -62,7 +64,7 @@ export default function Sidebar({ isAdmin = false }) {
 
   function prefetchRoute(href) {
     if (!rolesLoaded || !canvasConnected) return;
-    if (href === '/') {
+    if (href === '/' || href === '/calendario') {
       queryClient.prefetchQuery({
         queryKey: canvasKeys.dashboardSummary(viewRole),
         queryFn: () => fetchDashboardSummary(viewRole),
@@ -153,6 +155,7 @@ export default function Sidebar({ isAdmin = false }) {
                 key={href}
                 href={href}
                 title={label}
+                aria-current={active ? 'page' : undefined}
                 className={`nav-icon-btn${active ? ' active' : ''}`}
                 onMouseEnter={() => prefetchRoute(href)}
                 onFocus={() => prefetchRoute(href)}

@@ -63,7 +63,7 @@ export default function WorkspaceSwitcher() {
       >
         <span
           className="tasks-projects-color-dot"
-          style={{ backgroundColor: activeWorkspace.color || 'var(--ink-soft)' }}
+          style={{ backgroundColor: activeWorkspace.color || 'var(--ds-text-soft)' }}
           aria-hidden="true"
         />
         <span className="workspace-switcher-label">
@@ -90,7 +90,7 @@ export default function WorkspaceSwitcher() {
                     {index < 9 && <span className="workspace-switcher-number">{index + 1}</span>}
                     <span
                       className="tasks-projects-color-dot"
-                      style={{ backgroundColor: workspace.color || 'var(--ink-soft)' }}
+                      style={{ backgroundColor: workspace.color || 'var(--ds-text-soft)' }}
                       aria-hidden="true"
                     />
                     {workspace.name}

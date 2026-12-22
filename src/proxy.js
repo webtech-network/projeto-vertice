@@ -69,6 +69,7 @@ export const config = {
     '/perfil/:path*',
     '/mensagens/:path*',
     '/tarefas/:path*',
+    '/calendario/:path*',
     '/api/dashboard/:path*',
     '/tutorial/:path*',
     '/sobre/:path*',

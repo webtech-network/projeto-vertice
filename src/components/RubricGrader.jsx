@@ -34,14 +34,14 @@ import SubmissionPreview from './SubmissionPreview';
 // already handled (graded), mirroring CourseBrowser.jsx's own STATUS_ORDER
 // approach for its status column.
 const SUBMISSION_STATUS_META = {
-  Faltando: { Icon: CircleAlert, color: 'var(--err)', order: 0 },
-  'Não entregue': { Icon: CircleDashed, color: 'var(--ink-soft)', order: 1 },
-  Atrasada: { Icon: Clock, color: 'var(--warn)', order: 2 },
-  'Aguardando revisão': { Icon: Hourglass, color: 'var(--warn)', order: 3 },
-  Entregue: { Icon: FileCheck, color: 'var(--ink)', order: 4 },
-  Avaliada: { Icon: CircleCheckBig, color: 'var(--ok)', order: 5 },
+  Faltando: { Icon: CircleAlert, color: 'var(--ds-error)', order: 0 },
+  'Não entregue': { Icon: CircleDashed, color: 'var(--ds-text-soft)', order: 1 },
+  Atrasada: { Icon: Clock, color: 'var(--ds-warning)', order: 2 },
+  'Aguardando revisão': { Icon: Hourglass, color: 'var(--ds-warning)', order: 3 },
+  Entregue: { Icon: FileCheck, color: 'var(--ds-text)', order: 4 },
+  Avaliada: { Icon: CircleCheckBig, color: 'var(--ds-success)', order: 5 },
 };
-const DEFAULT_STATUS_META = { Icon: HelpCircle, color: 'var(--ink-soft)', order: 99 };
+const DEFAULT_STATUS_META = { Icon: HelpCircle, color: 'var(--ds-text-soft)', order: 99 };
 
 // For a group assignment (see grade/page.jsx's own comment on
 // `isGroupAssignment`), Canvas still returns one submission per *student* —

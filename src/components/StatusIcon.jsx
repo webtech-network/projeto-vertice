@@ -1,9 +1,9 @@
 import { CircleCheckBig, CircleDashed, Archive } from 'lucide-react';
 
 const CONFIG = {
-  published: { color: 'var(--ok)', label: 'Publicado', Icon: CircleCheckBig },
-  unpublished: { color: 'var(--ink-soft)', label: 'Não publicado', Icon: CircleDashed },
-  completed: { color: 'var(--ink-soft)', label: 'Encerrado', Icon: Archive },
+  published: { color: 'var(--ds-success)', label: 'Publicado', Icon: CircleCheckBig },
+  unpublished: { color: 'var(--ds-text-soft)', label: 'Não publicado', Icon: CircleDashed },
+  completed: { color: 'var(--ds-text-soft)', label: 'Encerrado', Icon: Archive },
 };
 
 /**
