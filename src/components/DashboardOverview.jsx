@@ -76,9 +76,9 @@ function WidgetLink({ href, children, inline = false }) {
   );
 }
 
-function ActivityWidget({ id, title, items, loading, correction = false, footer }) {
+function ActivityWidget({ id, title, items, loading, failed = false, correction = false, footer }) {
   return (
-    <BentoWidget id={id} title={title} count={loading ? null : items.length} footer={footer}>
+    <BentoWidget id={id} title={title} count={loading || (failed && !items.length) ? null : items.length} footer={footer}>
       {items.length ? (
         <ul className="bento-widget-list">
           {items.slice(0, 3).map((item) => {
@@ -106,7 +106,13 @@ function ActivityWidget({ id, title, items, loading, correction = false, footer 
           })}
         </ul>
       ) : (
-        <p className="bento-empty">{loading ? 'Carregando…' : 'Nenhum item por aqui.'}</p>
+        <p className="bento-empty">
+          {loading
+            ? 'Carregando…'
+            : failed
+              ? 'Atividades indisponíveis no momento.'
+              : 'Nenhum item por aqui.'}
+        </p>
       )}
     </BentoWidget>
   );
@@ -171,15 +177,19 @@ function NoticeWidget({ notices, loading }) {
   );
 }
 
-function GradesWidget({ grades, loading }) {
+function GradesWidget({ grades, loading, failed = false }) {
   const activities = grades?.recent || [];
   const averages = grades?.averages || [];
-  const empty = loading ? 'Carregando…' : 'Nenhuma nota disponível.';
+  const empty = loading
+    ? 'Carregando…'
+    : failed
+      ? 'Notas indisponíveis no momento.'
+      : 'Nenhuma nota disponível.';
   return (
     <BentoWidget id="wide" title="Últimas notas" icon={null}>
       <div className="bento-wide-link">
-        <WidgetLink href="/notas" inline>
-          Ver notas
+        <WidgetLink href="/courses" inline>
+          Ver cursos
         </WidgetLink>
       </div>
       <div className="bento-grade-columns">
@@ -189,7 +199,10 @@ function GradesWidget({ grades, loading }) {
             <ul className="bento-widget-list">
               {activities.map((item) => (
                 <li key={item.id}>
-                  <Link className="bento-widget-row" href={`/courses/${item.courseId}`}>
+                  <Link
+                    className="bento-widget-row"
+                    href={`/courses/${item.courseId}?tab=notas-aluno`}
+                  >
                     <span className="bento-widget-row-text">
                       <strong>{item.name}</strong>
                       <small>{item.courseName}</small>
@@ -322,6 +335,7 @@ export default function DashboardOverview({
   const tasks = teacher ? summary.grading?.items || [] : upcoming.filter((item) => !item.isQuiz);
   const assessments = teacher ? upcoming : upcoming.filter((item) => item.isQuiz);
   const firstUpcoming = upcoming[0];
+  const failed = Boolean(summary.errors?.includes('assignments'));
   const pending = summary.grading?.pendingGradingSum;
   const [day, month] = dateParts(firstUpcoming?.dueAt);
   const detail =
@@ -351,6 +365,7 @@ export default function DashboardOverview({
             title={widgets.first}
             items={tasks}
             loading={loading}
+            failed={failed}
             correction={teacher}
             footer={
               <WidgetLink
@@ -373,6 +388,7 @@ export default function DashboardOverview({
             title={widgets.second}
             items={assessments}
             loading={loading}
+            failed={failed}
             footer={
               <WidgetLink href="/calendario">
                 {teacher ? 'Ver atividades' : 'Ver avaliações'}
@@ -385,7 +401,7 @@ export default function DashboardOverview({
           (teacher ? (
             <ClassesWidget classes={summary.courses?.classes || []} loading={loading} />
           ) : (
-            <GradesWidget grades={summary.grades} loading={loading} />
+            <GradesWidget grades={summary.grades} loading={loading} failed={failed} />
           ))}
       </div>
     </>
