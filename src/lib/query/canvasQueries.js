@@ -11,6 +11,7 @@ export const canvasKeys = {
   dashboardSummary: (role = 'teacher') => ['dashboard', 'summary', role],
   courses: ['canvas', 'courses'],
   messagesInbox: ['canvas', 'messages', 'inbox'],
+  messagesUnreadCount: ['canvas', 'unread-count'],
   messagesArchived: (courseId = null) => ['canvas', 'messages', 'archived', courseId ? String(courseId) : 'all'],
   course: (courseId) => ['canvas', 'courses', String(courseId)],
   assignments: (courseId) => ['canvas', 'courses', String(courseId), 'assignments'],
@@ -296,6 +297,21 @@ export function useArchivedMessagesQuery(courseId = null, { enabled = true } = {
     queryFn: () => fetchArchivedMessages(courseId),
     staleTime: STALE.live,
     meta: { persist: false },
+    enabled,
+  });
+}
+
+// Contagem de não lidas do tooltip de Mensagens na Sidebar. Sem polling: só
+// alimenta o tooltip, então busca quando a Sidebar monta (se vencida, faixa
+// `volatile`) e quando ações de mensagens a invalidam.
+export function useUnreadMessagesCountQuery({ enabled = true } = {}) {
+  return useQuery({
+    queryKey: canvasKeys.messagesUnreadCount,
+    queryFn: () =>
+      fetchJson('/api/canvas/messages/unread-count', 'Falha ao contar as mensagens não lidas.').then(
+        (data) => data.unreadCount,
+      ),
+    staleTime: STALE.volatile,
     enabled,
   });
 }

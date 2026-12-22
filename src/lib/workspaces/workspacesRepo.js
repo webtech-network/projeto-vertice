@@ -1,10 +1,11 @@
 import { createSupabaseBrowserClient } from '@/lib/supabaseBrowserClient';
+import { BASE_WORKSPACE_ID, diffWorkspaceTargets } from './workspaceLinks';
 
 // O workspace Base continua sendo um estado puramente de UI, nunca um
 // registro — agora nem existe mais uma tabela de link pra ele aparecer
 // implicitamente em; "Base ativo" só significa "sem filtro" em
 // WorkspaceScopeProvider.jsx, que nunca chama este módulo pra resolver isso.
-export const BASE_WORKSPACE_ID = 'base';
+export { BASE_WORKSPACE_ID };
 export const BASE_WORKSPACE = {
   id: BASE_WORKSPACE_ID,
   name: 'Base',
@@ -168,9 +169,9 @@ export async function listAllLinks() {
 
 export async function setResourceWorkspaces(resourceType, resourceId, workspaceIds) {
   const supabase = createSupabaseBrowserClient();
-  const workspaceId = workspaceIds.filter((w) => w !== BASE_WORKSPACE_ID)[0] ?? null;
 
   if (resourceType === 'project') {
+    const workspaceId = workspaceIds.filter((w) => w !== BASE_WORKSPACE_ID)[0] ?? null;
     const { error } = await supabase.from('projects').update({ workspace_id: workspaceId }).eq('id', resourceId);
     if (error) throw error;
     return workspaceId ? 1 : 0;
@@ -178,16 +179,35 @@ export async function setResourceWorkspaces(resourceType, resourceId, workspaceI
 
   if (resourceType === 'course') {
     const courseId = String(resourceId);
-    if (workspaceId) {
+    const { data: current, error: readError } = await supabase
+      .from('course_workspace_links')
+      .select('workspace_id')
+      .eq('course_id', courseId);
+    if (readError) throw readError;
+
+    const { target, toDetach, toAttach } = diffWorkspaceTargets(
+      current.map((r) => r.workspace_id),
+      workspaceIds,
+    );
+
+    if (toDetach.length > 0) {
       const { error } = await supabase
         .from('course_workspace_links')
-        .upsert({ course_id: courseId, workspace_id: workspaceId }, { onConflict: 'user_id,course_id' });
+        .delete()
+        .eq('course_id', courseId)
+        .in('workspace_id', toDetach);
       if (error) throw error;
-      return 1;
     }
-    const { error } = await supabase.from('course_workspace_links').delete().eq('course_id', courseId);
-    if (error) throw error;
-    return 0;
+    if (toAttach.length > 0) {
+      const { error } = await supabase
+        .from('course_workspace_links')
+        .upsert(
+          toAttach.map((workspaceId) => ({ course_id: courseId, workspace_id: workspaceId })),
+          { onConflict: 'user_id,course_id,workspace_id', ignoreDuplicates: true },
+        );
+      if (error) throw error;
+    }
+    return target.length;
   }
 
   console.warn(`setResourceWorkspaces: resourceType "${resourceType}" não é suportado.`);
@@ -246,7 +266,7 @@ export async function setWorkspaceResources(workspaceId, resourceType, resourceI
         .from('course_workspace_links')
         .upsert(
           toAttach.map((courseId) => ({ course_id: courseId, workspace_id: workspaceId })),
-          { onConflict: 'user_id,course_id' },
+          { onConflict: 'user_id,course_id,workspace_id', ignoreDuplicates: true },
         );
       if (error) throw error;
     }

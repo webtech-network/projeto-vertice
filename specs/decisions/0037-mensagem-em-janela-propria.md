@@ -6,7 +6,7 @@ supersedes: []
 superseded_by: []
 ---
 
-# ADR-0033: Mensagem em janela própria do navegador
+# ADR-0037: Mensagem em janela própria do navegador
 
 ## Contexto
 

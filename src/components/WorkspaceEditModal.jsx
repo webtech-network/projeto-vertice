@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Check, FolderKanban, GraduationCap, List, Star } from 'lucide-react';
 import Modal from './Modal';
 import { useWorkspaceScope } from './WorkspaceScopeProvider';
 import { listProjects } from '@/lib/tasks/projectsRepo';
-import { listCoursesCached } from '@/lib/tasks/canvasResolution';
+import { useCoursesQuery } from '@/lib/query/canvasQueries';
 import { isPublished } from '@/lib/dashboard';
+import { courseModality } from '@/lib/studentOverview';
 import { PROJECT_COLORS } from '@/lib/tasks/projectColors';
 
 const TABS = [
@@ -31,17 +32,29 @@ export default function WorkspaceEditModal({ workspace, onClose }) {
   const [query, setQuery] = useState('');
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [projects, setProjects] = useState([]);
-  const [courses, setCourses] = useState([]);
-  const [coursesLoaded, setCoursesLoaded] = useState(false);
-  const [coursesError, setCoursesError] = useState(null);
-  const [coursesRetryToken, setCoursesRetryToken] = useState(0);
-  const [loadingCourses, setLoadingCourses] = useState(false);
 
   const [selectedProjectIds, setSelectedProjectIds] = useState(() => getResourceIdsForWorkspace(workspace.id, 'project'));
   const [selectedCourseIds, setSelectedCourseIds] = useState(() => getResourceIdsForWorkspace(workspace.id, 'course'));
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+
+  // Usa diretamente o cache do TanStack Query (paint imediato quando já foi
+  // carregado em /courses ou restaurado do IndexedDB) e já inicia a busca ao
+  // abrir o modal, em vez de esperar o clique na aba Cursos.
+  const coursesQuery = useCoursesQuery();
+  const hasCoursesData = coursesQuery.data !== undefined;
+  const loadingCourses = !hasCoursesData && (coursesQuery.isPending || coursesQuery.isFetching);
+  const coursesError = !hasCoursesData && coursesQuery.isError
+    ? (coursesQuery.error?.message || 'Não foi possível carregar os cursos do Canvas.')
+    : null;
+  const courses = useMemo(
+    () =>
+      (coursesQuery.data ?? [])
+        .filter(isPublished)
+        .sort((a, b) => (a.is_favorite === b.is_favorite ? 0 : a.is_favorite ? -1 : 1)),
+    [coursesQuery.data],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -54,35 +67,6 @@ export default function WorkspaceEditModal({ workspace, onClose }) {
       cancelled = true;
     };
   }, []);
-
-  // Lazy, same as ProjectFormModal.jsx's own course fetch — only hit once
-  // the Cursos tab is actually opened. Scoped to publicados (isPublished,
-  // dashboard.js), incluindo cursos não favoritados, com favoritos primeiro.
-  useEffect(() => {
-    if (tab !== 'course' || coursesLoaded) return;
-    let cancelled = false;
-    setLoadingCourses(true);
-    setCoursesError(null);
-    listCoursesCached()
-      .then((all) => {
-        if (cancelled) return;
-        setCourses(
-          all
-            .filter(isPublished)
-            .sort((a, b) => (a.is_favorite === b.is_favorite ? 0 : a.is_favorite ? -1 : 1)),
-        );
-        setCoursesLoaded(true);
-      })
-      .catch((err) => {
-        if (!cancelled) setCoursesError(err?.message || 'Não foi possível carregar os cursos do Canvas.');
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingCourses(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [tab, coursesLoaded, coursesRetryToken]);
 
   function switchTab(key) {
     setTab(key);
@@ -251,7 +235,7 @@ export default function WorkspaceEditModal({ workspace, onClose }) {
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
-                    onClick={() => setCoursesRetryToken((n) => n + 1)}
+                    onClick={() => coursesQuery.refetch()}
                   >
                     Tentar novamente
                   </button>
@@ -260,18 +244,22 @@ export default function WorkspaceEditModal({ workspace, onClose }) {
                 <p className="lede">Nenhum curso encontrado.</p>
               ) : (
                 <ul className="workspace-multiselect-list">
-                  {filteredCourses.map((course) => (
-                    <li key={course.id} className="workspace-multiselect-row">
-                      <label className="task-detail-checkbox">
-                        <input
-                          type="checkbox"
-                          checked={selectedCourseIds.includes(String(course.id))}
-                          onChange={() => toggleCourse(course.id)}
-                        />
-                        {course.name}
-                      </label>
-                    </li>
-                  ))}
+                  {filteredCourses.map((course) => {
+                    const mod = courseModality(course);
+                    return (
+                      <li key={course.id} className="workspace-multiselect-row">
+                        <label className="task-detail-checkbox">
+                          <input
+                            type="checkbox"
+                            checked={selectedCourseIds.includes(String(course.id))}
+                            onChange={() => toggleCourse(course.id)}
+                          />
+                          {mod && <span className={`cb-modality-pill is-${mod.key}`}>{mod.label}</span>}
+                          <span>{course.name}</span>
+                        </label>
+                      </li>
+                    );
+                  })}
                 </ul>
               ))}
           </div>

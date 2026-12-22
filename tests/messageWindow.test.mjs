@@ -41,3 +41,14 @@ test('pop-up bloqueado não deixa rascunho para trás', () => {
   assert.equal(openMessageWindow(7, { draft: 'Olá' }), 'blocked');
   assert.equal(store.size, 0);
 });
+
+test('link do Canvas só filtra pelo curso quando ele é certo', async () => {
+  const { conversationUrl } = await import('../src/lib/messageThread.js');
+  const base = 'https://canvas.test';
+  assert.match(conversationUrl(base, { context_code: 'course_7' }), /course_7/);
+  assert.match(conversationUrl(base, { audience_contexts: { courses: { 3: [] } } }), /course_3/);
+  assert.equal(
+    conversationUrl(base, { audience_contexts: { courses: { 1: [], 2: [] } } }),
+    `${base}/conversations#filter=type=inbox`,
+  );
+});

@@ -1,4 +1,4 @@
-// Conversa em outra janela (ADR-0033): abre a janela, leva o rascunho junto e
+// Conversa em outra janela (ADR-0037): abre a janela, leva o rascunho junto e
 // avisa a janela principal do que aconteceu lá.
 
 const CHANNEL_NAME = 'vertice:messaging';
@@ -68,7 +68,9 @@ export function openMessageWindow(conversationId, { courseId = null, draft = '' 
 }
 
 // Eventos: { type: 'read' | 'replied' | 'starred' | 'archived' | 'unarchived' | 'draft-taken',
-// conversationId, courseId?, starred? }
+// conversationId, courseId?, starred? } — da janela da conversa para a principal —
+// e { type: 'bulk', action: 'read' | 'unread' | 'archive', ids } — ação em lote da
+// principal, para a janela da conversa se atualizar (a principal o ignora).
 export function notifyMessaging(event) {
   if (typeof BroadcastChannel === 'undefined') return;
   const channel = new BroadcastChannel(CHANNEL_NAME);

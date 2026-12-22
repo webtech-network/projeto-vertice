@@ -23,6 +23,10 @@ updated: 2026-12-16
 - Pop-up bloqueado pelo navegador: aviso pedindo para liberar; nada muda.
 - Responder, favoritar, arquivar e desarquivar na janela **atualizam a principal** sem recarregar.
 - Fechar a janela com resposta não enviada pede confirmação do navegador.
+- Rascunho salvo do popup (`reply:<id>`) vai para a janela também pelo botão da linha; resposta
+  enviada lá o apaga (`MessageWindowSync`, sempre montado). Modelos: só no popup.
+- Abrir na janela atualiza a contagem de não lidas; ações em lote da principal avisam a janela
+  (`{ type: 'bulk', action, ids }`). "Abrir no Canvas" filtra pelo curso só quando é certo.
 - Permissões iguais às da lista (`viewMessages` para abrir, `sendMessages` para responder/arquivar).
 
 ## Arquivos-chave
@@ -42,7 +46,7 @@ e é apagado assim que a janela o lê. Os avisos entre janelas usam `BroadcastCh
 
 ## Decisões
 
-- [ADR-0033](../decisions/0033-mensagem-em-janela-propria.md)
+- [ADR-0037](../decisions/0037-mensagem-em-janela-propria.md)
 
 ## Dependências
 

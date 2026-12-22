@@ -93,7 +93,7 @@ updated: 2026-11-19
 
 ## Dados e persistência
 
-- `course_workspace_links` (PK `user_id, course_id`) liga um curso do Canvas a um workspace
+- `course_workspace_links` (PK `user_id, course_id, workspace_id`) liga um curso do Canvas a um ou mais workspaces
   (ver [workspaces.md](workspaces.md)).
 
 ## Dependências

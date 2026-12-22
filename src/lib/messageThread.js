@@ -1,6 +1,7 @@
 // Formatação de conversas do Canvas, compartilhada pela lista de mensagens
 // (MessageList) e pela janela de uma conversa (MessageWindow).
 import { courseMessagesUrl } from './canvasLinks.js';
+import { conversationCourseId } from './messageInsights.js';
 
 export function formatDate(iso) {
   if (!iso) return '—';
@@ -68,11 +69,11 @@ export function sortThread(messages) {
 // `&course=course_<id>` (not the comma-joined `,course_<id>` form) is what
 // actually scopes the view by course on a real Canvas instance — same
 // format as canvasLinks.js's courseMessagesUrl, verified against
-// pucminas.instructure.com. `audience_contexts` is already on the
-// conversation object (see src/lib/messageGrouping.js), so no extra
-// prop/data is needed here.
+// pucminas.instructure.com. Só filtra quando o curso é certo
+// (`conversationCourseId`: context_code ou um único curso em comum); com
+// vários cursos em comum, abre a caixa de entrada geral.
 export function conversationUrl(baseUrl, conversation) {
-  const courseId = Object.keys(conversation.audience_contexts?.courses || {})[0];
+  const courseId = conversationCourseId(conversation);
   if (courseId) return courseMessagesUrl(baseUrl, courseId);
   return `${baseUrl}/conversations#filter=type=inbox`;
 }

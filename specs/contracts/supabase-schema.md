@@ -2,7 +2,7 @@
 title: Schema do Supabase (tabelas, RLS, Vault, RPCs)
 status: implemented
 domain: data
-updated: 2026-12-09
+updated: 2026-12-17
 ---
 
 # Schema do Supabase
@@ -21,11 +21,11 @@ updated: 2026-12-09
 | `shortcuts` | id | DELETE físico |
 | `custom_prompts` | PK `(user_id, capability)` | `mode` append\|replace |
 | `course_notes` | PK `(user_id, course_code)` | DELETE físico |
-| `course_workspace_links` | PK `(user_id, course_id)` | DELETE físico |
-| `ui_preferences` | PK `user_id` | sem Realtime; `active_workspace_id` (primário, compat) + `active_workspace_ids uuid[]` (multi-seleção, [ADR-0021](../decisions/0021-selecao-multipla-de-workspaces.md)) + `active_view_mode` (`teacher`\|`ta`\|`student`\|`designer`\|`observer`, migração `15_ui_preferences_active_view_mode.sql` e `12_granular_roles.sql`) + `active_role_by_course jsonb` (migração `12_granular_roles.sql`) + `student_grade_selections jsonb` (migração `16_ui_preferences_student_grade_selections.sql`) + `course_tabs_order text[]` (migração `17_ui_preferences_course_tabs_order.sql`) |
+| `course_workspace_links` | PK `(user_id, course_id, workspace_id)` | DELETE físico; múltiplos workspaces por curso (migração `22_course_workspace_links_multi.sql`) |
+| `ui_preferences` | PK `user_id` | sem Realtime; colunas de preferência (workspaces ativos, visão, papéis, notas, abas, atividades perdidas, mensagens): [ui-preferences-schema.md](ui-preferences-schema.md) |
 | `user_course_roles` | PK `(user_id, course_id, role)` | cache relacional opcional de papéis por curso (migração `12_granular_roles.sql`); RLS somente `SELECT` para o próprio usuário, escrita exclusiva `service_role` |
 | `student_engagement_snapshots` | `unique(user_id, course_id, student_id, snapshot_date)` | sem DELETE |
-| `integrations` | id | `provider` canvas\|github\|google; tokens = `*_vault_id`; `metadata` (canvas) guarda `base_url`, `roles`, `primary_role`, `roles_checked_at` ([ADR-0027](../decisions/0027-sistema-de-roles-e-visao-ativa.md)), além de `granular_roles` e `roles_by_course` ([ADR-0028](../decisions/0028-roles-granulares-e-guardas-api.md)) |
+| `integrations` | id | `provider` canvas\|github\|google; tokens = `*_vault_id`; `metadata` (canvas): `base_url`, `roles`, `primary_role`, `roles_checked_at` (ADR-0027), `granular_roles`, `roles_by_course` (ADR-0028) |
 | `ai_integrations` | id | `provider` openai/gemini/claude/zai/deepseek; `is_default` com unique parcial; `system_prompt_mode` append\|replace; chave = `api_key_vault_id` |
 
 Trigger `set_updated_at` existe em quase todas, mas **não** em `integrations`, `ai_integrations`
@@ -49,12 +49,8 @@ nem `student_engagement_snapshots`.
 
 ## Vault (secrets) e RPCs
 
-- Tokens do Canvas e chaves de IA vivem no **Supabase Vault** (pgsodium); nas tabelas só o
-  `*_vault_id`. Acesso **exclusivo** via RPCs `SECURITY DEFINER` + `service_role`.
-- `integrations`: `upsert_integration_tokens` (mescla `metadata` com `jsonb ||`, migração `18_integrations_merge_metadata.sql`), `merge_integration_metadata` (atualização atômica parcial de `metadata`, migração `18_integrations_merge_metadata.sql`), `get_integration_tokens`, `delete_integration_tokens`.
-- `ai_integrations`: `create_ai_integration`, `update_ai_integration`, `delete_ai_integration`,
-  `get_ai_integration`, `list_ai_integrations` (só `service_role`; embrulhados por
-  `src/lib/aiIntegrations.js`).
+Tokens e chaves de IA no Vault, só via RPCs `SECURITY DEFINER` + `service_role`:
+[ui-preferences-schema.md](ui-preferences-schema.md#vault-e-rpcs).
 
 ## Invariantes e gotchas
 

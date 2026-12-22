@@ -6,6 +6,7 @@ import {
   archiveConversation,
   unarchiveConversation,
   setConversationStarred,
+  setConversationReadState,
   replyToConversation,
 } from '@/lib/canvasClient';
 
@@ -52,6 +53,15 @@ export async function PUT(request, { params }) {
       return NextResponse.json({ conversation });
     } catch {
       return NextResponse.json({ error: 'Falha ao favoritar a mensagem.' }, { status: 502 });
+    }
+  }
+
+  if (plan.kind === 'mark') {
+    try {
+      const conversation = await setConversationReadState(canvas.client, conversationId, plan.workflowState);
+      return NextResponse.json({ conversation });
+    } catch {
+      return NextResponse.json({ error: 'Falha ao marcar a mensagem.' }, { status: 502 });
     }
   }
 

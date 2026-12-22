@@ -12,12 +12,15 @@ import {
   ExternalLink,
   MessageSquare,
   MessageSquarePlus,
+  CircleSlash,
   Shuffle,
   Scale,
 } from 'lucide-react';
 import StatusIcon from './StatusIcon';
 import SortIcon from './SortIcon';
 import { useRole } from './ViewRoleProvider';
+import { useMissedAssignments } from '@/lib/missedAssignments';
+import { canMarkMissed } from '@/lib/studentOverview';
 import { submissionCommentsUrl } from '@/lib/canvasLinks';
 
 function formatDueDate(iso) {
@@ -94,6 +97,7 @@ export default function AssignmentsTable({
   courseId,
   assignments,
   focusNearest = false,
+  focusAssignmentId = null,
   baseUrl = '',
   currentUserId = null,
   onMessage,
@@ -109,7 +113,11 @@ export default function AssignmentsTable({
   const showStudentGrade = isStudentView && (!rolesFeatureEnabled || (role === 'student' && can('viewGrades')));
   const showSubmissionComment = showStudentGrade && Boolean(baseUrl && currentUserId);
   const showStudentMessage = isStudentView && Boolean(onMessage);
-  const showActionsColumn = !isStudentView || showSubmissionComment || showStudentMessage;
+  // "Marcar como não entregue": só para quem vê as próprias entregas (submission).
+  const showMarkMissed = showStudentGrade;
+  const { map: missedMap, toggle: toggleMissed } = useMissedAssignments();
+  const missedIds = missedMap[String(courseId)] ?? [];
+  const showActionsColumn = !isStudentView || showSubmissionComment || showStudentMessage || showMarkMissed;
   const showSixthColumn = !isStudentView || showStudentGrade;
   const colSpanCount = 5 + (showSixthColumn ? 1 : 0) + (showActionsColumn ? 1 : 0);
 
@@ -153,11 +161,21 @@ export default function AssignmentsTable({
     return (upcoming ?? past)?.id ?? null;
   }, [filtered]);
 
+  // Chegando de uma entrega específica (mapa/"Comece por aqui" da visão aluno),
+  // essa atividade ganha do foco por proximidade e já abre expandida.
+  const focusId =
+    focusAssignmentId != null
+      ? (filtered.find((a) => String(a.id) === String(focusAssignmentId))?.id ?? null)
+      : focusNearest
+        ? nearestId
+        : null;
+
   useEffect(() => {
-    if (!focusNearest || focusedRef.current || nearestId == null) return;
-    const row = document.querySelector(`[data-assignment-row="${nearestId}"]`);
+    if (focusedRef.current || focusId == null) return;
+    const row = document.querySelector(`[data-assignment-row="${focusId}"]`);
     if (!row) return;
     focusedRef.current = true;
+    if (focusAssignmentId != null) setExpandedIds((prev) => new Set(prev).add(focusId));
     row.scrollIntoView({ block: 'center', behavior: 'smooth' });
   });
 
@@ -311,7 +329,7 @@ export default function AssignmentsTable({
                       data-assignment-row={assignment.id}
                       className={
                         [
-                          focusNearest && assignment.id === nearestId && 'is-focused-row',
+                          assignment.id === focusId && 'is-focused-row',
                           group.key === 'closed' && 'is-closed-row',
                         ]
                           .filter(Boolean)
@@ -382,6 +400,22 @@ export default function AssignmentsTable({
                             <td className="actions-cell is-centered">
                               {/* Aluno não tem acesso à correção, importação nem pares: só comentar
                                   (página de envio no Canvas) e mandar mensagem ao professor. */}
+                              {showMarkMissed && canMarkMissed(assignment) && (() => {
+                                const marked = missedIds.includes(String(assignment.id));
+                                const label = marked ? 'Desfazer "não entregue"' : 'Marcar como não entregue';
+                                return (
+                                  <button
+                                    type="button"
+                                    className={`btn btn-icon ${marked ? 'btn-primary is-missed' : 'btn-secondary'}`}
+                                    title={label}
+                                    aria-label={`${label}: ${assignment.name}`}
+                                    aria-pressed={marked}
+                                    onClick={() => toggleMissed(courseId, assignment.id)}
+                                  >
+                                    <CircleSlash size={18} strokeWidth={1.8} />
+                                  </button>
+                                );
+                              })()}
                               {showSubmissionComment ? (
                                 <a
                                   href={submissionCommentsUrl(baseUrl, courseId, assignment.id, currentUserId)}
@@ -509,6 +543,12 @@ export default function AssignmentsTable({
                 <li>
                   <MessageSquarePlus size={14} strokeWidth={1.8} aria-hidden="true" /> Mensagem ao professor
                 </li>
+                {showMarkMissed && (
+                  <li>
+                    <CircleSlash size={14} strokeWidth={1.8} aria-hidden="true" /> Marcar como não entregue (só
+                    atividades vencidas sem entrega; sai do topo de Cursos)
+                  </li>
+                )}
               </>
             ) : (
               <>

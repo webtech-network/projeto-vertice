@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cachedCanvasRead, invalidateUserCanvasCache } from '../src/lib/canvasServerCache.js';
+import { cachedCanvasRead, invalidateUserCanvasCache, updateUserCanvasCache } from '../src/lib/canvasServerCache.js';
 
 test('single-flight: chamadas simultâneas usam um só fetch', async () => {
   let calls = 0;
@@ -90,4 +90,23 @@ test('resposta gigante não entra no cache (só single-flight)', async () => {
   await cachedCanvasRead('big1', 'k', fetcher);
   await cachedCanvasRead('big1', 'k', fetcher);
   assert.equal(calls, 2);
+});
+
+test('updateUserCanvasCache corrige o valor em cache sem novo fetch', async () => {
+  let calls = 0;
+  const fetcher = async () => {
+    calls += 1;
+    return { courses: [{ id: 1, is_favorite: false }, { id: 2, is_favorite: true }] };
+  };
+  await cachedCanvasRead('u-upd', 'userCourses', fetcher);
+  const ok = updateUserCanvasCache('u-upd', 'userCourses', (v) => ({
+    ...v,
+    courses: v.courses.map((c) => (c.id === 1 ? { ...c, is_favorite: true } : c)),
+  }));
+  assert.equal(ok, true);
+  const value = await cachedCanvasRead('u-upd', 'userCourses', fetcher);
+  assert.equal(calls, 1);
+  assert.equal(value.courses[0].is_favorite, true);
+  // Sem valor em cache: não corrige (quem chama invalida).
+  assert.equal(updateUserCanvasCache('u-upd', 'nada', (v) => v), false);
 });

@@ -18,6 +18,8 @@ import {
   X,
 } from 'lucide-react';
 import { useCourseStudentGradesQuery } from '@/lib/query/canvasQueries';
+import { useMissedAssignments } from '@/lib/missedAssignments';
+import { applyMissedMarks } from '@/lib/studentOverview';
 import {
   isQuizAssignment,
   splitCourseAssignments,
@@ -63,9 +65,12 @@ export default function StudentCourseGradesPanel({
     enabled: Boolean(courseId) && !isRestoring,
   });
 
+  // "Não entregue" (aba Atividades) conta como nota 0, como no mapa de cursos.
+  const { map: missedMap } = useMissedAssignments();
+  const missedForCourse = missedMap[String(courseId)];
   const { eligible, quizzes, zeroPoint } = useMemo(
-    () => splitCourseAssignments(gradesQuery.data || []),
-    [gradesQuery.data],
+    () => splitCourseAssignments(applyMissedMarks(gradesQuery.data || [], new Set(missedForCourse ?? []))),
+    [gradesQuery.data, missedForCourse],
   );
 
   const smartResult = useMemo(() => selectSmart100Points(eligible, 100), [eligible]);
@@ -206,7 +211,7 @@ export default function StudentCourseGradesPanel({
         <div className="notas-panel-header-actions">
           <button
             type="button"
-            className="btn-secondary btn-sm"
+            className="btn btn-secondary btn-sm"
             onClick={() => gradesQuery.refetch()}
             disabled={gradesQuery.isFetching}
             title="Atualizar notas do Canvas"
@@ -219,7 +224,7 @@ export default function StudentCourseGradesPanel({
               href={`${courseHtmlUrl}/grades`}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-secondary btn-sm"
+              className="btn btn-secondary btn-sm"
               title="Abrir notas no Canvas"
             >
               <ExternalLink size={14} aria-hidden="true" />
@@ -247,7 +252,7 @@ export default function StudentCourseGradesPanel({
       ) : gradesQuery.error ? (
         <div className="notas-error">
           <p>Erro ao carregar atividades: {gradesQuery.error.message}</p>
-          <button type="button" className="btn-secondary btn-sm" onClick={() => gradesQuery.refetch()}>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => gradesQuery.refetch()}>
             Tentar novamente
           </button>
         </div>
@@ -363,18 +368,18 @@ export default function StudentCourseGradesPanel({
                 <Sparkles size={15} aria-hidden="true" />
                 <span>Seleção inteligente (100 pts)</span>
               </button>
-              <button type="button" className="btn-secondary btn-sm" onClick={handleSelectAll}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={handleSelectAll}>
                 <CheckSquare size={14} aria-hidden="true" />
                 <span>Selecionar todas</span>
               </button>
-              <button type="button" className="btn-secondary btn-sm" onClick={handleClearAll}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={handleClearAll}>
                 <Square size={14} aria-hidden="true" />
                 <span>Limpar</span>
               </button>
               {summary.hasSimulation && (
                 <button
                   type="button"
-                  className="btn-secondary btn-sm"
+                  className="btn btn-secondary btn-sm"
                   onClick={handleClearCourseSimulations}
                   title="Remover todas as notas simuladas deste curso"
                 >

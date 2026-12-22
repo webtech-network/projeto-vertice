@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowRight, Bell, Mail, Pencil, UsersRound } from 'lucide-react';
+import HeroMotif from './HeroMotif';
 import Modal from './Modal';
 
 const dayFormat = new Intl.DateTimeFormat('pt-BR', {
@@ -334,11 +335,7 @@ export default function DashboardOverview({
     <>
       <DashboardControls role={role} widgets={widgets} isEnabled={isEnabled} onToggle={onToggle} />
       <header className="bento-dashboard-hero">
-        <div className="bento-hero-motif" aria-hidden="true">
-          {Array.from({ length: 5 }, (_, index) => (
-            <i key={index} style={{ '--motif-step': index }} />
-          ))}
-        </div>
+        <HeroMotif />
         <div className="bento-hero-copy">
           <time dateTime={today}>{fullDateFormat.format(new Date(today))}</time>
           <h1>

@@ -2,25 +2,65 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight, ExternalLink, Archive, Reply, Star, ArchiveRestore, AppWindow } from 'lucide-react';
+import {
+  ChevronRight,
+  ExternalLink,
+  Archive,
+  Reply,
+  Star,
+  ArchiveRestore,
+  AppWindow,
+  Mail,
+  MailOpen,
+  ListPlus,
+  Sparkles,
+  BellOff,
+  X,
+} from 'lucide-react';
 import SortIcon from './SortIcon';
 import Modal from './Modal';
 import ReplyComposer from './ReplyComposer';
 import ThreadList from './ThreadList';
 import { conversationDate, conversationUrl, formatDate, senderName, sortThread } from '@/lib/messageThread';
-import { openMessageWindow, subscribeMessaging } from '@/lib/messageWindow';
-import { invalidateAfterMessaging } from '@/lib/query/invalidation';
+import { notifyMessaging, openMessageWindow, subscribeMessaging } from '@/lib/messageWindow';
+import { invalidateAfterMessaging, invalidateUnreadCount } from '@/lib/query/invalidation';
+import { createTask } from '@/lib/tasks/tasksRepo';
+import {
+  conversationCourseId,
+  currentTriage,
+  firstName,
+  isAwaitingReply,
+  otherPeopleCount,
+  threadToText,
+  TRIAGE_LABELS,
+} from '@/lib/messageInsights';
+import { dismissAwaitingReply, useMessagePreferences } from '@/lib/messagePreferences';
+import { clearDraft, getDraft, saveDraft, useTriageMap } from '@/lib/messageLocalStores';
+import MessageAssignmentChips from './MessageAssignmentChips';
+import MessageTemplatePicker from './MessageTemplatePicker';
 import { getQueryClient } from '@/lib/query/queryClient';
 import { forgetReadState, recallReadState, rememberReadState } from '@/lib/archivedReadState';
 import {
   patchConversationInCaches,
   removeConversationFromActiveCaches,
   removeConversationFromArchivedCaches,
+  removeConversationsFromActiveCaches,
+  setReadStatesInCaches,
 } from '@/lib/query/messageCache';
 import { useRole } from './ViewRoleProvider';
 
 // Linhas desenhadas por vez (e a cada "Mostrar mais").
 const PAGE_SIZE = 30;
+// Ações em lote: chamadas ao Canvas ao mesmo tempo.
+// Curso conhecido pela lista (aba do curso ou grupo do curso) ou, sem ele, só
+// quando a própria conversa diz qual é (ver messageInsights.conversationCourseId).
+function rowCourseIdOf(conversation, fallback) {
+  return fallback ?? conversationCourseId(conversation);
+}
+
+function lastMessageAt(conversation) {
+  return conversation.last_message_at || conversation.start_at || '';
+}
 
 const SORTERS = {
   unread: (c) => (c.workflow_state === 'unread' ? 0 : 1),
@@ -47,6 +87,7 @@ export default function MessageList({
   courseId = null,
   archived = false, // lista de arquivadas: sem o botão Arquivar
   focusLatest = false,
+  focusConversationId = null,
   canUseMessageAI: canUseMessageAIProp,
   canSuggestReply: canSuggestReplyProp,
 }) {
@@ -68,10 +109,29 @@ export default function MessageList({
   const [archiving, setArchiving] = useState(null); // conversation id currently archiving, or null
   const [starringIds, setStarringIds] = useState(() => new Set());
   const [archiveError, setArchiveError] = useState(null);
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkInfo, setBulkInfo] = useState(null);
+  const [readBusyIds, setReadBusyIds] = useState(() => new Set());
+  // conversation id -> { status: 'loading'|'done'|'error', text?, error? }
+  const [summaries, setSummaries] = useState({});
+  // conversation id -> { status: 'saving'|'done'|'error', error? }
+  const [taskStates, setTaskStates] = useState({});
+  const { dismissedAwaiting } = useMessagePreferences();
+  const triageMap = useTriageMap();
+
   const [windowError, setWindowError] = useState(null);
+  // Integração de IA do "Resumir com IA" (a resposta escolhe a sua no ReplyComposer).
+  const integrationId = integrations.find((i) => i.isDefault)?.id || integrations[0]?.id || '';
 
   const visible = conversations;
   expandedRef.current = expandedIds;
+  const loadedThreadIdsRef = useRef(new Set());
+  loadedThreadIdsRef.current = new Set(Object.keys(threads).map(Number));
+  // Seleção só do que ainda está na lista (filtros e arquivamento tiram linhas).
+  const selectedVisible = useMemo(() => visible.filter((c) => selectedIds.has(c.id)), [visible, selectedIds]);
+  const selectedUnreadCount = selectedVisible.filter((c) => c.workflow_state === 'unread').length;
+  const selectedReadCount = selectedVisible.length - selectedUnreadCount;
 
   const sorted = useMemo(() => {
     const getValue = SORTERS[sort.key];
@@ -85,33 +145,36 @@ export default function MessageList({
     });
   }, [visible, currentUserId, sort]);
 
-  // Chegada pelo botão de mensagens do curso (focusLatest): abre a conversa com
-  // a mensagem mais recente (last_message_at) e rola até ela.
+  // Chegada pelo botão de mensagens do curso (focusLatest) ou por clique numa
+  // mensagem específica do pop-up (focusConversationId): abre a conversa e rola até ela.
   useEffect(() => {
-    if (!focusLatest || focusedRef.current || visible.length === 0) return;
-    let latest = null;
-    let latestTime = -Infinity;
-    for (const c of visible) {
-      const iso = conversationDate(c);
-      const t = iso ? new Date(iso).getTime() : 0;
-      if (t > latestTime) {
-        latestTime = t;
-        latest = c;
+    if ((!focusLatest && !focusConversationId) || focusedRef.current || visible.length === 0) return;
+    let target = null;
+    if (focusConversationId != null) {
+      target = visible.find((c) => String(c.id) === String(focusConversationId)) ?? null;
+    } else if (focusLatest) {
+      let latestTime = -Infinity;
+      for (const c of visible) {
+        const iso = conversationDate(c);
+        const t = iso ? new Date(iso).getTime() : 0;
+        if (t > latestTime) {
+          latestTime = t;
+          target = c;
+        }
       }
     }
-    if (!latest) return;
+    if (!target) return;
     focusedRef.current = true;
-    const latestIndex = sorted.findIndex((c) => c.id === latest.id);
-    if (latestIndex >= 0) setShown((n) => Math.max(n, latestIndex + 1));
-    setExpandedIds((prev) => new Set(prev).add(latest.id));
-    loadThread(latest.id);
+    const targetIndex = sorted.findIndex((c) => c.id === target.id);
+    if (targetIndex >= 0) setShown((n) => Math.max(n, targetIndex + 1));
+    setExpandedIds((prev) => new Set(prev).add(target.id));
+    loadThread(target.id);
     requestAnimationFrame(() => {
       document
-        .querySelector(`[data-conversation-row="${latest.id}"]`)
+        .querySelector(`[data-conversation-row="${target.id}"]`)
         ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusLatest, visible]);
+  }, [focusLatest, focusConversationId, visible]);
 
   function toggleSort(key) {
     setSort((prev) => {
@@ -136,6 +199,11 @@ export default function MessageList({
         ...prev,
         [conversationId]: { status: 'loaded', messages, participants: data.conversation.participants || [] },
       }));
+      // Abrir a conversa a marca como lida no Canvas: reflete já na lista e no contador.
+      if (visible.find((c) => c.id === conversationId)?.workflow_state === 'unread') {
+        patchConversationInCaches(conversationId, { workflow_state: 'read' });
+        invalidateUnreadCount();
+      }
     } catch (err) {
       setThreads((prev) => ({ ...prev, [conversationId]: { status: 'error', error: err.message } }));
     }
@@ -155,10 +223,20 @@ export default function MessageList({
   }
 
   function openAssist(conversation) {
-    setAssist({ conversation, text: '', notice: null });
+    setAssist({
+      conversation,
+      draftKey: `reply:${conversation.id}`,
+      text: getDraft(`reply:${conversation.id}`)?.body ?? '',
+      notice: null,
+      sent: false,
+    });
   }
 
+  // Resposta enviada pelo ReplyComposer: o rascunho acabou (`sent` impede que
+  // o efeito do rascunho o grave de novo) e a thread é recarregada.
   function handleSent(conversation) {
+    setAssist((prev) => (prev?.conversation.id === conversation.id ? { ...prev, sent: true } : prev));
+    clearDraft(`reply:${conversation.id}`);
     invalidateAfterMessaging();
     loadThread(conversation.id);
   }
@@ -178,7 +256,8 @@ export default function MessageList({
     });
   }
 
-  function handleOpenWindow(conversation, draft = '') {
+  // Sem texto do popup, leva o rascunho salvo da conversa (se houver).
+  function handleOpenWindow(conversation, draft = getDraft(`reply:${conversation.id}`)?.body ?? '') {
     setWindowError(null);
     const result = openMessageWindow(conversation.id, { courseId, draft });
     if (result === 'blocked') {
@@ -204,9 +283,11 @@ export default function MessageList({
           setAssist((prev) => (prev?.conversation.id === conversationId ? null : prev));
         }
         if (type !== 'replied') return;
-        // Resposta enviada na outra janela: a thread daqui ficou velha.
+        // Resposta enviada na outra janela: a thread daqui ficou velha (o rascunho
+        // salvo é apagado pelo MessageWindowSync). Lista que não tem essa
+        // conversa carregada não faz nada — em /mensagens há uma lista por grupo.
         if (expandedRef.current.has(conversationId)) loadThread(conversationId);
-        else releaseThread(conversationId);
+        else if (loadedThreadIdsRef.current.has(conversationId)) releaseThread(conversationId);
       }),
     [],
   );
@@ -235,6 +316,180 @@ export default function MessageList({
         copy.delete(conversation.id);
         return copy;
       });
+    }
+  }
+
+  // Rascunho da resposta: grava com atraso (não a cada tecla) e inclui o texto
+  // vindo de "Melhorar com IA"; depois de enviada, não volta a gravar.
+  const draftKey = assist?.draftKey ?? null;
+  const draftText = assist?.text ?? '';
+  const draftSent = Boolean(assist?.sent);
+  // Ao fechar ou trocar de conversa antes dos 400 ms, a limpeza grava na hora
+  // (exceto se a resposta acabou de ser enviada — `draftSentRef` evita regravar).
+  const draftSentRef = useRef(false);
+  draftSentRef.current = draftSent;
+  useEffect(() => {
+    if (!draftKey || draftSent) return undefined;
+    let saved = false;
+    const save = () => {
+      if (saved || draftSentRef.current) return;
+      saved = true;
+      saveDraft(draftKey, { body: draftText });
+    };
+    const timer = setTimeout(save, 400);
+    return () => {
+      clearTimeout(timer);
+      save();
+    };
+  }, [draftKey, draftText, draftSent]);
+
+  // Lida/não lida pelo ponto da linha ou em lote; o cache muda já e volta se falhar.
+  async function putReadState(conversation, state) {
+    patchConversationInCaches(conversation.id, { workflow_state: state });
+    const response = await fetch(`/api/canvas/conversations/${conversation.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ workflowState: state }),
+    });
+    if (!response.ok) {
+      patchConversationInCaches(conversation.id, { workflow_state: conversation.workflow_state });
+      throw new Error('Falha ao marcar a mensagem.');
+    }
+  }
+
+  async function handleToggleRead(conversation) {
+    if (readBusyIds.has(conversation.id)) return;
+    const next = conversation.workflow_state === 'unread' ? 'read' : 'unread';
+    setReadBusyIds((prev) => new Set(prev).add(conversation.id));
+    await getQueryClient().cancelQueries({ queryKey: ['canvas', 'messages'] }).catch(() => {});
+    try {
+      await putReadState(conversation, next);
+    } catch (err) {
+      setArchiveError(err.message);
+    } finally {
+      invalidateUnreadCount();
+      setReadBusyIds((prev) => {
+        const copy = new Set(prev);
+        copy.delete(conversation.id);
+        return copy;
+      });
+    }
+  }
+
+  // Ações em lote: uma só chamada (PUT /api/canvas/conversations → um job do
+  // Canvas) em vez de uma por conversa. Lida/não lida muda a tela na hora e
+  // desfaz se falhar; arquivar tira as conversas quando o Canvas confirma.
+  async function handleBulk(action) {
+    if (bulkBusy) return;
+    const targets =
+      action === 'archive' ? selectedVisible : selectedVisible.filter((c) => c.workflow_state !== action);
+    if (targets.length === 0) return;
+    if (action === 'archive' && !window.confirm(`Arquivar ${targets.length} conversa${targets.length === 1 ? '' : 's'}?`)) {
+      return;
+    }
+    setBulkBusy(true);
+    setBulkInfo(null);
+    await getQueryClient().cancelQueries({ queryKey: ['canvas', 'messages'] }).catch(() => {});
+    const ids = targets.map((c) => c.id);
+    if (action !== 'archive') setReadStatesInCaches(new Map(ids.map((id) => [id, action])));
+    let ok = false;
+    let pending = false;
+    try {
+      const response = await fetch('/api/canvas/conversations', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, ids }),
+      });
+      ok = response.ok;
+      if (ok) pending = (await response.json().catch(() => ({}))).done === false;
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      if (action !== 'archive') setReadStatesInCaches(new Map(targets.map((c) => [c.id, c.workflow_state])));
+    } else if (action === 'archive') {
+      for (const c of targets) rememberReadState(c.id, c.workflow_state, currentUserId);
+      removeConversationsFromActiveCaches(ids);
+    }
+    // Janela de conversa aberta para alguma delas: que se atualize também.
+    if (ok) notifyMessaging({ type: 'bulk', action, ids });
+    const refresh = () => (action === 'archive' ? invalidateAfterMessaging(courseId) : invalidateUnreadCount());
+    refresh();
+    // Job do Canvas ainda rodando: busca de novo quando ele deve ter acabado.
+    if (pending) setTimeout(refresh, 10000);
+    setBulkBusy(false);
+    const n = targets.length;
+    const plural = n === 1 ? '' : 's';
+    if (ok) {
+      setSelectedIds(new Set());
+      setBulkInfo(
+        pending
+          ? `O Canvas ainda está aplicando a ação em ${n} conversa${plural}; a contagem se atualiza em instantes.`
+          : `${n} conversa${plural} atualizada${plural}.`,
+      );
+    } else {
+      setBulkInfo(`Não foi possível atualizar ${n === 1 ? 'a conversa' : `as ${n} conversas`} no Canvas. Tente de novo.`);
+    }
+  }
+
+  function toggleSelected(conversationId) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(conversationId)) next.delete(conversationId);
+      else next.add(conversationId);
+      return next;
+    });
+  }
+
+  async function handleCreateTask(conversation) {
+    setTaskStates((prev) => ({ ...prev, [conversation.id]: { status: 'saving' } }));
+    try {
+      const thread = threads[conversation.id];
+      const latest = thread?.status === 'loaded' ? thread.messages[0]?.body : conversation.last_message;
+      const cId = rowCourseIdOf(conversation, courseId);
+      const description = [
+        `Mensagem de ${senderName(conversation, currentUserId)} em ${formatDate(conversationDate(conversation))}.`,
+        conversation.context_name ? `Curso: ${conversation.context_name}` : null,
+        '',
+        latest || '',
+        '',
+        `Abrir no Canvas: ${conversationUrl(baseUrl, conversation)}`,
+      ]
+        .filter((line) => line != null)
+        .join('\n')
+        .slice(0, 8000);
+      await createTask({
+        title: (conversation.subject?.trim() || 'Responder mensagem').slice(0, 200),
+        description,
+        canvasReferences: cId ? { courseId: String(cId), assignmentId: null, studentId: null } : undefined,
+      });
+      setTaskStates((prev) => ({ ...prev, [conversation.id]: { status: 'done' } }));
+    } catch (err) {
+      setTaskStates((prev) => ({
+        ...prev,
+        [conversation.id]: { status: 'error', error: err?.message || 'Falha ao criar a tarefa.' },
+      }));
+    }
+  }
+
+  async function handleSummarize(conversation) {
+    const thread = threads[conversation.id];
+    if (thread?.status !== 'loaded') return;
+    setSummaries((prev) => ({ ...prev, [conversation.id]: { status: 'loading' } }));
+    try {
+      const response = await fetch(`/api/ai/integrations/${integrationId}/summarize-conversation`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subject: conversation.subject,
+          text: threadToText(thread.messages, thread.participants, currentUserId),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Falha ao resumir a conversa.');
+      setSummaries((prev) => ({ ...prev, [conversation.id]: { status: 'done', text: data.summary } }));
+    } catch (err) {
+      setSummaries((prev) => ({ ...prev, [conversation.id]: { status: 'error', error: err.message } }));
     }
   }
 
@@ -284,10 +539,61 @@ export default function MessageList({
 
   return (
     <>
+      {!archived && selectedVisible.length > 0 && (
+        <div className="message-bulk-bar" role="region" aria-label="Ações em lote">
+          <span>
+            {selectedVisible.length} selecionada{selectedVisible.length === 1 ? '' : 's'}
+          </span>
+          {/* Só a ação que muda algo: só não lidas → "lida"; só lidas → "não lida"; misturadas → as duas. */}
+          {selectedUnreadCount > 0 && (
+            <button type="button" className="btn btn-secondary btn-sm" disabled={bulkBusy} onClick={() => handleBulk('read')}>
+              <MailOpen size={14} strokeWidth={1.8} aria-hidden="true" />
+              Marcar como lida{selectedUnreadCount === 1 ? '' : 's'}
+            </button>
+          )}
+          {selectedReadCount > 0 && (
+            <button type="button" className="btn btn-secondary btn-sm" disabled={bulkBusy} onClick={() => handleBulk('unread')}>
+              <Mail size={14} strokeWidth={1.8} aria-hidden="true" />
+              Marcar como não lida{selectedReadCount === 1 ? '' : 's'}
+            </button>
+          )}
+          {canSendMessages && (
+            <button type="button" className="btn btn-secondary btn-sm" disabled={bulkBusy} onClick={() => handleBulk('archive')}>
+              <Archive size={14} strokeWidth={1.8} aria-hidden="true" />
+              Arquivar
+            </button>
+          )}
+          <button type="button" className="btn btn-secondary btn-sm" disabled={bulkBusy} onClick={() => setSelectedIds(new Set())}>
+            Limpar seleção
+          </button>
+          {bulkBusy && <span className="lede">Atualizando…</span>}
+        </div>
+      )}
+      {bulkInfo && (
+        <p className="message-filter-count" role="status">
+          {bulkInfo}
+        </p>
+      )}
       <div className="data-table-wrap">
       <table className="data-table">
         <thead>
           <tr>
+            {!archived && (
+            <th className="select-cell">
+              <input
+                type="checkbox"
+                className="select-box"
+                aria-label="Selecionar todas as conversas visíveis"
+                checked={selectedVisible.length > 0 && selectedVisible.length === sorted.slice(0, shown).length}
+                ref={(el) => {
+                  if (el) el.indeterminate = selectedVisible.length > 0 && selectedVisible.length < sorted.slice(0, shown).length;
+                }}
+                onChange={(e) =>
+                  setSelectedIds(e.target.checked ? new Set(sorted.slice(0, shown).map((c) => c.id)) : new Set())
+                }
+              />
+            </th>
+            )}
             <th>
               <span className="sr-only">Expandir</span>
             </th>
@@ -326,9 +632,36 @@ export default function MessageList({
           {sorted.slice(0, shown).map((conversation) => {
             const expanded = expandedIds.has(conversation.id);
             const thread = threads[conversation.id];
+            const triageCategory = currentTriage(conversation, triageMap);
+            const awaiting =
+              !archived &&
+              isAwaitingReply(conversation, {
+                currentUserId,
+                dismissedAt: dismissedAwaiting[String(conversation.id)],
+                triageCategory,
+                threadMessages: thread?.status === 'loaded' ? thread.messages : null,
+              });
+            const unread = conversation.workflow_state === 'unread';
+            const summary = summaries[conversation.id];
+            const taskState = taskStates[conversation.id];
+            const rowCourseId = rowCourseIdOf(conversation, courseId);
             return (
               <Fragment key={conversation.id}>
-                <tr data-conversation-row={conversation.id}>
+                <tr
+                  data-conversation-row={conversation.id}
+                  className={conversation.workflow_state === 'unread' ? 'is-unread' : undefined}
+                >
+                  {!archived && (
+                    <td className="select-cell">
+                      <input
+                        type="checkbox"
+                        className="select-box"
+                        aria-label={`Selecionar ${conversation.subject || 'conversa sem assunto'}`}
+                        checked={selectedIds.has(conversation.id)}
+                        onChange={() => toggleSelected(conversation.id)}
+                      />
+                    </td>
+                  )}
                   <td className="expand-cell">
                     <button
                       type="button"
@@ -356,8 +689,17 @@ export default function MessageList({
                     </button>
                   </td>
                   <td className="status-cell">
-                    {conversation.workflow_state === 'unread' && (
-                      <span className="unread-dot" title="Não lida" aria-label="Não lida" />
+                    {archived ? null : (
+                    <button
+                      type="button"
+                      className={`read-toggle-btn${unread ? ' is-unread' : ''}`}
+                      disabled={readBusyIds.has(conversation.id)}
+                      onClick={() => handleToggleRead(conversation)}
+                      title={unread ? 'Não lida — marcar como lida' : 'Marcar como não lida'}
+                      aria-label={unread ? 'Marcar como lida' : 'Marcar como não lida'}
+                    >
+                      {unread ? <span className="unread-dot" aria-hidden="true" /> : <span className="read-dot" aria-hidden="true" />}
+                    </button>
                     )}
                   </td>
                   <td className="course-name-cell">
@@ -367,8 +709,32 @@ export default function MessageList({
                       onClick={() => toggleExpanded(conversation.id)}
                       aria-expanded={expanded}
                     >
+                      {unread && <span className="sr-only">Não lida: </span>}
                       {conversation.subject || '(sem assunto)'}
                     </button>
+                    {(awaiting || triageCategory) && (
+                      <span className="message-row-chips">
+                        {awaiting && (
+                          <span className="msg-chip msg-chip-awaiting">
+                            Aguardando resposta
+                            <button
+                              type="button"
+                              className="msg-chip-dismiss"
+                              title="Não precisa responder"
+                              aria-label="Não precisa responder"
+                              onClick={() => dismissAwaitingReply(conversation.id, lastMessageAt(conversation))}
+                            >
+                              <X size={11} strokeWidth={2.4} aria-hidden="true" />
+                            </button>
+                          </span>
+                        )}
+                        {triageCategory && (
+                          <span className={`msg-chip msg-chip-${triageCategory}`} title="Classificação por IA">
+                            {TRIAGE_LABELS[triageCategory]}
+                          </span>
+                        )}
+                      </span>
+                    )}
                   </td>
                   <td>{senderName(conversation, currentUserId)}</td>
                   <td className="message-snippet">{conversation.last_message || '—'}</td>
@@ -421,7 +787,7 @@ export default function MessageList({
                 </tr>
                 {expanded && (
                   <tr className="message-detail-row">
-                    <td colSpan={canSendMessages ? 8 : 7}>
+                    <td colSpan={7 + (canSendMessages ? 1 : 0) + (archived ? 0 : 1)}>
                       <div className="message-detail">
                         <div className="message-detail-actions">
                           <button
@@ -443,12 +809,71 @@ export default function MessageList({
                             Abrir no Canvas
                           </Link>
 
-                          <button type="button" className="btn btn-primary btn-sm" onClick={() => openAssist(conversation)}>
-                            <Reply size={15} strokeWidth={1.8} />
-                            Responder
+                          {canSendMessages && (
+                            <button type="button" className="btn btn-primary btn-sm" onClick={() => openAssist(conversation)}>
+                              <Reply size={15} strokeWidth={1.8} />
+                              Responder
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            disabled={taskState?.status === 'saving'}
+                            onClick={() => handleCreateTask(conversation)}
+                          >
+                            <ListPlus size={15} strokeWidth={1.8} />
+                            {taskState?.status === 'saving' ? 'Criando tarefa…' : 'Criar tarefa'}
                           </button>
+                          {canUseMessageAI && integrations.length > 0 && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              disabled={thread?.status !== 'loaded' || summary?.status === 'loading'}
+                              onClick={() => handleSummarize(conversation)}
+                            >
+                              <Sparkles size={15} strokeWidth={1.8} />
+                              {summary?.status === 'loading' ? 'Resumindo…' : 'Resumir com IA'}
+                            </button>
+                          )}
+                          {awaiting && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => dismissAwaitingReply(conversation.id, lastMessageAt(conversation))}
+                            >
+                              <BellOff size={15} strokeWidth={1.8} />
+                              Não precisa responder
+                            </button>
+                          )}
                         </div>
-                        {integrations.length === 0 && (
+                        {taskState?.status === 'done' && (
+                          <p className="alert alert-success" role="status">
+                            Tarefa criada no Backlog. <Link href="/tarefas">Abrir Tarefas</Link>
+                          </p>
+                        )}
+                        {taskState?.status === 'error' && (
+                          <p className="alert alert-error" role="alert">
+                            {taskState.error}
+                          </p>
+                        )}
+                        {summary?.status === 'done' && (
+                          <div className="message-summary" role="status">
+                            <strong>Resumo (IA)</strong>
+                            <p>{summary.text}</p>
+                          </div>
+                        )}
+                        {summary?.status === 'error' && (
+                          <p className="alert alert-error" role="alert">
+                            {summary.error}
+                          </p>
+                        )}
+                        {thread?.status === 'loaded' && (
+                          <MessageAssignmentChips
+                            courseId={rowCourseId}
+                            text={[conversation.subject, ...thread.messages.map((m) => m.body)].join('\n')}
+                          />
+                        )}
+                        {integrations.length === 0 && canSendMessages && (
                           <p className="lede">
                             Configure uma integração de IA em <Link href="/perfil">seu perfil</Link> para melhorar
                             respostas com IA.
@@ -513,12 +938,28 @@ export default function MessageList({
                 ? 'Escreva sua resposta e envie pelo Canvas. Se quiser, use "Melhorar com IA" para corrigir e aprimorar o texto antes de enviar.'
                 : 'Escreva sua resposta e envie pelo Canvas.'}
           </p>
+          <MessageTemplatePicker
+            text={assist.text}
+            onChange={(value) => {
+              setAssist((prev) => (prev ? { ...prev, text: value, sent: false } : prev));
+            }}
+            vars={{
+              curso: assist.conversation.context_name,
+              aluno:
+                otherPeopleCount(assist.conversation, currentUserId) === 1
+                  ? firstName(
+                      (assist.conversation.participants || []).find((p) => String(p.id) !== String(currentUserId))?.name,
+                    )
+                  : undefined,
+            }}
+          />
+
           <ReplyComposer
             key={assist.conversation.id}
             conversation={assist.conversation}
             currentUserId={currentUserId}
             text={assist.text}
-            onTextChange={(text) => setAssist((prev) => (prev ? { ...prev, text } : prev))}
+            onTextChange={(text) => setAssist((prev) => (prev ? { ...prev, text, sent: false } : prev))}
             onSent={handleSent}
             integrations={integrations}
             role={role}

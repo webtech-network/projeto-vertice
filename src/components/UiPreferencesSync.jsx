@@ -11,15 +11,18 @@ import {
   getStoredViewRole,
   setStoredViewRole,
   hasUserChangedViewRole,
-  getStoredRoleByCourse,
   setStoredRoleByCourse,
   hasUserChangedCourseRole,
 } from '@/lib/viewRolePreference';
 import {
-  getStoredStudentGradeSelections,
   setStoredStudentGradeSelections,
   hasUserChangedStudentGradeSelections,
 } from '@/lib/studentGradePreferences';
+import {
+  hasUserChangedMissedAssignments,
+  setStoredMissedAssignments,
+} from '@/lib/missedAssignments';
+import { hasUserChangedMessagePreferences, setStoredMessagePreferences } from '@/lib/messagePreferences';
 import {
   getStoredCourseTabsOrder,
   setStoredCourseTabsOrder,
@@ -125,17 +128,27 @@ async function performSync() {
     if (prefs.studentGradeSelections && !hasUserChangedStudentGradeSelections()) {
       setStoredStudentGradeSelections(prefs.studentGradeSelections, { syncRemote: false });
     }
+    if (prefs.missedAssignments && !hasUserChangedMissedAssignments()) {
+      setStoredMissedAssignments(prefs.missedAssignments, { syncRemote: false });
+    }
+    if (prefs.messagePreferences && !hasUserChangedMessagePreferences()) {
+      setStoredMessagePreferences(prefs.messagePreferences, { syncRemote: false });
+    }
     if (Array.isArray(prefs.courseTabsOrder) && prefs.courseTabsOrder.length > 0 && !hasUserChangedCourseTabsOrder()) {
       setStoredCourseTabsOrder(prefs.courseTabsOrder, { syncRemote: false });
     }
   } else {
     // Primeiro acesso deste usuário — semeia o Postgres em um único upsert com
-    // o que já está neste dispositivo.
+    // o que já está neste dispositivo. Só preferências do dispositivo: o que é
+    // dado de uma conta (marcações, seleção de notas, papel por curso) que
+    // estiver aqui veio de outra conta, então é limpo em vez de semeado.
     const taskPrefs = getDefaultPreferences();
     const activeId = getActiveWorkspaceId();
     const ids = getActiveWorkspaceIds();
-    const roleByCourse = getStoredRoleByCourse();
-    const gradeSelections = getStoredStudentGradeSelections();
+    if (!hasUserChangedCourseRole()) setStoredRoleByCourse({}, { syncRemote: false });
+    if (!hasUserChangedStudentGradeSelections()) setStoredStudentGradeSelections({}, { syncRemote: false });
+    if (!hasUserChangedMissedAssignments()) setStoredMissedAssignments({}, { syncRemote: false });
+    if (!hasUserChangedMessagePreferences()) setStoredMessagePreferences({}, { syncRemote: false });
     const payload = {
       theme: getStoredTheme(),
       active_workspace_id: activeId === BASE_WORKSPACE_ID ? null : activeId,
@@ -148,8 +161,6 @@ async function performSync() {
       course_tabs_order: getStoredCourseTabsOrder(),
     };
     if (ids[0] !== BASE_WORKSPACE_ID) payload.active_workspace_ids = ids;
-    if (Object.keys(roleByCourse).length > 0) payload.active_role_by_course = roleByCourse;
-    if (Object.keys(gradeSelections).length > 0) payload.student_grade_selections = gradeSelections;
     await upsertUiPreferences(payload).catch(() => {});
   }
 
