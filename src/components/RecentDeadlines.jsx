@@ -31,7 +31,7 @@ export default function RecentDeadlines({ items, loading, isStudentView = false 
         <p className="lede">Nenhuma atividade com prazo nos últimos ou próximos 7 dias.</p>
       ) : (
         <ul className="card-list">
-          {items.map((item) => {
+          {items.slice(0, 4).map((item) => {
             const overdue = new Date(item.dueAt).getTime() < now;
             if (isStudentView) {
               return (

@@ -16,7 +16,7 @@ export default function PendingGradingList({ items, loading }) {
         <p className="lede">Nenhuma atividade aguardando correção.</p>
       ) : (
         <ul className="card-list">
-          {items.map((item) => (
+          {items.slice(0, 4).map((item) => (
             <ActivityGradeLink
               key={item.id}
               item={item}

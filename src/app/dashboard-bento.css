@@ -146,16 +146,167 @@
 }
 
 .bento-dashboard-widgets {
-  display: grid;
-  grid-template-areas: 'first second notices' 'wide wide notices';
-  grid-template-columns: minmax(0, 1.045fr) minmax(0, 1.045fr) minmax(0, 1fr);
-  gap: var(--ds-space-m) var(--bento-column-gap);
+  container-type: inline-size;
   padding: calc(var(--ds-space-lg) + var(--ds-space-xxs)) var(--bento-gutter) var(--ds-space-xxxl);
 }
 
-.bento-dashboard-widgets:not(:has(.bento-widget--notices)) {
-  grid-template-areas: 'first second' 'wide wide';
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.bento-widget-grid {
+  --square: calc((100cqi - 3 * var(--bento-column-gap)) / 4);
+  display: grid;
+  isolation: isolate;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: calc((var(--square) - var(--bento-column-gap)) / 2);
+  gap: var(--bento-column-gap);
+}
+
+.bento-widget-grid[data-viewport='compact'] {
+  --square: 100cqi;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.bento-widget-slot,
+.bento-drop-preview {
+  grid-column: var(--widget-column) / span var(--widget-width);
+  grid-row: var(--widget-row) / span var(--widget-height);
+  min-width: 0;
+  min-height: 0;
+}
+
+.bento-widget-slot {
+  position: relative;
+}
+
+.bento-widget-surface,
+.bento-widget-content {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+}
+
+.bento-widget-surface {
+  position: relative;
+}
+
+.bento-widget-content {
+  container: bento-card / size;
+  overflow: clip;
+  border-radius: var(--ds-radius);
+}
+
+.bento-widget-content > :is(.bento-widget, .dashboard-card, .stat-tile),
+.bento-widget-content #dashboard-pending,
+.bento-widget-content #dashboard-pending > .dashboard-card {
+  height: 100%;
+}
+
+.bento-widget-grid[data-editing] .bento-widget-slot {
+  border-radius: var(--ds-radius);
+  outline: 1px dashed var(--ds-control-border);
+}
+
+.bento-widget-grid[data-editing] .bento-widget-surface {
+  padding-top: var(--ds-space-xl);
+}
+
+.bento-widget-grid[data-editing] [data-size='half'] .bento-widget-surface {
+  padding-top: 0;
+}
+
+.bento-widget-grid[data-editing] [data-size='half'] .bento-widget-handle {
+  inset: 0 0 auto auto;
+  width: var(--ds-space-lg);
+  height: var(--ds-space-lg);
+}
+
+.bento-widget-slot[data-moving] {
+  z-index: 2;
+}
+
+.bento-widget-slot[data-moving] .bento-widget-surface {
+  border-radius: var(--ds-radius);
+  box-shadow: var(--ds-shadow);
+  pointer-events: none;
+}
+
+.bento-drop-preview {
+  z-index: 1;
+  border: 2px dashed var(--ds-focus);
+  border-radius: var(--ds-radius);
+  background: color-mix(in srgb, var(--ds-selected-bg) 55%, transparent);
+  pointer-events: none;
+}
+
+.bento-widget-handle {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 2;
+  display: grid;
+  width: var(--ds-space-xl);
+  height: var(--ds-space-xl);
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--ds-control-border);
+  border-radius: var(--ds-radius);
+  background: var(--ds-surface);
+  color: var(--ds-icon);
+  cursor: grab;
+  touch-action: none;
+}
+
+.bento-widget-handle:active {
+  cursor: grabbing;
+}
+
+.bento-edit-toolbar {
+  margin-bottom: var(--ds-space-lg);
+  padding: var(--ds-space-m);
+  border: 1px solid var(--ds-divider);
+  border-radius: var(--ds-radius);
+  background: var(--ds-surface);
+}
+
+.bento-edit-toolbar h2 {
+  margin: 0 0 var(--ds-space-xxs);
+  font-size: var(--ds-font-size-lg);
+}
+
+.bento-edit-toolbar p {
+  margin: 0;
+  color: var(--ds-text-soft);
+  font-size: var(--ds-font-size-sm);
+}
+
+.bento-edit-actions,
+.bento-widget-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--ds-space-xs);
+}
+
+.bento-edit-actions {
+  position: sticky;
+  z-index: 3;
+  bottom: var(--ds-space-xs);
+  width: fit-content;
+  margin-block-start: var(--ds-space-m);
+  margin-inline-start: auto;
+  padding: var(--ds-space-xs);
+  border: 1px solid var(--ds-divider);
+  border-radius: var(--ds-radius);
+  background: var(--ds-surface);
+  box-shadow: var(--ds-shadow);
+}
+
+.bento-widget-modal-actions {
+  margin-top: var(--ds-space-m);
+}
+
+.bento-dashboard-status {
+  padding: var(--ds-space-m) var(--bento-gutter) 0;
+}
+
+#dashboard-pending {
+  scroll-margin-top: 7rem;
 }
 
 .bento-widget {
@@ -170,30 +321,8 @@
   color: var(--ds-text);
 }
 
-.bento-widget--first {
-  grid-area: first;
-}
-
-.bento-widget--second {
-  grid-area: second;
-}
-
-.bento-widget:is(.bento-widget--first, .bento-widget--second) {
-  min-height: 20rem;
-}
-
-[data-dashboard-role='teacher'] .bento-widget:is(.bento-widget--first, .bento-widget--second) {
-  min-height: 17rem;
-}
-
 .bento-widget--notices {
-  grid-area: notices;
   background: var(--ds-surface-support);
-}
-
-.bento-widget--wide {
-  grid-area: wide;
-  min-height: 17.5rem;
 }
 
 .bento-widget-heading {
@@ -430,34 +559,146 @@
   white-space: nowrap;
 }
 
-.bento-widget-controls {
+.bento-catalog-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
   gap: var(--ds-space-xs);
 }
 
-.bento-widget-controls label {
-  display: flex;
-  align-items: center;
-  gap: var(--ds-space-xs);
+.bento-catalog-option {
+  display: grid;
+  align-content: start;
+  gap: var(--ds-space-xxs);
+  min-width: 0;
   padding: var(--ds-space-xs);
   border: 1px solid var(--ds-divider);
   border-radius: var(--ds-radius);
+  background: var(--ds-surface);
+  color: var(--ds-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
 }
 
-.bento-dashboard-details {
-  margin: 0 0 var(--ds-space-xl);
-  padding-block-start: var(--ds-space-xxxl);
-  padding-inline: var(--bento-gutter);
+.bento-catalog-option:hover,
+.bento-catalog-option:has(input:checked) {
+  border-color: var(--ds-focus);
+  background: var(--ds-selected-bg);
 }
 
-.bento-dashboard-details:empty,
-.bento-dashboard-widgets:empty {
-  display: none;
+.bento-catalog-option > span,
+.bento-catalog-option > small {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-xxs);
+  font-size: var(--ds-font-size-xs);
 }
 
-.bento-dashboard-details > .dashboard-grid > :only-child {
-  grid-column: 1 / -1;
+.bento-catalog-option > small {
+  color: var(--ds-text-soft);
+}
+
+.bento-catalog-sizes {
+  min-width: 0;
+  margin: var(--ds-space-m) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.bento-catalog-sizes legend {
+  margin-bottom: var(--ds-space-xs);
+  font-weight: var(--ds-font-weight-semibold);
+}
+
+.bento-catalog-preview {
+  display: grid;
+  height: 5.75rem;
+  place-items: center;
+  padding: var(--ds-space-xxs);
+  border-radius: var(--ds-radius);
+  background: var(--ds-page);
+}
+
+.bento-preview-sheet {
+  display: flex;
+  width: min(100%, 2.625rem);
+  height: 2.625rem;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px;
+  overflow: clip;
+  border: 1px solid var(--ds-divider);
+  border-radius: var(--ds-radius);
+  background: var(--ds-surface);
+  font-size: 0.52rem;
+  line-height: 1.15;
+}
+
+.bento-catalog-preview[data-size='half'] .bento-preview-sheet {
+  height: 1.3125rem;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bento-catalog-preview[data-size='horizontal'] .bento-preview-sheet {
+  width: min(100%, 5.25rem);
+}
+
+.bento-catalog-preview[data-size='vertical'] .bento-preview-sheet {
+  height: 5.25rem;
+}
+
+.bento-catalog-preview[data-size='large'] .bento-preview-sheet {
+  width: min(100%, 5.25rem);
+  height: 5.25rem;
+}
+
+.bento-preview-sheet > strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bento-preview-count {
+  align-self: flex-start;
+  border-radius: var(--ds-radius);
+  padding: 2px 3px;
+  background: var(--ds-selected-bg);
+  color: var(--ds-selected-fg);
+  font-family: var(--ds-font-mono);
+}
+
+.bento-preview-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bento-preview-rows li {
+  display: flex;
+  gap: 2px;
+  justify-content: space-between;
+  border-top: 1px solid var(--ds-divider);
+  padding: 2px 0;
+}
+
+.bento-preview-rows li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bento-preview-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+  font: 0.38rem var(--ds-font-mono);
+}
+
+.bento-preview-calendar [data-event] {
+  border-radius: 2px;
+  background: var(--ds-selected-bg);
+  color: var(--ds-selected-fg);
 }
 
 .dashboard-calendar-widget-header {
@@ -478,8 +719,285 @@
   min-height: clamp(2rem, 7vw, 5rem);
 }
 
-.bento-dashboard-details [id] {
-  scroll-margin-top: 7rem;
+.bento-widget-content .bento-widget,
+.bento-widget-content .dashboard-card,
+.bento-widget-content .stat-tile {
+  padding: clamp(0.5rem, 4cqi, var(--ds-space-lg));
+}
+
+.bento-widget-content :is(.bento-widget-heading h2, .dashboard-card h3),
+.bento-widget-calendar h2 {
+  font-size: clamp(0.88rem, 6cqi, var(--ds-font-size-xxl));
+  overflow-wrap: anywhere;
+}
+
+.bento-widget-content :is(.bento-widget-heading, .dashboard-card-header) {
+  margin-bottom: var(--ds-space-xs);
+}
+
+.bento-widget-content
+  :is(
+    .bento-widget-row-text small,
+    .bento-notice small,
+    .bento-grade-average div:first-child span:first-child,
+    .dashboard-card .card-title,
+    .dashboard-card .card-meta
+  ) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bento-widget-content .bento-widget-row,
+.bento-widget-content .bento-grade-columns .bento-widget-row {
+  min-height: 2.3rem;
+}
+
+.bento-widget-content .bento-widget-date {
+  width: 2.2rem;
+  min-height: 2.1rem;
+}
+
+.bento-widget-content .bento-widget-footer {
+  padding-top: var(--ds-space-xs);
+}
+
+.bento-widget-content .bento-notice {
+  padding-block: var(--ds-space-xs);
+}
+
+.bento-widget-content .bento-notice > span {
+  -webkit-line-clamp: 2;
+}
+
+.bento-widget-content .dashboard-card .card-link {
+  gap: var(--ds-space-xxs);
+  padding: var(--ds-space-xxs) 0;
+}
+
+.bento-widget-content .dashboard-card .card-link-text,
+.bento-widget-content .bento-grade-average div:first-child span:first-child {
+  min-width: 0;
+}
+
+.bento-widget-content :is(.bento-grade-value, .deadline-tag, .pending-badge) {
+  flex-shrink: 0;
+}
+
+[data-size='half'] .bento-widget-heading {
+  height: 100%;
+  flex-wrap: wrap;
+  align-content: center;
+  margin: 0;
+}
+
+[data-size='half'] .bento-widget-content .bento-widget-heading h2 {
+  font-size: clamp(0.85rem, 7cqi, var(--ds-font-size-xl));
+}
+
+[data-size='half'] .bento-widget-count {
+  flex-shrink: 0;
+}
+
+[data-size='half'] .stat-tile-sub {
+  display: none;
+}
+
+[data-size='half'] .stat-tile-label {
+  font-size: var(--ds-font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+.bento-widget-calendar {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  padding: clamp(0.4rem, 2cqi, var(--ds-space-m));
+  border: 1px solid var(--ds-divider);
+  border-radius: var(--ds-radius);
+  background: var(--ds-surface);
+}
+
+.bento-widget-calendar .dashboard-calendar-widget-header {
+  flex-shrink: 0;
+  margin-bottom: var(--ds-space-xxs);
+}
+
+.bento-widget-calendar .dashboard-calendar-grid {
+  min-height: 0;
+  flex: 1;
+  gap: var(--ds-space-xs);
+}
+
+.bento-widget-calendar .dashboard-calendar-grid > .dashboard-card {
+  display: flex;
+  min-height: 0;
+  height: auto;
+  flex-direction: column;
+  padding: var(--ds-space-xs);
+}
+
+.bento-widget-calendar .calendar-nav {
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+}
+
+.bento-widget-calendar .calendar-nav-controls {
+  grid-column: 1;
+  gap: var(--ds-space-xxs);
+  font-size: var(--ds-font-size-xs);
+}
+
+.bento-widget-calendar .calendar-nav-controls button {
+  padding: 0 var(--ds-space-xxs);
+}
+
+.bento-widget-calendar .calendar-weekdays {
+  flex: none;
+}
+
+.bento-widget-calendar .calendar-grid:not(.calendar-weekdays) {
+  min-height: 0;
+  flex: 1;
+}
+
+.bento-widget-calendar .calendar-cell {
+  min-height: 0;
+  aspect-ratio: auto;
+  gap: 1px;
+  padding: 0;
+}
+
+.bento-widget-calendar .calendar-cell-number {
+  font-size: clamp(0.6rem, 3cqi, var(--ds-font-size-sm));
+}
+
+.bento-widget-calendar .calendar-dots {
+  gap: 1px;
+  min-height: 3px;
+}
+
+.bento-widget-calendar .calendar-dot {
+  width: 3px;
+  height: 3px;
+}
+
+.bento-widget-calendar .calendar-summary-sections {
+  flex: 0 1 auto;
+  overflow: visible;
+}
+
+[data-size='square'] .bento-widget-calendar .calendar-summary-card,
+[data-size='horizontal'] .bento-widget-calendar .calendar-summary-card {
+  display: none;
+}
+
+[data-size='square'] .bento-widget-calendar .dashboard-calendar-grid,
+[data-size='horizontal'] .bento-widget-calendar .dashboard-calendar-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container bento-card (max-width: 515px) {
+  .bento-grade-columns,
+  .bento-class-list,
+  .bento-widget-calendar .dashboard-calendar-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bento-widget-calendar .dashboard-calendar-grid:has(.calendar-summary-card) {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .bento-grade-columns > div + div {
+    border-inline: 0;
+    border-top: 1px solid var(--ds-divider);
+    padding: var(--ds-space-xs) 0 0;
+  }
+
+  .bento-wide-link {
+    top: var(--ds-space-xs);
+    right: var(--ds-space-xs);
+  }
+
+  .bento-class-tile {
+    padding: var(--ds-space-xs);
+  }
+}
+
+@container bento-card (max-width: 240px) {
+  .bento-widget-content .bento-notice > span {
+    -webkit-line-clamp: 1;
+  }
+}
+
+@container bento-card (max-height: 405px) {
+  .bento-widget-content .bento-notice-list > li:nth-child(n + 4) {
+    display: none;
+  }
+}
+
+@container bento-card (max-height: 330px) {
+  .bento-widget-content .card-list > li:nth-child(n + 4),
+  .bento-widget-content .shortcuts-grid > a:nth-child(n + 5),
+  .bento-widget-content .bento-class-list > li:nth-child(n + 4) {
+    display: none;
+  }
+
+  .bento-widget-content .bento-grade-columns > div .bento-widget-list > li:nth-child(n + 3) {
+    display: none;
+  }
+}
+
+@container bento-card (max-width: 515px) and (max-height: 285px) {
+  .bento-widget-content .bento-grade-columns > div + div {
+    display: none;
+  }
+}
+
+@container bento-card (max-width: 515px) and (max-height: 430px) {
+  .bento-grade-columns > div:first-child .bento-widget-list > li:nth-child(n + 3),
+  .bento-grade-columns > div + div .bento-widget-list > li:nth-child(n + 4) {
+    display: none;
+  }
+}
+
+@container bento-card (max-height: 225px) {
+  .bento-widget-content
+    :is(.bento-widget-list, .card-list, .bento-class-list)
+    > li:nth-child(n + 3),
+  .bento-widget-content .shortcuts-grid > a:nth-child(n + 3),
+  .bento-widget-content .bento-notice > span,
+  .bento-widget-content .bento-widget-row-text small {
+    display: none;
+  }
+
+  .bento-widget-content .bento-empty,
+  .bento-widget-content .lede {
+    margin: var(--ds-space-xxs) 0;
+    font-size: var(--ds-font-size-xs);
+  }
+}
+
+@container bento-card (max-height: 170px) {
+  .bento-widget-content .bento-widget-row {
+    min-height: 1.7rem;
+  }
+
+  .bento-widget-content .bento-widget-date {
+    min-height: 1.4rem;
+  }
+
+  .bento-widget-content
+    :is(.bento-widget-list, .card-list, .bento-class-list)
+    > li:nth-child(n + 2) {
+    display: none;
+  }
+
+  .bento-widget-calendar :is(.calendar-weekday, .calendar-cell-number) {
+    font-size: 0.6rem;
+  }
 }
 
 @media (max-width: 1050px) {
@@ -495,11 +1013,6 @@
     --bento-gutter: var(--ds-space-lg);
     --bento-column-gap: var(--ds-space-m);
   }
-
-  .bento-dashboard-widgets {
-    grid-template-areas: 'first second' 'wide wide' 'notices notices';
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 700px) {
@@ -507,16 +1020,7 @@
     --bento-gutter: var(--ds-space-m);
   }
 
-  .bento-dashboard-widgets,
-  .bento-dashboard-widgets:not(:has(.bento-widget--notices)) {
-    grid-template-areas: 'first' 'second' 'wide' 'notices';
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .bento-widget,
-  .bento-widget:is(.bento-widget--first, .bento-widget--second),
-  [data-dashboard-role='teacher'] .bento-widget:is(.bento-widget--first, .bento-widget--second) {
-    min-height: auto;
+  .bento-widget {
     padding: var(--ds-space-m);
   }
 
@@ -524,17 +1028,6 @@
   .topbar-quick-actions .btn span,
   .bento-portal-context {
     display: none;
-  }
-
-  .bento-grade-columns,
-  .bento-class-list {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .bento-grade-columns > div + div {
-    border-inline: none;
-    border-top: 1px solid var(--ds-divider);
-    padding: var(--ds-space-sm) 0 0;
   }
 
   .bento-wide-link {

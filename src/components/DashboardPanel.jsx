@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { useDashboardSummaryQuery, cacheStatus } from '@/lib/query/canvasQueries';
 import { useViewRole } from './ViewRoleProvider';
-import DashboardStats from './DashboardStats';
+import DashboardStat from './DashboardStats';
 import DashboardCalendar from './DashboardCalendar';
 import RecentDeadlines from './RecentDeadlines';
 import DashboardDoingTasks from './DashboardDoingTasks';
@@ -107,78 +107,74 @@ export default function DashboardPanel({ name, today }) {
   const error = query.error?.message;
   const showLoading =
     !rolesLoaded || (canvasConnected && (initialLoading || (query.isPending && !hasData)));
-  const hasCache = hasData;
+  const status =
+    !hasData &&
+    (showLoading ? (
+      <p className="lede" role="status">
+        Carregando dados do painel…
+      </p>
+    ) : error ? (
+      <p className="alert alert-error" role="alert">
+        {error}
+      </p>
+    ) : null);
 
-  return (
-    <>
-      <DashboardOverview
-        name={name}
-        today={today}
-        role={role}
-        summary={summary}
-        loading={showLoading && !hasCache}
-        widgets={widgets}
-        isEnabled={isEnabled}
-        onToggle={toggleWidget}
-      />
-      <div className="dashboard-panel bento-dashboard-details">
-        {showLoading && !hasCache && (
-          <p className="lede" role="status">
-            Carregando dados do painel…
-          </p>
-        )}
-        {error && !hasCache && (
-          <p className="alert alert-error" role="alert">
-            {error}
-          </p>
-        )}
-
-        {isEnabled('calendar') && (
-          <section aria-labelledby="dashboard-calendar-title">
-            <div className="dashboard-calendar-widget-header">
-              <h2 id="dashboard-calendar-title">Calendário</h2>
-              <Link href="/calendario" className="bento-widget-inline">
-                Abrir calendário <ArrowRight size={14} aria-hidden="true" />
-              </Link>
-            </div>
-            <DashboardCalendar
-              items={summary.calendar?.items}
-              loading={showLoading}
-              isStudentView={isStudentView}
-            />
-          </section>
-        )}
-        <DashboardStats
-          summary={summary}
+  const extraWidgets = {
+    calendar: (
+      <section className="bento-widget-calendar" aria-labelledby="dashboard-calendar-title">
+        <div className="dashboard-calendar-widget-header">
+          <h2 id="dashboard-calendar-title">Calendário</h2>
+          <Link href="/calendario" className="bento-widget-inline">
+            Abrir calendário <ArrowRight size={14} aria-hidden="true" />
+          </Link>
+        </div>
+        <DashboardCalendar
+          embedded
+          items={summary.calendar?.items}
           loading={showLoading}
-          stale={stale}
-          role={role}
-          isEnabled={isEnabled}
+          isStudentView={isStudentView}
         />
-        {(isEnabled('doingTasks') || isEnabled('shortcuts')) && (
-          <div className="dashboard-grid">
-            {isEnabled('doingTasks') && <DashboardDoingTasks />}
-            {isEnabled('shortcuts') && <DashboardShortcuts />}
-          </div>
-        )}
-        {(isEnabled('pendingList') || isEnabled('recent')) && (
-          <div className="dashboard-grid" id="dashboard-pending">
-            {isEnabled('pendingList') &&
-              (isStudentView ? (
-                <PendingTodoList items={summary.todo?.items} loading={showLoading} />
-              ) : (
-                <PendingGradingList items={summary.grading?.items} loading={showLoading} />
-              ))}
-            {isEnabled('recent') && (
-              <RecentDeadlines
-                items={summary.recent?.items}
-                loading={showLoading}
-                isStudentView={isStudentView}
-              />
-            )}
-          </div>
+      </section>
+    ),
+    ...Object.fromEntries(
+      ['activeCourses', 'totalStudents', 'pendingMessages', 'pendingCount'].map((id) => [
+        id,
+        <DashboardStat id={id} summary={summary} loading={showLoading} stale={stale} role={role} />,
+      ]),
+    ),
+    doingTasks: <DashboardDoingTasks />,
+    shortcuts: <DashboardShortcuts />,
+    pendingList: (
+      <div id="dashboard-pending">
+        {isStudentView ? (
+          <PendingTodoList items={summary.todo?.items} loading={showLoading} />
+        ) : (
+          <PendingGradingList items={summary.grading?.items} loading={showLoading} />
         )}
       </div>
-    </>
+    ),
+    recent: (
+      <RecentDeadlines
+        items={summary.recent?.items}
+        loading={showLoading}
+        isStudentView={isStudentView}
+      />
+    ),
+  };
+
+  return (
+    <DashboardOverview
+      key={role}
+      name={name}
+      today={today}
+      role={role}
+      summary={summary}
+      loading={showLoading && !hasData}
+      widgets={widgets}
+      isEnabled={isEnabled}
+      onToggle={toggleWidget}
+      extraWidgets={extraWidgets}
+      status={status}
+    />
   );
 }

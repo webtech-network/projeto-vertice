@@ -53,6 +53,7 @@ export default function DueDateCalendar({
   selectedDate,
   onSelectDate,
   onSelectedItemsChange,
+  embedded = false,
 }) {
   const [today, setToday] = useState(null);
   const [cursor, setCursor] = useState(() => {
@@ -192,16 +193,18 @@ export default function DueDateCalendar({
           </button>
         </div>
 
-        <button
-          type="button"
-          className={`btn btn-ghost btn-sm calendar-nav-settings${showSettings ? ' active' : ''}`}
-          onClick={() => setShowSettings((v) => !v)}
-          title="Configurar prioridade por pontos do Canvas"
-          aria-label="Configurar prioridade por pontos do Canvas"
-          aria-expanded={showSettings}
-        >
-          <Settings size={15} strokeWidth={1.8} />
-        </button>
+        {!embedded && (
+          <button
+            type="button"
+            className={`btn btn-ghost btn-sm calendar-nav-settings${showSettings ? ' active' : ''}`}
+            onClick={() => setShowSettings((v) => !v)}
+            title="Configurar prioridade por pontos do Canvas"
+            aria-label="Configurar prioridade por pontos do Canvas"
+            aria-expanded={showSettings}
+          >
+            <Settings size={15} strokeWidth={1.8} />
+          </button>
+        )}
       </div>
 
       {showSettings && (
@@ -291,21 +294,23 @@ export default function DueDateCalendar({
             </div>
           ))}
 
-          <div className="calendar-legend" aria-label="Legenda de prioridades">
-            <span className="calendar-legend-item">
-              <span className="calendar-dot calendar-dot--low" aria-hidden="true" />
-              Baixa (≤ {thresholds.lowMax} pts)
-            </span>
-            <span className="calendar-legend-item">
-              <span className="calendar-dot calendar-dot--medium" aria-hidden="true" />
-              Média (&gt; {thresholds.lowMax} e &lt; {thresholds.highMin} pts / Quiz)
-            </span>
-            <span className="calendar-legend-item">
-              <span className="calendar-dot calendar-dot--high" aria-hidden="true" />
-              Alta (≥ {thresholds.highMin} pts)
-            </span>
-          </div>
-          {loading && (
+          {!embedded && (
+            <div className="calendar-legend" aria-label="Legenda de prioridades">
+              <span className="calendar-legend-item">
+                <span className="calendar-dot calendar-dot--low" aria-hidden="true" />
+                Baixa (≤ {thresholds.lowMax} pts)
+              </span>
+              <span className="calendar-legend-item">
+                <span className="calendar-dot calendar-dot--medium" aria-hidden="true" />
+                Média (&gt; {thresholds.lowMax} e &lt; {thresholds.highMin} pts / Quiz)
+              </span>
+              <span className="calendar-legend-item">
+                <span className="calendar-dot calendar-dot--high" aria-hidden="true" />
+                Alta (≥ {thresholds.highMin} pts)
+              </span>
+            </div>
+          )}
+          {!embedded && loading && (
             <p className="field-note" role="status" style={{ marginTop: '0.5rem', marginBottom: 0 }}>
               Sincronizando atividades do Canvas…
             </p>

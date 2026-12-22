@@ -4,6 +4,9 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowRight, Bell, Mail, Pencil, UsersRound } from 'lucide-react';
+import { readWidgetLayout, widgetSize } from '@/lib/dashboardWidgetLayout';
+import DashboardWidgetCatalog from './DashboardWidgetCatalog';
+import DashboardWidgetGrid from './DashboardWidgetGrid';
 import Modal from './Modal';
 
 const dayFormat = new Intl.DateTimeFormat('pt-BR', {
@@ -75,7 +78,10 @@ function WidgetLink({ href, children, inline = false }) {
   );
 }
 
-function ActivityWidget({ id, title, items, loading, correction = false, footer }) {
+function ActivityWidget({ id, title, items, loading, size, correction = false, footer }) {
+  if (size === 'half') {
+    return <BentoWidget id={id} title={title} count={loading ? '…' : items.length} />;
+  }
   return (
     <BentoWidget id={id} title={title} count={loading ? null : items.length} footer={footer}>
       {items.length ? (
@@ -136,9 +142,14 @@ function NoticeList({ items }) {
   );
 }
 
-function NoticeWidget({ notices, loading }) {
+function NoticeWidget({ notices, loading, size }) {
   const [open, setOpen] = useState(false);
   const items = notices?.items || [];
+  if (size === 'half') {
+    return (
+      <BentoWidget id="notices" title="Avisos recentes" count={loading ? '…' : items.length} />
+    );
+  }
   return (
     <BentoWidget
       id="notices"
@@ -151,7 +162,7 @@ function NoticeWidget({ notices, loading }) {
       }
     >
       {items.length ? (
-        <NoticeList items={items.slice(0, 4)} />
+        <NoticeList items={items.slice(0, size === 'vertical' ? 4 : 2)} />
       ) : (
         <p className="bento-empty">
           {loading
@@ -161,11 +172,13 @@ function NoticeWidget({ notices, loading }) {
               : 'Nenhum aviso recente.'}
         </p>
       )}
-      {open && (
-        <Modal title="Avisos recentes" onClose={() => setOpen(false)}>
-          {items.length ? <NoticeList items={items} /> : <p>Nenhum aviso disponível.</p>}
-        </Modal>
-      )}
+      {open &&
+        createPortal(
+          <Modal title="Avisos recentes" onClose={() => setOpen(false)}>
+            {items.length ? <NoticeList items={items} /> : <p>Nenhum aviso disponível.</p>}
+          </Modal>,
+          document.body,
+        )}
     </BentoWidget>
   );
 }
@@ -186,7 +199,7 @@ function GradesWidget({ grades, loading }) {
           <h3>Atividades corrigidas</h3>
           {activities.length ? (
             <ul className="bento-widget-list">
-              {activities.map((item) => (
+              {activities.slice(0, 3).map((item) => (
                 <li key={item.id}>
                   <Link className="bento-widget-row" href={`/courses/${item.courseId}`}>
                     <span className="bento-widget-row-text">
@@ -206,7 +219,7 @@ function GradesWidget({ grades, loading }) {
           <h3>Média por disciplina / 10</h3>
           {averages.length ? (
             <ul className="bento-widget-list">
-              {averages.map((course) => (
+              {averages.slice(0, 4).map((course) => (
                 <li className="bento-grade-average" key={course.id}>
                   <div>
                     <span>{course.name}</span>
@@ -237,7 +250,7 @@ function ClassesWidget({ classes, loading }) {
       </div>
       {classes.length ? (
         <ul className="bento-class-list">
-          {classes.map((course) => (
+          {classes.slice(0, 4).map((course) => (
             <li key={course.id}>
               <Link className="bento-class-tile" href={`/courses/${course.id}`}>
                 <UsersRound size={18} aria-hidden="true" />
@@ -254,7 +267,16 @@ function ClassesWidget({ classes, loading }) {
   );
 }
 
-function DashboardControls({ role, widgets, isEnabled, onToggle }) {
+function DashboardControls({
+  role,
+  widgets,
+  isEnabled,
+  getSize,
+  onConfigure,
+  onRemove,
+  editing,
+  onEditLayout,
+}) {
   const [targets, setTargets] = useState(null);
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -272,6 +294,7 @@ function DashboardControls({ role, widgets, isEnabled, onToggle }) {
         type="button"
         className="btn btn-secondary btn-sm btn-icon"
         onClick={() => setOpen(true)}
+        disabled={editing}
         aria-label="Personalizar widgets"
         title="Personalizar widgets"
       >
@@ -289,16 +312,19 @@ function DashboardControls({ role, widgets, isEnabled, onToggle }) {
           targets.context,
         )}
       {open && (
-        <Modal title="Personalizar widgets" onClose={() => setOpen(false)}>
-          <div className="bento-widget-controls">
-            {Object.entries(widgets).map(([id, label]) => (
-              <label key={id}>
-                <input type="checkbox" checked={isEnabled(id)} onChange={() => onToggle(id)} />
-                {label}
-              </label>
-            ))}
-          </div>
-        </Modal>
+        <DashboardWidgetCatalog
+          widgets={widgets}
+          role={role}
+          isEnabled={isEnabled}
+          getSize={getSize}
+          onConfigure={onConfigure}
+          onRemove={onRemove}
+          onEditLayout={() => {
+            setOpen(false);
+            onEditLayout();
+          }}
+          onClose={() => setOpen(false)}
+        />
       )}
     </>
   );
@@ -313,7 +339,31 @@ export default function DashboardOverview({
   widgets,
   isEnabled,
   onToggle,
+  extraWidgets,
+  status,
 }) {
+  const [editing, setEditing] = useState(false);
+  const [preferences, setPreferences] = useState({});
+  const storageKey = `vertice:dashboard-layout:${role}`;
+
+  useEffect(() => {
+    try {
+      setPreferences(readWidgetLayout(JSON.parse(window.localStorage.getItem(storageKey))));
+    } catch {
+      setPreferences({});
+    }
+  }, [storageKey]);
+
+  function savePreferences(next) {
+    setPreferences(next);
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify({ ...next, version: 2 }));
+    } catch {
+      // As escolhas seguem disponíveis durante esta visita.
+    }
+  }
+
+  const getSize = (id) => widgetSize(id, role, preferences.sizes);
   const teacher = role === 'teacher';
   const upcoming = (summary.calendar?.items || [])
     .filter((item) => Date.parse(item.dueAt) >= Date.parse(today) && (teacher || !item.submitted))
@@ -329,10 +379,67 @@ export default function DashboardOverview({
       : firstUpcoming
         ? `Seu próximo prazo é ${day} ${month}${firstUpcoming.courseName ? ` em ${firstUpcoming.courseName}` : ''}.`
         : 'Acompanhe suas atividades e avisos.';
+  const content = {
+    first: (
+      <ActivityWidget
+        id="first"
+        size={getSize('first')}
+        title={widgets.first}
+        items={tasks}
+        loading={loading}
+        correction={teacher}
+        footer={
+          <WidgetLink
+            href={
+              teacher ? (isEnabled('pendingList') ? '#dashboard-pending' : '/courses') : '/tarefas'
+            }
+          >
+            {teacher ? 'Ver correções' : 'Ver tarefas'}
+          </WidgetLink>
+        }
+      />
+    ),
+    second: (
+      <ActivityWidget
+        id="second"
+        size={getSize('second')}
+        title={widgets.second}
+        items={assessments}
+        loading={loading}
+        footer={
+          <WidgetLink href="/calendario">
+            {teacher ? 'Ver atividades' : 'Ver avaliações'}
+          </WidgetLink>
+        }
+      />
+    ),
+    notices: <NoticeWidget notices={summary.notices} loading={loading} size={getSize('notices')} />,
+    wide: teacher ? (
+      <ClassesWidget classes={summary.courses?.classes || []} loading={loading} />
+    ) : (
+      <GradesWidget grades={summary.grades} loading={loading} />
+    ),
+    ...extraWidgets,
+  };
+  const visibleWidgets = Object.fromEntries(
+    Object.entries(content).filter(([id]) => isEnabled(id)),
+  );
 
   return (
     <>
-      <DashboardControls role={role} widgets={widgets} isEnabled={isEnabled} onToggle={onToggle} />
+      <DashboardControls
+        role={role}
+        widgets={widgets}
+        isEnabled={isEnabled}
+        getSize={getSize}
+        onConfigure={(id, size) => {
+          savePreferences({ ...preferences, sizes: { ...preferences.sizes, [id]: size } });
+          if (!isEnabled(id)) onToggle(id);
+        }}
+        onRemove={onToggle}
+        editing={editing}
+        onEditLayout={() => setEditing(true)}
+      />
       <header className="bento-dashboard-hero">
         <div className="bento-hero-motif" aria-hidden="true">
           {Array.from({ length: 5 }, (_, index) => (
@@ -347,50 +454,16 @@ export default function DashboardOverview({
           <p>{detail}</p>
         </div>
       </header>
-      <div className="bento-dashboard-widgets" data-dashboard-role={role}>
-        {isEnabled('first') && (
-          <ActivityWidget
-            id="first"
-            title={widgets.first}
-            items={tasks}
-            loading={loading}
-            correction={teacher}
-            footer={
-              <WidgetLink
-                href={
-                  teacher
-                    ? isEnabled('pendingList')
-                      ? '#dashboard-pending'
-                      : '/courses'
-                    : '/tarefas'
-                }
-              >
-                {teacher ? 'Ver correções' : 'Ver tarefas'}
-              </WidgetLink>
-            }
-          />
-        )}
-        {isEnabled('second') && (
-          <ActivityWidget
-            id="second"
-            title={widgets.second}
-            items={assessments}
-            loading={loading}
-            footer={
-              <WidgetLink href="/calendario">
-                {teacher ? 'Ver atividades' : 'Ver avaliações'}
-              </WidgetLink>
-            }
-          />
-        )}
-        {isEnabled('notices') && <NoticeWidget notices={summary.notices} loading={loading} />}
-        {isEnabled('wide') &&
-          (teacher ? (
-            <ClassesWidget classes={summary.courses?.classes || []} loading={loading} />
-          ) : (
-            <GradesWidget grades={summary.grades} loading={loading} />
-          ))}
-      </div>
+      {status && <div className="bento-dashboard-status">{status}</div>}
+      <DashboardWidgetGrid
+        role={role}
+        labels={widgets}
+        widgets={visibleWidgets}
+        preferences={preferences}
+        editing={editing}
+        onSaveOrder={(order) => savePreferences({ ...preferences, ...order })}
+        onCloseEditor={() => setEditing(false)}
+      />
     </>
   );
 }

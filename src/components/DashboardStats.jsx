@@ -10,42 +10,32 @@ function StatTile({ label, value, sub, loading, stale, failed }) {
   );
 }
 
-export default function DashboardStats({ summary, loading, stale, role, isEnabled }) {
+export default function DashboardStat({ id, summary, loading, stale, role }) {
   const { courses, students, messages, grading, todo } = summary;
-  const tiles = [
-    { id: 'activeCourses', label: 'Disciplinas ativas', value: courses?.total },
-    { id: 'totalStudents', label: 'Alunos ao todo', value: students?.total },
-    {
-      id: 'pendingMessages',
+  const tiles = {
+    activeCourses: { label: 'Disciplinas ativas', value: courses?.total },
+    totalStudents: { label: 'Alunos ao todo', value: students?.total },
+    pendingMessages: {
       label: 'Mensagens pendentes',
       value: messages?.pendingCount,
       failed: Boolean(messages) && messages.pendingCount == null,
     },
-    role === 'teacher'
-      ? {
-          id: 'pendingCount',
-          label: 'Pendências a corrigir',
-          value: grading?.pendingGradingSum,
-          sub: grading?.pendingAssignmentsCount
-            ? `${grading.pendingAssignmentsCount} atividade(s)`
-            : null,
-          failed: Boolean(grading) && grading.pendingGradingSum == null,
-        }
-      : {
-          id: 'pendingCount',
-          label: 'Pendências a fazer',
-          value: todo?.total,
-          failed: Boolean(todo) && todo.total == null,
-        },
-  ].filter(({ id }) => isEnabled(id));
+    pendingCount:
+      role === 'teacher'
+        ? {
+            label: 'Pendências a corrigir',
+            value: grading?.pendingGradingSum,
+            sub: grading?.pendingAssignmentsCount
+              ? `${grading.pendingAssignmentsCount} atividade(s)`
+              : null,
+            failed: Boolean(grading) && grading.pendingGradingSum == null,
+          }
+        : {
+            label: 'Pendências a fazer',
+            value: todo?.total,
+            failed: Boolean(todo) && todo.total == null,
+          },
+  };
 
-  if (!tiles.length) return null;
-
-  return (
-    <div className="stat-tile-grid">
-      {tiles.map(({ id, ...tile }) => (
-        <StatTile key={id} {...tile} loading={loading} stale={stale} />
-      ))}
-    </div>
-  );
+  return <StatTile {...tiles[id]} loading={loading} stale={stale} />;
 }

@@ -6,7 +6,7 @@ import { useViewRole } from './ViewRoleProvider';
 import DueDateCalendar from './DueDateCalendar';
 import CalendarDaySummary from './CalendarDaySummary';
 
-export default function DashboardCalendar({ items, loading, isStudentView }) {
+export default function DashboardCalendar({ items, loading, isStudentView, embedded = false }) {
   const [selectedDate, setSelectedDate] = useState(null);
   const [selectedDayItems, setSelectedDayItems] = useState([]);
 
@@ -17,6 +17,7 @@ export default function DashboardCalendar({ items, loading, isStudentView }) {
   return (
     <div className="dashboard-grid dashboard-calendar-grid">
       <DueDateCalendar
+        embedded={embedded}
         items={items}
         loading={loading}
         selectedDate={selectedDate}
@@ -25,7 +26,7 @@ export default function DashboardCalendar({ items, loading, isStudentView }) {
       />
       <CalendarDaySummary
         date={selectedDate}
-        items={selectedDayItems}
+        items={embedded ? selectedDayItems.slice(0, 2) : selectedDayItems}
         loading={loading}
         isStudentView={isStudentView}
       />

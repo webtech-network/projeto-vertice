@@ -29,7 +29,7 @@ export default function DashboardShortcuts() {
         </p>
       ) : (
         <div className="shortcuts-grid shortcuts-grid--condensed">
-          {shortcuts.map((s) => {
+          {shortcuts.slice(0, 4).map((s) => {
             const Icon = getShortcutIcon(s.icon);
             return (
               <a

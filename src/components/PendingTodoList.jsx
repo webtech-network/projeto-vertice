@@ -23,7 +23,7 @@ export default function PendingTodoList({ items, loading }) {
         <p className="lede">Nenhuma atividade a fazer.</p>
       ) : (
         <ul className="card-list">
-          {items.map((item) => (
+          {items.slice(0, 4).map((item) => (
             <li
               key={item.id}
               className="card-link"

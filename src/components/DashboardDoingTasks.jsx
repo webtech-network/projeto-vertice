@@ -36,7 +36,7 @@ export default function DashboardDoingTasks() {
         </p>
       ) : (
         <ul className="card-list">
-          {tasks.map((task) => {
+          {tasks.slice(0, 4).map((task) => {
             const project = task.projectId ? projects.find((p) => p.id === task.projectId) : null;
             return (
               <li key={task.id}>
