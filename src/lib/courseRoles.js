@@ -82,17 +82,46 @@ export function mergeRolesMetadata(existing, fresh, now = new Date()) {
   return { ...(existing ?? {}), ...buildRolesPatch(fresh, now) };
 }
 
-// Decide a visão ativa a partir dos dados disponíveis (função pura, testável).
+// Visões do Canvas Tools (teacher | student) que um conjunto de papéis do
+// Canvas permite: teacher/ta/designer → 'teacher'; student/observer → 'student'.
+// Aceita tanto os papéis granulares ('ta', 'observer'…) quanto os legados.
+const TEACHER_COURSE_ROLES = new Set(['teacher', 'ta', 'designer']);
+const STUDENT_COURSE_ROLES = new Set(['student', 'observer']);
+
+export function viewsForRoles(roles = []) {
+  const list = Array.isArray(roles) ? roles : [];
+  return APP_VIEW_ROLES.filter((view) =>
+    list.some((r) => (view === 'teacher' ? TEACHER_COURSE_ROLES : STUDENT_COURSE_ROLES).has(r)),
+  );
+}
+
+// Decide a visão ativa do Canvas Tools a partir dos dados disponíveis (função
+// pura, testável). Uma visão para a conta inteira, trocada no Topbar:
 //  - `status`: payload de /api/canvas/status (ou null se falhou/ainda não veio).
 //  - `storedRole`: preferência salva do usuário.
+// Só alterna quem tem os dois papéis; com um papel só, a visão fica cravada nele.
 // Sem status (falha), vale o menor privilégio: 'student' e sem alternância.
 export function resolveViewRole({ status, storedRole }) {
-  if (!status) return { viewRole: 'student', canSwitchRole: false, isStudentOnly: false };
+  if (!status || status.connected === false) {
+    return { viewRole: 'student', canSwitchRole: false, isStudentOnly: false };
+  }
   const roles = Array.isArray(status.roles) ? status.roles : [];
   const isStudentOnly = roles.length > 0 && !roles.includes('teacher') && roles.includes('student');
   if (isStudentOnly) return { viewRole: 'student', canSwitchRole: false, isStudentOnly };
+  // Só professor (ou papéis ainda desconhecidos): visão de professor, sem switch.
+  if (!roles.includes('student')) return { viewRole: 'teacher', canSwitchRole: false, isStudentOnly };
   let viewRole = 'teacher';
   if (storedRole === 'teacher' || storedRole === 'student') viewRole = storedRole;
   else if (status.primaryRole === 'student' || status.primaryRole === 'teacher') viewRole = status.primaryRole;
   return { viewRole, canSwitchRole: true, isStudentOnly };
+}
+
+// Visão dentro de UM curso: com um papel só nele, a visão é a desse papel
+// (mesmo que o switch global aponte para a outra); com os dois, segue o switch.
+// `courseRoles` vazio/desconhecido → segue a visão global.
+export function resolveCourseView({ courseRoles, viewRole, canSwitchRole }) {
+  const views = viewsForRoles(courseRoles);
+  if (views.length === 1) return { role: views[0], canSwitch: false, views };
+  if (views.length === 2) return { role: viewRole, canSwitch: true, views };
+  return { role: viewRole, canSwitch: canSwitchRole, views: canSwitchRole ? [...APP_VIEW_ROLES] : [viewRole] };
 }

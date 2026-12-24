@@ -3,6 +3,7 @@
 import ContextBanner from './ContextBanner';
 import ActiveWorkspaceCourseBanner from './ActiveWorkspaceCourseBanner';
 import CourseWorkspaceTabs from './CourseWorkspaceTabs';
+import PageHero from './PageHero';
 import { useCourseQuery } from '@/lib/query/canvasQueries';
 import { courseUrl } from '@/lib/canvasLinks';
 
@@ -17,7 +18,7 @@ export default function CoursePageContent({ courseId, baseUrl, initialTab }) {
   if (!course) {
     return (
       <>
-        <h1>Curso</h1>
+        <PageHero eyebrow="Canvas Tools / Curso" title="Curso" />
         {loading ? (
           <p className="lede">Carregando curso…</p>
         ) : (
@@ -31,7 +32,7 @@ export default function CoursePageContent({ courseId, baseUrl, initialTab }) {
 
   return (
     <>
-      <h1>{course.name}</h1>
+      <PageHero eyebrow="Canvas Tools / Curso" title={course.name} />
       <ContextBanner
         items={[
           {

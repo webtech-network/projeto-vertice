@@ -8,10 +8,10 @@ import ColorModeSelector from './ColorModeSelector';
 import { useRole } from './ViewRoleProvider';
 import { forgetReadState, recallReadState, rememberReadState } from '@/lib/archivedReadState';
 import { conversationUrl, sortThread } from '@/lib/messageThread';
-import { notifyMessaging, takeMessageDraft } from '@/lib/messageWindow';
+import { notifyMessaging, subscribeMessaging, takeMessageDraft } from '@/lib/messageWindow';
 import { useUnsavedChangesGuard } from '@/lib/useUnsavedChangesGuard';
 
-// Uma conversa sozinha numa janela do navegador (ADR-0033).
+// Uma conversa sozinha numa janela do navegador (ADR-0037).
 export default function MessageWindow({ conversationId, courseId = null, currentUserId, baseUrl, integrations }) {
   const { role, can, rolesLoaded, rolesFeatureEnabled } = useRole(courseId);
   const canView = rolesFeatureEnabled ? can('viewMessages') : true;
@@ -61,6 +61,17 @@ export default function MessageWindow({ conversationId, courseId = null, current
     setText(draft);
     notifyMessaging({ type: 'draft-taken', conversationId: Number(conversationId) });
   }, [conversationId]);
+
+  // Ação em lote na janela principal que inclui esta conversa.
+  useEffect(
+    () =>
+      subscribeMessaging(({ type, action, ids }) => {
+        if (type !== 'bulk' || !ids?.some((id) => String(id) === String(conversationId))) return;
+        const workflowState = action === 'archive' ? 'archived' : action;
+        setConversation((prev) => (prev ? { ...prev, workflow_state: workflowState } : prev));
+      }),
+    [conversationId],
+  );
 
   useEffect(() => {
     if (conversation) document.title = `${conversation.subject || '(sem assunto)'} — Vértice`;

@@ -9,7 +9,7 @@ import {
   listMissingSubmissions,
   listCourseAnnouncements,
 } from '@/lib/canvasClient';
-import { htmlToText, sanitizeBody } from '@/lib/admin/broadcast/sanitize';
+import { htmlExcerpt } from '@/lib/htmlExcerpt';
 import { isRealGroupAssignment, correctedGroupNeedsGradingCount } from '@/lib/groupGrading';
 import { mapWithConcurrency } from '@/lib/concurrency';
 import { cachedCanvasRead } from '@/lib/canvasServerCache';
@@ -50,7 +50,7 @@ export async function GET(request) {
   // `?role=` é só uma preferência de visão vinda do cliente: `teacher` só vale
   // para quem tem papel docente validado no servidor; senão cai para `student`
   // (que só restringe, nunca amplia, o que a pessoa já enxerga).
-  const hasTeacherRole = roles.some((r) => r === 'teacher' || r === 'ta');
+  const hasTeacherRole = roles.some((r) => r === 'teacher' || r === 'ta' || r === 'designer');
   const viewRole =
     roleParam === 'student'
       ? 'student'
@@ -89,11 +89,11 @@ export async function GET(request) {
     );
     if (isStudentMode) {
       rawCourses = allCourses.filter((c) =>
-        (c.user_roles ?? [c.user_role]).some((r) => r === 'student' || r === 'observer' || r === 'designer'),
+        (c.user_roles ?? [c.user_role]).some((r) => r === 'student' || r === 'observer'),
       );
     } else {
       rawCourses = allCourses.filter((c) =>
-        (c.user_roles ?? [c.user_role]).some((r) => r === 'teacher' || r === 'ta'),
+        (c.user_roles ?? [c.user_role]).some((r) => r === 'teacher' || r === 'ta' || r === 'designer'),
       );
     }
   } catch {
@@ -192,7 +192,7 @@ export async function GET(request) {
       });
 
   const { pendingAssignmentsCount, pendingGradingSum } = derivePendingGrading(gradedAssignments);
-  const pendingGradingItems = derivePendingGradingItems(gradedAssignments, courses);
+  const pendingGradingItems = derivePendingGradingItems(gradedAssignments, calendarCourses);
   const rawDueDateItems = deriveDueDateItems(allRawAssignments, calendarCourses, { role: viewRole });
   const todoIdSet = new Set(todoItems.map((i) => i.id));
   const overdueIdSet = new Set(todoItems.filter((i) => i.overdue).map((i) => i.id));
@@ -235,10 +235,7 @@ export async function GET(request) {
             courseName: coursesByContext.get(notice.context_code).name,
             courseId: coursesByContext.get(notice.context_code).id,
             htmlUrl: notice.html_url,
-            excerpt: htmlToText(sanitizeBody(notice.message).html)
-              .replace(/\s+/g, ' ')
-              .trim()
-              .slice(0, 150),
+            excerpt: htmlExcerpt(notice.message, 150),
           }))
       : [];
   const dashboardCourses = courses.length ? courses : calendarCourses;

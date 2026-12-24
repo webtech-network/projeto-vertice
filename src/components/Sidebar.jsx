@@ -25,6 +25,7 @@ import {
   fetchCourses,
   fetchDashboardSummary,
   fetchMessagesInbox,
+  useUnreadMessagesCountQuery,
 } from '@/lib/query/canvasQueries';
 import { STALE } from '@/lib/query/queryClient';
 
@@ -61,6 +62,10 @@ export default function Sidebar({ isAdmin = false }) {
     if (item.requiredAction && (!rolesLoaded || !can(item.requiredAction))) return false;
     return true;
   });
+
+  const canSeeMessages = rolesLoaded && canvasConnected && (!rolesFeatureEnabled || can('viewMessages'));
+  const unreadQuery = useUnreadMessagesCountQuery({ enabled: canSeeMessages });
+  const unreadCount = canSeeMessages ? (unreadQuery.data ?? 0) : 0;
 
   function prefetchRoute(href) {
     if (!rolesLoaded || !canvasConnected) return;
@@ -150,11 +155,13 @@ export default function Sidebar({ isAdmin = false }) {
         <nav className="sidebar-nav">
           {visibleNavItems.map(({ href, label, Icon, exact }) => {
             const active = exact ? pathname === href : pathname.startsWith(href);
+            const badge = href === '/mensagens' && unreadCount > 0 ? unreadCount : 0;
             return (
               <Link
                 key={href}
                 href={href}
-                title={label}
+                title={badge ? `${label} (${badge} não lida${badge === 1 ? '' : 's'})` : label}
+                aria-label={badge ? `${label}, ${badge} não lida${badge === 1 ? '' : 's'}` : undefined}
                 aria-current={active ? 'page' : undefined}
                 className={`nav-icon-btn${active ? ' active' : ''}`}
                 onMouseEnter={() => prefetchRoute(href)}

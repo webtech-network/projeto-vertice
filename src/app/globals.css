@@ -2176,6 +2176,274 @@ tr.is-focused-row > td {
   background: var(--ds-link);
 }
 
+/* Ferramentas da caixa de entrada (specs/capabilities/messages-inbox-tools.md). */
+.read-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  cursor: pointer;
+}
+.read-toggle-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ds-focus) 14%, transparent);
+}
+.read-dot {
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--ds-divider);
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.read-toggle-btn:hover .read-dot,
+.read-toggle-btn:focus-visible .read-dot {
+  opacity: 1;
+}
+/* Coluna de seleção: o <th> da tabela tem padding 0 (pensado para o
+   .th-sort-btn), então cabeçalho e linhas usam o mesmo padding aqui para a
+   caixa de "todas" ficar alinhada com as individuais. */
+.data-table th.select-cell,
+.data-table td.select-cell {
+  width: 2.75rem;
+  padding: 0 0.35rem 0 0.85rem;
+  text-align: center;
+  vertical-align: middle;
+}
+.select-cell .select-box {
+  appearance: none;
+  -webkit-appearance: none;
+  display: grid;
+  place-content: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  border: 1.5px solid color-mix(in srgb, var(--ds-text-soft) 70%, transparent);
+  border-radius: var(--ds-radius);
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+.select-cell .select-box::before {
+  content: '';
+  width: 0.62rem;
+  height: 0.62rem;
+  background: var(--select-mark, var(--ds-surface));
+  /* Visto (✓) desenhado com clip-path; vira traço no estado "algumas". */
+  clip-path: polygon(14% 52%, 0 66%, 38% 100%, 100% 22%, 86% 8%, 38% 72%);
+  transform: scale(0);
+  transition: transform 0.12s ease;
+}
+.select-cell .select-box:hover {
+  border-color: var(--ds-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ds-focus) 18%, transparent);
+}
+.select-cell .select-box:focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 2px;
+}
+.select-cell .select-box:checked,
+.select-cell .select-box:indeterminate {
+  border-color: var(--ds-focus);
+  background: var(--ds-focus);
+}
+.select-cell .select-box:checked::before {
+  transform: scale(1);
+}
+.select-cell .select-box:indeterminate::before {
+  clip-path: inset(40% 8% 40% 8% round 2px);
+  transform: scale(1);
+}
+.message-row-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-left: 0.45rem;
+  vertical-align: middle;
+}
+.msg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.08rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--ds-divider);
+  background: var(--ds-surface-support);
+  color: var(--ds-text-soft);
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.msg-chip-awaiting {
+  gap: 0.2rem;
+  padding: 0.02rem 0.35rem;
+  font-size: 0.64rem;
+  border-color: color-mix(in srgb, var(--ds-warning) 45%, transparent);
+  background: var(--ds-warning-bg);
+  color: var(--ds-warning);
+}
+.msg-chip-duvida,
+.msg-chip-pedido,
+.msg-chip-problema {
+  border-color: color-mix(in srgb, var(--ds-focus) 60%, transparent);
+  color: var(--ds-text);
+}
+.msg-chip-dismiss {
+  display: inline-flex;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.75;
+}
+.msg-chip-dismiss:hover {
+  opacity: 1;
+}
+.message-bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.6rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--ds-divider);
+  border-radius: var(--ds-radius);
+  background: color-mix(in srgb, var(--ds-focus) 8%, transparent);
+  font-weight: 600;
+}
+.message-filter-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0 0 0.9rem;
+}
+.message-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.message-filter-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 1 1 240px;
+  max-width: 420px;
+  padding: 0 0.6rem;
+  border: 1px solid var(--ds-divider);
+  border-radius: var(--ds-radius);
+  background: var(--ds-surface);
+  color: var(--ds-text-soft);
+}
+.message-filter-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.45rem 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--ds-text);
+}
+.message-filter-search:focus-within {
+  border-color: var(--ds-focus);
+}
+.message-filter-count {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--ds-text-soft);
+}
+.message-summary {
+  margin: 0.5rem 0;
+  padding: 0.6rem 0.8rem;
+  border-left: 3px solid var(--ds-focus);
+  border-radius: var(--ds-radius);
+  background: color-mix(in srgb, var(--ds-focus) 7%, transparent);
+}
+.message-summary p {
+  margin: 0.3rem 0 0;
+  white-space: pre-wrap;
+}
+.message-assignment-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+.message-assignment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--ds-divider);
+  border-radius: 999px;
+  color: var(--ds-text);
+  font-size: 0.78rem;
+  text-decoration: none;
+}
+.message-assignment-chip:hover {
+  border-color: var(--ds-focus);
+}
+.message-assignment-due {
+  color: var(--ds-text-soft);
+}
+.message-template-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.message-template-hint {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--ds-text-soft);
+}
+.message-template-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.message-template-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--ds-divider);
+  border-radius: var(--ds-radius);
+}
+.link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ds-link);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.compose-audience-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.compose-audience-row .compose-message-field {
+  flex: 1 1 200px;
+}
+.compose-draft-note {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--ds-text-soft);
+}
+
 .message-snippet {
   max-width: 320px;
   overflow: hidden;

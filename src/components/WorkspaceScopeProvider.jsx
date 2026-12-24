@@ -87,10 +87,14 @@ export function WorkspaceScopeProvider({ children }) {
     );
     // Flag e estado no mesmo callback: a leitura do cache não pode cair entre
     // os dois e sobrescrever o dado fresco.
-    Promise.all([fetchWorkspaces(), fetchActiveLinks()]).then(([ws, ls]) => {
-      freshArrived = true;
-      if (!cancelled) applyFresh(ws, ls);
-    });
+    Promise.all([fetchWorkspaces(), fetchActiveLinks()])
+      .then(([ws, ls]) => {
+        freshArrived = true;
+        if (!cancelled) applyFresh(ws, ls);
+      })
+      .catch(() => {
+        if (!cancelled) setLoading(false);
+      });
     setRawActiveIds(getActiveWorkspaceIds());
     return () => {
       cancelled = true;
@@ -123,8 +127,12 @@ export function WorkspaceScopeProvider({ children }) {
   }, []);
 
   const refetchLinks = useCallback(async () => {
-    const freshLinks = await listAllLinks();
-    setLinks(freshLinks.filter((l) => !l.deletedAt));
+    try {
+      const freshLinks = await listAllLinks();
+      setLinks(freshLinks.filter((l) => !l.deletedAt));
+    } catch {
+      // mantém estado atual em caso de erro transitório
+    }
   }, []);
 
   // Realtime — sincronização multi-dispositivo ao vivo (Fase 2). `links` é
@@ -169,6 +177,27 @@ export function WorkspaceScopeProvider({ children }) {
       ? { ...selected[0], name: selected.map((w) => w.name).join(', ') }
       : selected[0];
   })();
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const hex = activeWorkspace?.color;
+    if (typeof hex === 'string' && /^#[0-9a-f]{6}$/i.test(hex)) {
+      const linearize = (v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      const r = linearize(parseInt(hex.slice(1, 3), 16) / 255);
+      const g = linearize(parseInt(hex.slice(3, 5), 16) / 255);
+      const b = linearize(parseInt(hex.slice(5, 7), 16) / 255);
+      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      root.style.setProperty('--ws-accent', hex);
+      root.style.setProperty('--ws-accent-fg', lum > 0.179 ? '#111315' : '#ffffff');
+    } else {
+      root.style.removeProperty('--ws-accent');
+      root.style.removeProperty('--ws-accent-fg');
+    }
+    return () => {
+      root.style.removeProperty('--ws-accent');
+      root.style.removeProperty('--ws-accent-fg');
+    };
+  }, [activeWorkspace?.color]);
 
   const setActiveWorkspaceIds = useCallback((ids) => {
     const normalized = normalizeWorkspaceIds(ids);

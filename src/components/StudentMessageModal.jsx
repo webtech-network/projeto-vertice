@@ -7,6 +7,10 @@ import { getCustomPrompt } from '@/lib/customPrompts';
 import Modal from './Modal';
 import { invalidateAfterMessaging } from '@/lib/query/invalidation';
 import { useRole } from './ViewRoleProvider';
+import MessageTemplatePicker from './MessageTemplatePicker';
+import { applyTemplateVariables, firstName } from '@/lib/messageInsights';
+import { useMessageDraft } from '@/lib/useMessageDraft';
+import { useCourseQuery } from '@/lib/query/canvasQueries';
 
 // Single-student sibling of ComposeMessage.jsx (which sends to every active
 // student in the course) — opened from StudentReport.jsx's "Enviar mensagem
@@ -19,11 +23,12 @@ import { useRole } from './ViewRoleProvider';
 // does, once there's text worth losing.
 export default function StudentMessageModal({ student, courseId, integrations = [], canUseMessageAI = true, onClose }) {
   const { role } = useRole(courseId);
-  const [subject, setSubject] = useState('');
-  const [body, setBody] = useState('');
-  const [integrationId, setIntegrationId] = useState(
-    integrations.find((i) => i.isDefault)?.id || integrations[0]?.id || '',
-  );
+  const { subject, body, setSubject, setBody, discard } = useMessageDraft(`student:${courseId}:${student.id}`);
+  const { course } = useCourseQuery(courseId);
+  const templateVars = { aluno: firstName(student.name), curso: course?.name };
+  const defaultIntegrationId = integrations.find((i) => i.isDefault)?.id || integrations[0]?.id || '';
+  const [integrationId, setIntegrationId] = useState(defaultIntegrationId);
+  const activeIntegrationId = integrations.some((i) => i.id === integrationId) ? integrationId : defaultIntegrationId;
   const [improving, setImproving] = useState(false);
   const [improveError, setImproveError] = useState(null);
   const [sending, setSending] = useState(false);
@@ -31,12 +36,12 @@ export default function StudentMessageModal({ student, courseId, integrations = 
   const [sent, setSent] = useState(false);
 
   async function handleImprove() {
-    if (!body.trim()) return;
+    if (!body.trim() || !activeIntegrationId) return;
     setImproving(true);
     setImproveError(null);
     try {
       const custom = await getCustomPrompt('improveMessage');
-      const response = await fetch(`/api/ai/integrations/${integrationId}/improve-message`, {
+      const response = await fetch(`/api/ai/integrations/${activeIntegrationId}/improve-message`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -67,11 +72,15 @@ export default function StudentMessageModal({ student, courseId, integrations = 
       const response = await fetch(`/api/canvas/courses/${courseId}/students/${student.id}/message`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subject, body }),
+        body: JSON.stringify({
+          subject: applyTemplateVariables(subject, templateVars),
+          body: applyTemplateVariables(body, templateVars),
+        }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Falha ao enviar a mensagem.');
       setSent(true);
+      discard();
       invalidateAfterMessaging(courseId);
     } catch (err) {
       setSendError(err.message);
@@ -105,6 +114,15 @@ export default function StudentMessageModal({ student, courseId, integrations = 
         />
       </label>
 
+      <MessageTemplatePicker
+        text={body}
+        onChange={(value) => {
+          setBody(value);
+          setSent(false);
+        }}
+        vars={templateVars}
+      />
+
       {canUseMessageAI && (integrations.length === 0 ? (
         <p className="lede">
           Configure uma integração de IA em <Link href="/perfil">seu perfil</Link> para melhorar a mensagem com IA.
@@ -114,7 +132,7 @@ export default function StudentMessageModal({ student, courseId, integrations = 
           {integrations.length > 1 && (
             <select
               aria-label="Integração de IA"
-              value={integrationId}
+              value={activeIntegrationId}
               onChange={(e) => setIntegrationId(e.target.value)}
             >
               {integrations.map((i) => (

@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import { requireRole } from '@/lib/roles/guard';
-import { resolveRecipients } from '@/lib/messagesRules';
+import { parseAudience, resolveRecipients, selectStudentsBySubmission } from '@/lib/messagesRules';
+import { applyTemplateVariables, firstName, runLimited } from '@/lib/messageInsights';
 import {
+  listSubmissions,
   listCourseStudents,
   listCourseRecipients,
   createConversation,
@@ -20,6 +22,9 @@ const CONVERSATIONS_ERROR =
 // even when this one call fails.
 export async function GET(request, { params }) {
   const { courseId } = await params;
+  if (!/^\d+$/.test(String(courseId ?? ''))) {
+    return NextResponse.json({ error: 'Curso inválido.' }, { status: 400 });
+  }
   const { canvas, error } = await requireRole(request, { action: 'viewMessages', courseId });
   if (error) return error;
 
@@ -37,6 +42,9 @@ export async function GET(request, { params }) {
 // students than that needs several create-conversation calls instead of
 // one.
 const RECIPIENTS_PER_BATCH = 100;
+// Mensagem com {aluno}: uma conversa por destinatário, algumas por vez.
+const PERSONALIZED_CONCURRENCY = 5;
+const PERSONAL_VARIABLE = /\{aluno\}/;
 
 // Logs only the Canvas status and response body — never the axios error
 // object itself, which can carry request headers.
@@ -57,8 +65,11 @@ function chunk(array, size) {
 // course.
 export async function POST(request, { params }) {
   const { courseId } = await params;
+  if (!/^\d+$/.test(String(courseId ?? ''))) {
+    return NextResponse.json({ error: 'Curso inválido.' }, { status: 400 });
+  }
   const requestBody = await request.json().catch(() => null);
-  const { subject, body, recipients: requestedRecipients } = requestBody || {};
+  const { subject, body, recipients: requestedRecipients, audience: requestedAudience } = requestBody || {};
 
   // Dois caminhos: com `recipients` (envio escolhido — qualquer papel com
   // sendMessages neste curso, ex. aluno; os ids são validados contra o Canvas
@@ -71,13 +82,24 @@ export async function POST(request, { params }) {
   );
   if (error) return error;
 
+  // Validação do corpo só depois da guarda: quem não pode enviar recebe 401/403.
+  const parsedAudience = parseAudience(requestedAudience);
+  if (!parsedAudience.ok) return NextResponse.json({ error: parsedAudience.error }, { status: 400 });
+  if (parsedAudience.audience && requestedRecipients !== undefined) {
+    return NextResponse.json({ error: 'Use destinatários ou recorte, não os dois.' }, { status: 400 });
+  }
+
   if (!body || typeof body !== 'string' || !body.trim()) {
     return NextResponse.json({ error: 'O corpo da mensagem é obrigatório.' }, { status: 400 });
+  }
+  if (subject != null && typeof subject !== 'string') {
+    return NextResponse.json({ error: 'Assunto inválido.' }, { status: 400 });
   }
 
   const client = canvas.client;
 
   let recipientIds;
+  const nameById = new Map();
   if (requestedRecipients !== undefined) {
     // Nunca confia no cliente: cada id precisa estar entre os destinatários que
     // o Canvas permite a este usuário neste curso.
@@ -94,6 +116,7 @@ export async function POST(request, { params }) {
     }
     const teachers = teachersRes.status === 'fulfilled' ? teachersRes.value : [];
     const students = studentsRes.status === 'fulfilled' ? studentsRes.value : [];
+    for (const u of [...teachers, ...students]) nameById.set(String(u.id), u.name);
     const allowedIds = new Set([...teachers, ...students].map((u) => String(u.id)));
     const resolved = resolveRecipients(requestedRecipients, allowedIds);
     if (!resolved.ok) return NextResponse.json({ error: resolved.error }, { status: resolved.status });
@@ -110,7 +133,44 @@ export async function POST(request, { params }) {
     if (students.length === 0) {
       return NextResponse.json({ error: 'Nenhum aluno ativo encontrado neste curso.' }, { status: 400 });
     }
+    // Recorte (quem não entregou / nota abaixo): resolvido aqui, nunca pelo cliente.
+    if (parsedAudience.audience) {
+      let submissions;
+      try {
+        submissions = await listSubmissions(client, courseId, parsedAudience.audience.assignmentId);
+      } catch (error) {
+        logCanvasError('listSubmissions', error);
+        return NextResponse.json({ error: 'Falha ao carregar as entregas da atividade.' }, { status: 502 });
+      }
+      students = selectStudentsBySubmission(students, submissions, parsedAudience.audience);
+      if (students.length === 0) {
+        return NextResponse.json({ error: 'Nenhum aluno nessa situação.' }, { status: 400 });
+      }
+    }
+    for (const st of students) nameById.set(String(st.id), st.name);
     recipientIds = students.map((s) => String(s.id));
+  }
+
+  // {aluno} no texto: uma conversa por destinatário, com o primeiro nome dele.
+  if (PERSONAL_VARIABLE.test(body) || PERSONAL_VARIABLE.test(subject || '')) {
+    let sent = 0;
+    const failed = await runLimited(recipientIds, PERSONALIZED_CONCURRENCY, async (id) => {
+      const vars = { aluno: firstName(nameById.get(id)) || 'aluno(a)' };
+      try {
+        await createConversation(client, {
+          recipients: [id],
+          subject: applyTemplateVariables(subject?.trim() || '', vars) || undefined,
+          body: applyTemplateVariables(body.trim(), vars),
+          contextCode: `course_${courseId}`,
+        });
+        sent += 1;
+      } catch (error) {
+        logCanvasError('createConversation', error);
+        throw error;
+      }
+    });
+    if (sent === 0) return NextResponse.json({ error: 'Falha ao enviar a mensagem.' }, { status: 502 });
+    return NextResponse.json({ recipientCount: sent, failedBatches: 0, failedRecipients: failed });
   }
 
   const batches = chunk(recipientIds, RECIPIENTS_PER_BATCH);

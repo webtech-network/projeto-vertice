@@ -19,6 +19,9 @@ do Canvas no Vault. O CLI usa token pessoal fixo do `.env`, sem relação com o 
 4. **Decisão não óbvia**: registre em `specs/decisions/` (ADR numerado, kebab-case).
 5. **Multiagente**: `specs/agents/README.md` define 4 agentes de domínio + 3 de papel
    técnico (`backend`/`ux_ui`/`devops_cloud`) + orquestrador; executáveis em `.claude/agents/*.md`.
+6. **Backlog/produto**: o agente **Iago** (`.claude/agents/iago.md`, projeto em
+   `projects/vertice/`) entrevista e gera o Product Brief que origina o backlog
+   (`/descoberta-do-produto vertice`). Ele não edita specs nem código (ADR-0027).
 
 ## Estrutura das specs
 
@@ -32,7 +35,7 @@ Convenções, ciclo de vida e limites de tamanho: `specs/README.md`. Idioma das 
 
 ## Não quebre (invariantes críticas)
 
-- A Sidebar é **sempre escura** (`--sidebar-bg`/`--sidebar-fg`) — o logo é marca em traço claro.
+- A Sidebar é **sempre escura** (`--ds-nav`/`--ds-nav-fg`) em todas as rotas (ADR-0038); o logo fica no Topbar.
 - `quiz_id` (classic Quiz) ≠ `is_quiz_assignment` (New Quizzes — não importável por esta API).
 - Chaves de IA e token do Canvas são **write-only** (Vault); nunca em texto plano no browser.
 - Validação de questões é **duas camadas**: estrutural (bloqueante) × schema (avisos, nunca bloqueia).

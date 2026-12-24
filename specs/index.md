@@ -20,6 +20,7 @@ Legenda: `canvas` · `ai` · `data` · `frontend` (domínios de produto) · `bac
 | [validation-model.md](platform/validation-model.md) | data | implemented | Validação em duas camadas (estrutural × schema) |
 | [api-routes.md](platform/api-routes.md) | backend | implemented | Mapa das rotas `src/app/api/**`, runtime de servidor e CLI |
 | [design-system.md](platform/design-system.md) | ux | implemented | Tokens CSS, tema (3 estados) e primitivas de componente |
+| [design-system-bento.md](platform/design-system-bento.md) | ux | implemented | Composição Bento de Cursos e Mensagens sobre os tokens globais |
 | [deployment-and-infra.md](platform/deployment-and-infra.md) | devops | implemented | Supabase self-hosted, containers, env e deploy |
 
 ## Contracts (interfaces)
@@ -29,6 +30,7 @@ Legenda: `canvas` · `ai` · `data` · `frontend` (domínios de produto) · `bac
 | [canvas-api.md](contracts/canvas-api.md) | canvas | implemented | Endpoints Canvas usados, `include[]` e gotchas |
 | [ai-adapter-contract.md](contracts/ai-adapter-contract.md) | ai | implemented | Contrato dos drivers de IA (openai/gemini/claude/zai/deepseek) |
 | [quiz-schema.md](contracts/quiz-schema.md) | data | implemented | `quiz.schema.json` + mapeamento `toCanvasPayload` |
+| [ui-preferences-schema.md](contracts/ui-preferences-schema.md) | data | implemented | Colunas de `ui_preferences`, Vault e RPCs de tokens/chaves |
 | [supabase-schema.md](contracts/supabase-schema.md) | data | implemented | Tabelas, RLS, RPCs SECURITY DEFINER, Vault, publicação Realtime |
 
 ## Capabilities (funcionalidades)
@@ -38,8 +40,11 @@ Legenda: `canvas` · `ai` · `data` · `frontend` (domínios de produto) · `bac
 | [dashboard-shell.md](capabilities/dashboard-shell.md) | frontend | implemented | Sidebar, Topbar, tema, mobile e instalação PWA |
 | [login-and-landing.md](capabilities/login-and-landing.md) | frontend | implemented | Tela de login × capa; `/sobre` como página institucional |
 | [dashboard.md](capabilities/dashboard.md) | frontend | implemented | Home = painel de widgets (stats, tarefas, atalhos, calendário, pendências) |
-| [course-browser.md](capabilities/course-browser.md) | canvas | implemented | Cursos favoritos, filtro por papel (dropdown), pendências, status |
-| [course-roles.md](capabilities/course-roles.md) | canvas | implemented | Papel só na visão do curso: selo com ícone do papel no Topbar em `/courses/[id]` ou curso expandido em `/courses` |
+| [course-browser.md](capabilities/course-browser.md) | canvas | implemented | Visão Professor: cursos de docente, favoritos, pendências, status |
+| [course-roles.md](capabilities/course-roles.md) | canvas | implemented | Visão Professor/Aluno do Canvas Tools: switch no Topbar (dois papéis) ou selo cravado (um papel) |
+| [student-course-overview.md](capabilities/student-course-overview.md) | canvas | implemented | `/courses` na visão Aluno: resumo, notas, mensagens, arquivos e painel por seção |
+| [student-course-views.md](capabilities/student-course-views.md) | canvas | implemented | Cartões e mapa semanal dos cursos do aluno, selo Teórico/Lab e cor do workspace |
+| [student-missed-assignments.md](capabilities/student-missed-assignments.md) | canvas | implemented | Marcar atividade vencida como não entregue (nota 0) e onde isso fica salvo |
 | [pendencias.md](capabilities/pendencias.md) | canvas | implemented | Pendências: a corrigir (professor) e a fazer (aluno) |
 | [course-workspace.md](capabilities/course-workspace.md) | canvas | implemented | Página do curso + `CourseWorkspaceTabs` (notas/atividades/mensagens/alunos/arquivos) |
 | [course-grades.md](capabilities/course-grades.md) | canvas | implemented | Aba Notas (professor): consolidação da turma, análise individual e PDF |
@@ -58,6 +63,9 @@ Legenda: `canvas` · `ai` · `data` · `frontend` (domínios de produto) · `bac
 | [google-connection.md](capabilities/google-connection.md) | frontend | implemented | Conexão Google (token no navegador; Drive sync removido) |
 | [tasks.md](capabilities/tasks.md) | data | implemented | Tarefas (Kanban/Eisenhower/Tabela), projetos e export/import |
 | [messages.md](capabilities/messages.md) | canvas | implemented | Mensagens do Canvas (inbox, resposta, IA) |
+| [messages-inbox-tools.md](capabilities/messages-inbox-tools.md) | canvas | implemented | Busca, filtros, lida/não lida, lote, "Aguardando sua resposta" e contador |
+| [messages-starred-archived.md](capabilities/messages-starred-archived.md) | canvas | implemented | Favoritar conversas, seções Favoritadas e Arquivadas, desarquivar sem marcar como lida |
+| [messages-ai-assist.md](capabilities/messages-ai-assist.md) | canvas | implemented | Mensagem → tarefa, atividade citada, quem não entregou, modelos, rascunho, resumo e triagem por IA |
 | [message-window.md](capabilities/message-window.md) | canvas | implemented | Abrir uma conversa em outra janela, liberando a principal |
 | [workspaces.md](capabilities/workspaces.md) | data | implemented | Ambientes (workspaces) e escopo ativo |
 | [course-notes.md](capabilities/course-notes.md) | data | implemented | Anotações Markdown por curso |

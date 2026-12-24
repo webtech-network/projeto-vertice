@@ -20,14 +20,20 @@ export async function GET(request) {
   // limita a 3 páginas (até 300 conversas mais recentes) para não paginar
   // anos de histórico a cada abertura de /mensagens.
   const inboxMeta = {};
+  const favoritesMeta = {};
   const allResultPromise = listConversations(client, { maxPages: INBOX_MAX_PAGES, meta: inboxMeta }).then(
     (value) => ({ status: 'fulfilled', value }),
     (reason) => ({ status: 'rejected', reason }),
   );
 
-  const { courses: rawCourses } = await cachedCanvasRead(user.id, 'userCourses', () =>
-    listUserCoursesDetailed(client),
-  );
+  let rawCourses;
+  try {
+    ({ courses: rawCourses } = await cachedCanvasRead(user.id, 'userCourses', () =>
+      listUserCoursesDetailed(client),
+    ));
+  } catch {
+    return NextResponse.json({ error: 'Falha ao carregar cursos do Canvas.' }, { status: 502 });
+  }
   // Favorite AND published — an unpublished favorite course has no real
   // conversations worth surfacing here and would just be dead weight in the
   // context selector (see mensagens/page.jsx's note under the page title).
@@ -38,7 +44,13 @@ export async function GET(request) {
 
   const [favoritesResult, allResult] = await Promise.all([
     favoriteCourses.length > 0
-      ? listConversations(client, { filter: favoriteCourses.map((c) => `course_${c.id}`) }).then(
+      ? listConversations(client, {
+          filter: favoriteCourses.map((c) => `course_${c.id}`),
+          // Mesmo teto da busca geral: paginar anos de histórico dos favoritos
+          // deixava a abertura de Mensagens lenta; o excedente vira `truncated`.
+          maxPages: INBOX_MAX_PAGES,
+          meta: favoritesMeta,
+        }).then(
           (value) => ({ status: 'fulfilled', value }),
           (reason) => ({ status: 'rejected', reason }),
         )
@@ -73,7 +85,9 @@ export async function GET(request) {
 
   // Se a busca geral atingiu o teto de páginas, pode haver conversas mais
   // antigas não carregadas — sinaliza para a UI avisar em vez de truncar em silêncio.
-  const truncated = allResult.status === 'fulfilled' && inboxMeta.hasMore === true;
+  const truncated =
+    (allResult.status === 'fulfilled' && inboxMeta.hasMore === true) ||
+    (favoritesResult.status === 'fulfilled' && favoritesMeta.hasMore === true);
 
   return NextResponse.json({ courses: favoriteCourses, conversations, loadError, truncated });
 }

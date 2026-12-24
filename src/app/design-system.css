@@ -1,0 +1,3820 @@
+/* ==========================================================================
+   Telas de Cursos e Mensagens — specs/platform/design-system-bento.md · ADR-0038
+   --------------------------------------------------------------------------
+   Cores vêm de theme-tokens.css; tipografia e espaço, de foundation-tokens.css.
+   Este arquivo não define cor, fonte nem estilo do shell: só a composição
+   destas telas, válida nas três paletas e nos dois modos.
+   ========================================================================== */
+
+:root {
+  --ds-target: 44px;
+  --ds-motion-fast: 140ms;
+}
+
+.ds-bento {
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-bento .ds-eyebrow {
+  font: var(--ds-font-weight-medium) var(--ds-font-size-xxs) / var(--ds-line-height-ui)
+    var(--ds-font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* ---- Composição ---------------------------------------------------------- */
+
+/* A página deixa de ser um card único: os blocos (hero, tabelas, grupos,
+   painéis) é que são cards brancos sobre o creme — composição Bento. */
+.ds-bento .page {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+.ds-bento .course-browser,
+.ds-bento .message-browser {
+  margin-top: 0;
+}
+
+/* Abertura (PageHero.jsx): mesma faixa e mesmo motivo do Dashboard
+   (.bento-dashboard-hero, em dashboard-bento.css), de borda a borda. */
+.ds-bento .ds-hero {
+  position: relative;
+  /* Acima do conteúdo seguinte, para os popovers das ações. */
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ds-space-m) var(--ds-space-lg);
+  min-height: 8.5rem;
+  isolation: isolate;
+  margin: 0 calc(-1 * var(--page-gutter)) var(--ds-space-lg);
+  padding: var(--ds-space-lg) var(--page-gutter);
+  background: var(--ds-hero);
+  color: var(--ds-hero-fg);
+}
+.ds-hero-text {
+  min-width: 0;
+  flex: 1 1 18rem;
+}
+.ds-bento .ds-hero .ds-eyebrow {
+  display: block;
+  color: var(--ds-hero-fg-soft);
+}
+.ds-bento .ds-hero h1 {
+  margin: var(--ds-space-xxs) 0 0;
+  color: var(--ds-hero-fg);
+  overflow-wrap: anywhere;
+}
+.ds-hero-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ds-space-xs);
+}
+.ds-hero .info-hint-trigger {
+  width: var(--ds-target);
+  height: var(--ds-target);
+  color: var(--ds-hero-fg);
+}
+.ds-hero .info-hint-trigger:hover {
+  background: color-mix(in srgb, var(--ds-hero-fg) 12%, transparent);
+  color: var(--ds-hero-fg);
+}
+.ds-hero .info-hint-trigger:focus-visible {
+  outline-color: var(--ds-focus-on-hero);
+}
+
+/* Uma ação primária por contexto: a ação de cada linha (ex.: Responder)
+   não compete com "Nova mensagem" e vira secundária. */
+.ds-bento .data-table .btn-primary {
+  background: transparent;
+  border-color: var(--ds-control-border);
+  color: var(--ds-secondary);
+  box-shadow: none;
+}
+.ds-bento .data-table .btn-primary:hover:not(:disabled) {
+  background: var(--ds-selected-bg);
+  color: var(--ds-selected-fg);
+}
+
+/* ---- Mensagens ----------------------------------------------------------- */
+
+/* Cada grupo (curso, Mensagens diretas, favoritadas, arquivadas) é um card. */
+.ds-bento .message-group {
+  margin: var(--ds-space-m) 0;
+  background: var(--ds-surface);
+  border-color: var(--ds-divider);
+}
+.ds-bento .message-group-header {
+  min-height: var(--ds-target);
+  padding: var(--ds-space-sm) var(--ds-space-m);
+  background: var(--ds-surface);
+}
+.ds-bento .message-group-header:hover {
+  background: color-mix(in srgb, var(--ds-surface-support) 45%, var(--ds-surface));
+}
+.ds-bento .message-group-toggle {
+  font-family: var(--ds-font-serif);
+  font-weight: 400;
+  font-size: var(--ds-font-size-lg);
+  line-height: 24px;
+}
+.ds-bento .message-group-body .data-table {
+  border-top-color: var(--ds-divider);
+}
+.ds-bento .message-detail-row td {
+  background: var(--ds-page);
+}
+
+/* Não lida = título em peso maior (+ texto sr-only no JSX); lidas em 400. */
+.ds-bento .subject-toggle-btn {
+  font-weight: 400;
+}
+.ds-bento tr.is-unread .subject-toggle-btn {
+  font-weight: 600;
+  color: var(--ds-text);
+}
+.ds-bento .thread-message-date {
+  font-size: var(--ds-font-size-xxs);
+  color: var(--ds-text-soft);
+}
+.ds-bento .compose-message {
+  border-radius: var(--ds-radius);
+}
+
+/* ---- Movimento ----------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-bento *,
+  .ds-bento *::before,
+  .ds-bento *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* ==========================================================================
+   Cursos na visão do aluno — StudentCourseOverview.jsx
+   (specs/capabilities/student-course-overview.md)
+   ========================================================================== */
+
+.ds-bento .so {
+  --so-late: var(--ds-error);
+  --so-soon: var(--ds-warning);
+  --so-open: var(--ds-info);
+  --so-done: var(--ds-success);
+  --so-weekend: color-mix(in srgb, var(--ds-text) 7%, transparent);
+  --so-today: color-mix(in srgb, var(--ds-focus) 20%, transparent);
+  --so-today-line: var(--ds-focus);
+  --so-inplay: var(--ds-focus);
+  --so-map-cols: minmax(200px, 1.2fr) minmax(330px, 2.1fr) minmax(160px, 1fr) minmax(120px, 0.85fr)
+    minmax(120px, 0.85fr) minmax(112px, 0.7fr);
+}
+.ds-bento .so.is-split {
+  display: grid;
+  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  gap: var(--ds-space-lg);
+  align-items: start;
+}
+.ds-bento .so.is-split.is-enlarged {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ds-bento .so.is-split.is-enlarged .so-overview {
+  display: none;
+}
+
+.ds-bento .so-summary {
+  margin: 0 0 var(--ds-space-m);
+  color: var(--ds-text-soft);
+  font-size: var(--ds-font-size-m);
+}
+
+/* Comece por aqui: faixa petróleo com as 3 entregas mais urgentes. */
+.ds-bento .so-first {
+  display: grid;
+  grid-template-columns: auto repeat(3, minmax(0, 1fr));
+  margin-bottom: var(--ds-space-m);
+  border: 1px solid var(--ds-nav-divider);
+  border-radius: var(--ds-radius);
+  background: var(--ds-nav);
+  color: var(--ds-nav-fg);
+  overflow: hidden;
+  --so-late: color-mix(in srgb, var(--ds-error) 45%, var(--ds-nav-fg));
+  --so-soon: color-mix(in srgb, var(--ds-warning) 45%, var(--ds-nav-fg));
+  --so-open: color-mix(in srgb, var(--ds-info) 45%, var(--ds-nav-fg));
+}
+.ds-bento .so-first-title {
+  margin: 0;
+  padding: var(--ds-space-m) var(--ds-space-lg);
+  align-self: center;
+  color: var(--ds-nav-fg);
+  font-size: var(--ds-font-size-xl);
+  line-height: 1.2;
+}
+.ds-bento .so-first-item {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-sm);
+  min-width: 0;
+  padding: var(--ds-space-sm) var(--ds-space-m);
+  border: 0;
+  border-left: 1px solid var(--ds-nav-divider);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ds-bento .so-first-item:hover {
+  background: var(--ds-nav-hover);
+}
+.ds-bento .so-first-item:focus-visible {
+  outline-color: var(--ds-focus-on-nav);
+  outline-offset: -3px;
+}
+.ds-bento .so-first-item .so-dot {
+  margin-inline: calc((34px - var(--t)) / 2);
+}
+.ds-bento .so-first-text {
+  display: grid;
+  min-width: 0;
+}
+.ds-bento .so-first-text b {
+  font-size: var(--ds-font-size-sm);
+  font-weight: 600;
+}
+.ds-bento .so-first-text strong {
+  font-size: var(--ds-font-size-m);
+  font-weight: 600;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ds-bento .so-first-text small {
+  color: var(--ds-nav-fg);
+  font-size: var(--ds-font-size-sm);
+}
+.ds-bento .so-first-text b.is-atrasada { color: var(--so-late); }
+.ds-bento .so-first-text b.is-urgente { color: var(--so-soon); }
+.ds-bento .so-first-text b.is-aberta { color: var(--so-open); }
+
+/* Tudo em dia (sem entregas na janela) */
+.ds-bento .so-first.is-clear {
+  grid-template-columns: auto minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
+}
+.ds-bento .so-clear-main {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-sm);
+  padding: var(--ds-space-sm) var(--ds-space-m);
+  border-left: 1px solid var(--ds-nav-divider);
+}
+.ds-bento .so-clear-check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--ds-focus-on-nav);
+  color: var(--ds-nav);
+}
+.ds-bento .so-first-item.is-static {
+  cursor: default;
+}
+.ds-bento .so-first-item.is-static:hover {
+  background: transparent;
+}
+
+/* Controles */
+.ds-bento .so-controls {
+  margin: 0 0 var(--ds-space-m);
+}
+.ds-bento .so-search {
+  position: relative;
+  /* 40% da linha (era a linha toda); ordenação e Mapa | Cartões vão para a direita. */
+  flex: 0 1 40%;
+  min-width: min(100%, 240px);
+  display: flex;
+  min-width: 0;
+}
+.ds-bento .so-search svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ds-text-soft);
+  pointer-events: none;
+}
+.ds-bento .so-search .search-input {
+  padding-left: 36px;
+}
+.ds-bento .so-order {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-xs);
+  margin: 0;
+}
+/* Busca, ordenação e Mapa | Cartões na mesma altura e na mesma linha de base. */
+.ds-bento .so-controls {
+  align-items: center;
+  gap: var(--ds-space-m) var(--ds-space-lg);
+}
+/* Telas largas: os controles usam as mesmas colunas do mapa, para alinhar
+   com ele — busca nas duas primeiras (cerca de 40% da linha), ordenação a
+   partir da coluna Notas e Mapa | Cartões centralizado sobre Anotações. */
+@media (min-width: 1240px) {
+  .ds-bento .so-controls {
+    display: grid;
+    /* Mesmas colunas do mapa; a última nunca fica mais estreita que o
+       Mapa | Cartões, para ele não ser cortado. */
+    grid-template-columns:
+      minmax(200px, 1.2fr) minmax(330px, 2.1fr) minmax(160px, 1fr) minmax(120px, 0.85fr)
+      minmax(120px, 0.85fr) minmax(max-content, 0.7fr);
+    column-gap: 0;
+  }
+  .ds-bento .so-controls .so-search {
+    grid-column: 1 / 3;
+    width: 82%;
+  }
+  .ds-bento .so-controls .so-order {
+    grid-column: 3 / 6;
+    justify-self: start;
+    margin-left: calc(-1 * var(--ds-space-sm));
+  }
+  .ds-bento .so-controls .segmented {
+    grid-column: 6;
+    justify-self: center;
+    width: max-content;
+  }
+}
+.ds-bento .so-controls .search-input,
+.ds-bento .so-controls .so-order select,
+.ds-bento .so-controls .segmented {
+  box-sizing: border-box;
+  height: var(--ds-target);
+  margin: 0;
+}
+.ds-bento .so-controls .so-order select {
+  padding-block: 0;
+}
+.ds-bento .so-controls .segmented {
+  align-items: stretch;
+}
+.ds-bento .so-controls .segmented-btn {
+  padding-block: 0;
+}
+
+/* Círculos (entregas) */
+.ds-bento .so-dot {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--t, 13px);
+  height: var(--t, 13px);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--so-open);
+  color: var(--so-done);
+}
+.ds-bento .so-dot.is-atrasada { background: var(--so-late); }
+.ds-bento .so-dot.is-urgente { background: var(--so-soon); }
+.ds-bento .so-dot.is-entregue {
+  background: var(--ds-success-bg);
+  box-shadow: inset 0 0 0 1.5px var(--so-done);
+}
+.ds-bento .so-dot.is-nota {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--ds-divider);
+}
+
+/* Quadro (mapa / cartões) */
+.ds-bento .so-board {
+  margin-bottom: var(--ds-space-m);
+  border: 1px solid var(--ds-divider);
+  border-radius: var(--ds-radius);
+  background: var(--ds-surface);
+}
+.ds-bento .so-board ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ds-bento .so-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: var(--ds-space-m);
+  padding: var(--ds-space-m) !important;
+  align-items: start;
+}
+.ds-bento .so-board:has(.so-cards) {
+  border: 0;
+  background: transparent;
+}
+.ds-bento .so-board:has(.so-cards) .so-cards {
+  padding: 0 !important;
+}
+
+.ds-bento .so-map-head,
+.ds-bento .so-map-row {
+  display: grid;
+  grid-template-columns: var(--so-map-cols);
+}
+.ds-bento .so-map-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  border-bottom: 1px solid var(--ds-divider);
+  border-radius: var(--ds-radius) var(--ds-radius) 0 0;
+  background: var(--ds-surface-support);
+  color: var(--ds-text-soft);
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-font-size-xxs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ds-bento .so-map-head > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--ds-space-xs) var(--ds-space-sm);
+}
+.ds-bento .so-map-row + .so-map-row {
+  border-top: 1px solid var(--ds-divider);
+}
+
+.ds-bento .so-course {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-xs);
+  min-width: 0;
+  padding: var(--ds-space-sm);
+}
+.ds-bento .so-course-name {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ds-text);
+  font: inherit;
+  font-weight: 600;
+  font-size: var(--ds-font-size-m);
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.ds-bento .so-course-name:hover {
+  color: var(--ds-link);
+  text-decoration: underline;
+}
+.ds-bento .so-badge {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--ds-radius);
+  background: color-mix(in srgb, var(--so-hue) 24%, var(--ds-surface));
+  color: color-mix(in srgb, var(--so-hue) 55%, var(--ds-text));
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-font-size-sm);
+  font-weight: 500;
+}
+.ds-bento .so-hue-0 { --so-hue: var(--ds-data-series-1); }
+.ds-bento .so-hue-1 { --so-hue: var(--ds-data-series-2); }
+.ds-bento .so-hue-2 { --so-hue: var(--ds-data-series-3); }
+.ds-bento .so-hue-3 { --so-hue: var(--ds-data-series-6); }
+.ds-bento .so-hue-4 { --so-hue: var(--ds-data-series-7); }
+.ds-bento .so-hue-5 { --so-hue: var(--ds-data-series-5); }
+.ds-bento .so-star {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--ds-radius);
+  background: none;
+  color: var(--ds-text-soft);
+  cursor: pointer;
+}
+.ds-bento .so-star.is-on {
+  color: var(--ds-warning);
+}
+.ds-bento .so-star:hover {
+  background: var(--ds-surface-support);
+}
+
+/* Linha do tempo */
+.ds-bento .so-days,
+.ds-bento .so-track {
+  display: grid;
+  grid-template-columns: 1.35fr repeat(14, minmax(0, 1fr));
+}
+.ds-bento .so-map-head .so-days {
+  padding: 0;
+  align-items: end;
+  border-inline: 1px solid transparent;
+}
+.ds-bento .so-days {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-font-size-xs);
+  text-align: center;
+  color: var(--ds-text-soft);
+}
+.ds-bento .so-days span {
+  display: grid;
+  padding: 4px 0;
+}
+.ds-bento .so-days small {
+  font-size: var(--ds-font-size-xxs);
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+.ds-bento .so-days .is-before {
+  font-size: var(--ds-font-size-xxs);
+  align-self: end;
+  text-transform: uppercase;
+}
+.ds-bento .so-days .is-today {
+  color: var(--ds-text);
+  font-weight: 600;
+}
+.ds-bento .so-track-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-inline: 1px solid var(--ds-divider);
+}
+.ds-bento .so-track {
+  position: relative;
+  min-height: 42px;
+}
+/* A linha do tempo fica com o espaço que a célula da próxima entrega cede:
+   essa célula recebe 85% da sobra da linha (15% menor) ou 50% quando não há
+   nenhuma entrega prevista. */
+.ds-bento .so-map-row .so-track {
+  flex: 0.15 1 42px;
+}
+.ds-bento .so-map-row .so-track-cell:has(.so-cell.is-none) .so-track {
+  flex-grow: 1;
+}
+.ds-bento .so-track.is-blank {
+  display: block;
+}
+.ds-bento .so-day {
+  grid-row: 1;
+  height: 100%;
+}
+.ds-bento .so-day.is-weekend {
+  background: var(--so-weekend);
+}
+.ds-bento .so-day.is-today {
+  background: var(--so-today);
+  box-shadow: inset 1px 0 0 var(--so-today-line), inset -1px 0 0 var(--so-today-line);
+}
+.ds-bento .so-day.is-before {
+  border-right: 1px dashed var(--ds-divider);
+}
+.ds-bento .so-track .so-dot {
+  grid-row: 1;
+  justify-self: center;
+  align-self: center;
+  z-index: 1;
+  cursor: pointer;
+  transition: transform var(--ds-motion-fast) ease;
+}
+.ds-bento .so-track .so-dot:hover {
+  transform: scale(1.15);
+}
+
+/* Células de seção */
+.ds-bento .so-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--ds-space-xs) var(--ds-space-sm);
+  border: 0;
+  background: none;
+  color: var(--ds-text);
+  font: inherit;
+  font-size: var(--ds-font-size-sm);
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+.ds-bento .so-cell:hover {
+  background: color-mix(in srgb, var(--ds-surface-support) 55%, transparent);
+}
+.ds-bento .so-cell:focus-visible {
+  outline-offset: -3px;
+}
+.ds-bento .so-cell-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.ds-bento .so-cell-text.is-strong {
+  font-family: var(--ds-font-mono);
+  font-weight: 500;
+}
+.ds-bento .so-cell-text.is-unread {
+  font-weight: 600;
+}
+.ds-bento .so-cell-text b {
+  font-weight: 600;
+}
+.ds-bento .so-cell-text b.is-atrasada { color: var(--so-late); }
+.ds-bento .so-cell-text b.is-urgente { color: var(--so-soon); }
+.ds-bento .so-cell-sub {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ds-text-soft);
+  font-size: var(--ds-font-size-sm);
+}
+.ds-bento .so-cell-sub.is-risk {
+  color: var(--ds-warning);
+  font-weight: 600;
+}
+.ds-bento .so-cell.is-empty .so-cell-text {
+  color: var(--ds-text-soft);
+}
+.ds-bento .so-cell.is-failed .so-cell-text {
+  color: var(--ds-error);
+  font-weight: 600;
+}
+/* Mapa: Notas, Mensagens, Arquivos e Anotações centralizados na própria
+   célula (a próxima entrega, sob a linha do tempo, continua à esquerda). */
+.ds-bento .so-map-row > .so-cell {
+  align-items: center;
+  text-align: center;
+}
+.ds-bento .so-map-row > .so-cell .so-bar {
+  align-self: stretch;
+}
+.ds-bento .so-map-row > .so-cell .so-cell-sub {
+  justify-content: center;
+}
+.ds-bento .so-map-head > span:nth-child(n + 3) {
+  justify-content: center;
+}
+/* Notas fica alinhada à esquerda (número, barra e frase em coluna). */
+.ds-bento .so-map-row > .so-cell.is-notas {
+  align-items: stretch;
+  text-align: left;
+}
+.ds-bento .so-map-row > .so-cell.is-notas .so-cell-sub {
+  justify-content: flex-start;
+}
+.ds-bento .so-map-head > span:nth-child(3) {
+  justify-content: flex-start;
+}
+.ds-bento .so-map-row .so-cell.is-atividades {
+  flex: 0.85 1 0;
+  padding-top: 4px;
+  border-top: 1px solid var(--ds-divider);
+}
+.ds-bento .so-map-row .so-cell.is-atividades .so-cell-text {
+  -webkit-line-clamp: 1;
+}
+.ds-bento .so-map-row .so-cell.is-atividades.is-none {
+  flex-grow: 1;
+  align-items: center;
+  padding-top: var(--ds-space-xs);
+  text-align: center;
+}
+
+/* Barra de pontos: ganhos | em jogo | perdidos, marca de 60% */
+.ds-bento .so-bar {
+  position: relative;
+  display: flex;
+  height: 9px;
+  margin: 4px 0 3px;
+  border-radius: 999px;
+  background: var(--ds-surface-support);
+  box-shadow: inset 0 0 0 1px var(--ds-divider);
+}
+.ds-bento .so-bar i {
+  height: 100%;
+}
+.ds-bento .so-bar i:first-child {
+  border-radius: 999px 0 0 999px;
+}
+.ds-bento .so-bar .is-gained,
+.ds-bento .so-swatch.is-gained { background: var(--ds-text); }
+.ds-bento .so-bar .is-inplay,
+.ds-bento .so-swatch.is-inplay { background: var(--so-inplay); }
+.ds-bento .so-bar .is-lost,
+.ds-bento .so-swatch.is-lost {
+  background: repeating-linear-gradient(-45deg, var(--ds-error-bg) 0 2px, color-mix(in srgb, var(--ds-error) 75%, transparent) 2px 5px);
+}
+.ds-bento .so-bar em {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ds-text);
+  box-shadow: 0 0 0 1.5px var(--ds-surface);
+}
+
+/* Cartões */
+.ds-bento .so-card {
+  border: 1px solid var(--ds-divider);
+  border-radius: var(--ds-radius);
+  background: var(--ds-surface);
+  overflow: hidden;
+}
+.ds-bento .so-card-track {
+  border-top: 1px solid var(--ds-divider);
+}
+.ds-bento .so-card .so-cell {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  gap: 1px var(--ds-space-sm);
+  width: 100%;
+  min-height: 48px;
+  align-content: center;
+  border-top: 1px solid var(--ds-divider);
+}
+.ds-bento .so-card .so-cell > :not(.so-cell-title) {
+  grid-column: 2;
+}
+/* Cartões: estados vazios ("Nenhuma mensagem", "Nenhuma entrega prevista",
+   "Escrever"…) centralizados no espaço ao lado do nome da seção, também na
+   altura — ali o nome ocupa só uma linha da grade (nas outras, 3 linhas, o
+   que empurrava o texto para cima). */
+.ds-bento .so-card .so-cell:is(.is-empty, .is-none) {
+  justify-items: center;
+  align-items: center;
+  text-align: center;
+}
+.ds-bento .so-card .so-cell:is(.is-empty, .is-none) .so-cell-title {
+  justify-self: start;
+}
+.ds-bento .so-cell-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  grid-row: 1 / span 3;
+  color: var(--ds-text-soft);
+  white-space: nowrap;
+}
+.ds-bento .so-card .so-cell:is(.is-empty, .is-none) .so-cell-title {
+  grid-row: 1;
+}
+.ds-bento .so-card .so-cell-text {
+  -webkit-line-clamp: 1;
+}
+
+/* Outros cursos, vazio, legenda */
+.ds-bento .so-others {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--ds-target);
+  margin-bottom: var(--ds-space-xs);
+  padding: 0 var(--ds-space-xs);
+  border: 0;
+  border-radius: var(--ds-radius);
+  background: none;
+  color: var(--ds-secondary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ds-bento .so-others:hover {
+  background: var(--ds-surface-support);
+}
+.ds-bento .so-empty {
+  padding: var(--ds-space-lg);
+  border: 1px dashed var(--ds-divider);
+  border-radius: var(--ds-radius);
+  text-align: center;
+}
+.ds-bento .so-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-xs) var(--ds-space-m);
+  margin: 0 0 var(--ds-space-m);
+  padding: 0;
+  list-style: none;
+  color: var(--ds-text-soft);
+  font-size: var(--ds-font-size-sm);
+}
+.ds-bento .so-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ds-bento .so-legend li.is-sep {
+  padding-left: var(--ds-space-m);
+  border-left: 1px solid var(--ds-divider);
+}
+.ds-bento .so-legend .so-dot {
+  --t: 11px;
+}
+.ds-bento .so-swatch {
+  display: inline-block;
+  width: 16px;
+  height: 9px;
+  border-radius: 2px;
+}
+.ds-bento .so-swatch.is-cut {
+  width: 2px;
+  height: 14px;
+  background: var(--ds-text);
+}
+
+/* Lista compacta (com o painel aberto) */
+.ds-bento .so-compact-list {
+  position: sticky;
+  top: var(--ds-space-m);
+  max-height: calc(100vh - 160px);
+  overflow-y: auto;
+}
+.ds-bento .so-compact {
+  padding: var(--ds-space-xs) var(--ds-space-sm);
+}
+.ds-bento .so-compact + .so-compact {
+  border-top: 1px solid var(--ds-divider);
+}
+.ds-bento .so-compact.is-current {
+  background: var(--ds-selected-bg);
+  box-shadow: inset 3px 0 0 var(--ds-selected-fg);
+}
+.ds-bento .so-compact-name {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-sm);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ds-text);
+  font: inherit;
+  font-weight: 600;
+  font-size: var(--ds-font-size-m);
+  text-align: left;
+  cursor: pointer;
+}
+.ds-bento .so-compact-name > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+.ds-bento .so-compact-name small {
+  overflow: hidden;
+  color: var(--ds-text-soft);
+  font-size: var(--ds-font-size-sm);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ds-bento .so-compact-shortcuts {
+  display: flex;
+  gap: 2px;
+  margin: var(--ds-space-xxs) 0 0 46px;
+}
+.ds-bento .so-compact-shortcuts button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--ds-radius);
+  background: none;
+  color: var(--ds-text-soft);
+  cursor: pointer;
+}
+.ds-bento .so-compact-shortcuts button:hover {
+  background: var(--ds-surface-support);
+  color: var(--ds-text);
+}
+.ds-bento .so-compact-shortcuts button.is-on {
+  background: var(--ds-selected-bg);
+  color: var(--ds-selected-fg);
+  box-shadow: inset 0 -2px 0 var(--ds-selected-fg);
+}
+.ds-bento .so-flag {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--ds-error);
+  color: var(--ds-danger-fg);
+  font-size: var(--ds-font-size-xxs);
+  line-height: 14px;
+}
+
+/* Painel do curso */
+.ds-bento .so-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--ds-divider);
+  border-radius: var(--ds-radius);
+  background: var(--ds-surface);
+}
+.ds-bento .so-panel.is-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  border: 0;
+  border-radius: 0;
+  overflow-y: auto;
+}
+.ds-bento .so-panel-head {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-sm);
+  flex-wrap: wrap;
+  padding: var(--ds-space-sm) var(--ds-space-m);
+  border-bottom: 1px solid var(--ds-divider);
+}
+.ds-bento .so-panel-name {
+  flex: 1;
+  min-width: 0;
+}
+.ds-bento .so-panel-name h2 {
+  margin: 0;
+  font-size: var(--ds-font-size-xxl);
+  line-height: 28px;
+  overflow-wrap: anywhere;
+}
+.ds-bento .so-panel-name h2:focus {
+  outline: none;
+}
+.ds-bento .so-panel-name small {
+  color: var(--ds-text-soft);
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-font-size-xxs);
+  letter-spacing: 0.06em;
+}
+.ds-bento .so-panel-actions {
+  display: flex;
+  gap: var(--ds-space-xxs);
+}
+.ds-bento .so-panel-body {
+  padding: var(--ds-space-m);
+  min-width: 0;
+}
+
+@media (max-width: 1400px) {
+  .ds-bento .so-badge {
+    width: 34px;
+    height: 34px;
+    font-size: var(--ds-font-size-xs);
+  }
+  .ds-bento .so-course,
+  .ds-bento .so-cell,
+  .ds-bento .so-map-head > span {
+    padding-inline: var(--ds-space-xs);
+  }
+}
+@media (max-width: 960px) {
+  .ds-bento .so-first {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ds-bento .so-first-title br {
+    display: none;
+  }
+  .ds-bento .so-first-title {
+    padding: var(--ds-space-sm) var(--ds-space-m) var(--ds-space-xs);
+  }
+  .ds-bento .so-first.is-clear {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ds-bento .so-first-item,
+  .ds-bento .so-clear-main {
+    border-left: 0;
+    border-top: 1px solid var(--ds-nav-divider);
+  }
+}
+@media (max-width: 640px) {
+  .ds-bento .so-card {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ds-bento .so-card > * {
+    grid-column: 1 / -1;
+  }
+  .ds-bento .so-card .so-cell:is(.is-mensagens, .is-arquivos, .is-anotacoes) {
+    grid-column: auto;
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    padding-inline: 4px;
+  }
+  .ds-bento .so-card .so-cell:is(.is-mensagens, .is-arquivos, .is-anotacoes) > :not(.so-cell-title) {
+    display: none;
+  }
+  .ds-bento .so-card .so-cell:is(.is-arquivos, .is-anotacoes) {
+    border-left: 1px solid var(--ds-divider);
+  }
+  .ds-bento .so-legend li.is-sep {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+/* ==========================================================================
+   Painel de Cursos — escopo isolado (.courses-bento em /courses e /mensagens)
+   ========================================================================== */
+
+/* --cb-* são apelidos locais dos papéis semânticos da paleta ativa. A única cor
+   própria é a do workspace selecionado (--ws-accent, WorkspaceScopeProvider);
+   sem workspace colorido, vale a cor de ação da paleta. */
+.courses-bento {
+  --cb-surface: var(--ds-page);
+  --cb-container-lowest: var(--ds-surface);
+  --cb-container-low: var(--ds-page);
+  --cb-container: var(--ds-surface);
+  --cb-container-high: var(--ds-surface-support);
+  --cb-container-highest: var(--ds-selected-bg);
+  --cb-on-surface: var(--ds-text);
+  --cb-on-surface-variant: var(--ds-text-soft);
+  --cb-outline: var(--ds-control-border);
+  --cb-outline-variant: var(--ds-divider);
+  --cb-lime: var(--ws-accent, var(--ds-action-bg));
+  --cb-on-lime: var(--ws-accent-fg, var(--ds-action-fg));
+  --cb-accent-text: color-mix(in srgb, var(--ws-accent, var(--ds-link)) 45%, var(--ds-text));
+  --cb-lime-strong: color-mix(in srgb, var(--ws-accent, var(--ds-focus)) 55%, var(--ds-text));
+  --cb-success-bg: var(--ds-success-bg);
+  --cb-success-fg: var(--ds-success);
+  --cb-warning: var(--ds-warning);
+  --cb-warning-bg: var(--ds-warning-bg);
+  --cb-warning-fg: var(--ds-warning);
+  --cb-info: var(--ds-info);
+  --cb-info-bg: var(--ds-info-bg);
+  --cb-info-fg: var(--ds-info);
+  --cb-secondary-bg: var(--ds-selected-bg);
+  --cb-secondary-fg: var(--ds-selected-fg);
+  --cb-error: var(--ds-error);
+  --cb-error-bg: var(--ds-error-bg);
+  --cb-error-fg: var(--ds-error);
+
+  --page-gutter: var(--ds-space-xxxl);
+
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+@media (max-width: 1100px) {
+  .courses-bento {
+    --page-gutter: var(--ds-space-lg);
+  }
+}
+@media (max-width: 640px) {
+  .courses-bento {
+    --page-gutter: var(--ds-space-m);
+  }
+}
+.dashboard-content:has(> .courses-bento) {
+  padding: 0;
+}
+
+.dashboard-content:has(> .courses-bento) > .alert {
+  margin: var(--ds-space-m) var(--ds-space-lg) 0;
+}
+
+.courses-bento .page {
+  padding: var(--ds-space-lg) var(--page-gutter) var(--ds-space-xxxl);
+}
+
+.courses-bento .page:has(> .ds-hero:first-child),
+.courses-bento .page:has(> .course-browser > .ds-hero:first-child) {
+  padding-top: 0;
+}
+
+.courses-bento .so,
+.courses-bento .so-overview,
+.courses-bento .course-browser {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Filtros rápidos na abertura */
+.courses-bento .cb-stats-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 14px;
+  border-radius: var(--ds-radius);
+  background: var(--cb-container);
+  border: 1px solid var(--cb-outline-variant);
+}
+
+.courses-bento .ds-hero .cb-stats-pill {
+  background: color-mix(in srgb, var(--ds-hero-fg) 8%, var(--ds-hero));
+  border-color: color-mix(in srgb, var(--ds-hero-fg) 22%, transparent);
+}
+
+.courses-bento .ds-hero .btn-primary {
+  background: var(--ds-action-bg);
+  color: var(--ds-action-fg);
+}
+
+:root[data-palette='essencial'] .courses-bento .ds-hero .btn-primary {
+  background: var(--ds-hero-fg);
+  color: var(--ds-hero);
+}
+
+.courses-bento .cb-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.courses-bento .cb-stat-label {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-font-size-xxs);
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cb-on-surface-variant);
+}
+
+.courses-bento .cb-stat-value {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-font-size-sm);
+  font-weight: 500;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--cb-on-surface);
+}
+
+.courses-bento .cb-stat-value.is-error {
+  color: var(--cb-error);
+}
+
+.courses-bento .cb-stat-value.is-accent {
+  color: var(--cb-accent-text);
+}
+
+.courses-bento .cb-stat-value.is-ok {
+  color: var(--cb-success-fg);
+}
+
+.courses-bento .cb-stat-divider {
+  width: 1px;
+  height: 24px;
+  background: var(--cb-outline-variant);
+}
+
+/* Toolbar: Busca, Ordenar, Mapa | Cartões */
+.courses-bento .so-controls {
+  display: flex !important;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 28px;
+}
+
+@media (min-width: 1024px) {
+  .courses-bento .so-controls {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
+.courses-bento .so-controls .so-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 448px;
+  flex: 1 1 auto;
+}
+
+.courses-bento .so-controls .so-search svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--cb-on-surface-variant);
+  pointer-events: none;
+}
+
+.courses-bento .so-controls .so-search .search-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px 0 38px;
+  border-radius: var(--ds-radius);
+  background: var(--cb-container);
+  border: 1px solid var(--cb-outline-variant);
+  color: var(--cb-on-surface);
+  font-size: var(--ds-font-size-sm);
+  transition: border-color 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.courses-bento .so-controls .so-search .search-input::placeholder {
+  color: var(--cb-on-surface-variant);
+}
+
+.courses-bento .so-controls .so-search .search-input:focus {
+  border-color: var(--cb-lime-strong);
+}
+
+.courses-bento .so-controls .so-search .search-input:focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 2px;
+}
+
+.courses-bento .cb-toolbar-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+@media (min-width: 640px) {
+  .courses-bento .cb-toolbar-right {
+    justify-content: flex-end;
+  }
+}
+
+.courses-bento .so-controls .so-order {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--cb-on-surface-variant);
+  font-size: var(--ds-font-size-xs);
+  font-weight: 500;
+}
+
+.courses-bento .so-controls .so-order select {
+  height: 40px;
+  padding: 0 32px 0 12px;
+  border-radius: var(--ds-radius);
+  background-color: var(--cb-container);
+  border: 1px solid var(--cb-outline-variant);
+  color: var(--cb-on-surface);
+  font-size: var(--ds-font-size-xs);
+  font-weight: 500;
+}
+
+.courses-bento .so-controls .so-order select:focus {
+  border-color: var(--cb-lime-strong);
+}
+
+.courses-bento .so-controls .so-order select:focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 2px;
+}
+
+.courses-bento .so-controls .segmented {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  padding: 4px;
+  border-radius: var(--ds-radius);
+  background: var(--cb-container);
+  border: 1px solid var(--cb-outline-variant);
+  gap: 2px;
+}
+
+.courses-bento .so-controls .segmented-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--ds-radius);
+  background: transparent;
+  color: var(--cb-on-surface-variant);
+  font-size: var(--ds-font-size-xs);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1), color 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.courses-bento .so-controls .segmented-btn:hover {
+  color: var(--cb-on-surface);
+}
+
+.courses-bento .so-controls .segmented-btn.active {
+  background: var(--cb-lime);
+  color: var(--cb-on-lime);
+  box-shadow: inset 0 0 0 1.5px var(--cb-lime-strong);
+  font-weight: 600;
+}
+
+/* Cabeçalho recolhível de "Outros cursos" */
+.courses-bento .so-others {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin: 8px 0 16px;
+  padding: 4px 6px 4px 0;
+  border: 0;
+  border-radius: var(--ds-radius);
+  background: transparent;
+  color: var(--cb-on-surface);
+  font-size: var(--ds-font-size-m);
+  font-weight: 600;
+  letter-spacing: -0.1px;
+  cursor: pointer;
+  transition: color 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.courses-bento .so-others:hover {
+  background: transparent;
+  color: var(--cb-accent-text);
+}
+
+.courses-bento .so-others-chevron {
+  transition: transform 140ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.courses-bento .so-others[aria-expanded='false'] .so-others-chevron {
+  transform: rotate(-90deg);
+}
+
+.courses-bento .cb-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 10px;
+  border-radius: 9999px;
+  background: var(--cb-container-high);
+  color: var(--cb-on-surface-variant);
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-font-size-xxs);
+  font-weight: 500;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Grade Bento fluida ocupando toda a área útil */
+.courses-bento .so-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+  padding: 0 !important;
+  width: 100%;
+}
+
+@media (min-width: 768px) {
+  .courses-bento .so-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1180px) {
+  .courses-bento .so-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1680px) {
+  .courses-bento .so-cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Cartão Bento refinado */
+.courses-bento .cb-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  height: 100%;
+  min-width: 0;
+  padding: 20px;
+  border-radius: var(--ds-radius);
+  background: var(--cb-container);
+  border: 1px solid var(--cb-outline-variant);
+  box-sizing: border-box;
+  transition: border-color 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.courses-bento .cb-card:hover {
+  border-color: var(--cb-outline);
+}
+
+.courses-bento .cb-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+/* Grupo 1: Cabeçalho */
+.courses-bento .cb-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.courses-bento .cb-card-ident {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.courses-bento .cb-initials {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--ds-radius);
+  background: var(--cb-container-high);
+  border: 1px solid var(--cb-outline-variant);
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-font-size-sm);
+  font-weight: 500;
+  color: var(--cb-on-surface);
+}
+
+.courses-bento .cb-initials.is-tone-0 {
+  background: var(--cb-info-bg);
+  color: var(--cb-info-fg);
+}
+
+.courses-bento .cb-initials.is-tone-1 {
+  background: var(--cb-warning-bg);
+  color: var(--cb-warning-fg);
+}
+
+.courses-bento .cb-initials.is-tone-2 {
+  background: var(--cb-success-bg);
+  color: var(--cb-success-fg);
+}
+
+.courses-bento .cb-initials.is-tone-3 {
+  background: var(--cb-secondary-bg);
+  color: var(--cb-secondary-fg);
+}
+
+.courses-bento .cb-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.courses-bento .cb-card-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.courses-bento .cb-ws-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 9999px;
+  background: var(--cb-container-low);
+  border: 1px solid color-mix(in srgb, var(--cb-outline-variant) 75%, transparent);
+  flex: none;
+}
+
+.courses-bento .cb-ws-pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--ws-dot);
+  flex: none;
+}
+
+.courses-bento .cb-course-title {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cb-on-surface);
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-font-size-m);
+  font-weight: 600;
+  line-height: 22px;
+  letter-spacing: -0.1px;
+  text-align: left;
+  text-wrap: balance;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.courses-bento .cb-course-title:hover {
+  color: var(--cb-accent-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.courses-bento .cb-course-meta {
+  margin: 0;
+  font-size: var(--ds-font-size-xs);
+  line-height: 18px;
+  color: var(--cb-on-surface-variant);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.courses-bento .cb-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--ds-radius);
+  background: transparent;
+  color: var(--cb-on-surface-variant);
+  cursor: pointer;
+  transition: color 120ms cubic-bezier(0.2, 0, 0, 1), background-color 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.courses-bento .cb-star:hover {
+  color: var(--cb-accent-text);
+  background: var(--cb-container-high);
+}
+
+.courses-bento .cb-star.is-on {
+  color: var(--cb-accent-text);
+}
+
+/* Grupo 2: Progresso Acadêmico */
+.courses-bento .cb-grade-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--ds-radius);
+}
+
+.courses-bento .cb-grade-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.courses-bento .cb-score-nums {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.courses-bento .cb-score-main {
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-font-size-sm);
+  font-weight: 600;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--cb-on-surface);
+}
+
+.courses-bento .cb-score-sub {
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-font-size-xxs);
+  font-weight: 500;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--cb-on-surface-variant);
+}
+
+.courses-bento .cb-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 9999px;
+  font-size: var(--ds-font-size-xs);
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.courses-bento .cb-pill.is-success {
+  background: var(--cb-success-bg);
+  color: var(--cb-success-fg);
+}
+
+.courses-bento .cb-pill.is-warning {
+  background: var(--cb-warning-bg);
+  color: var(--cb-warning-fg);
+}
+
+.courses-bento .cb-pill.is-error {
+  background: var(--cb-error-bg);
+  color: var(--cb-error-fg);
+}
+
+.courses-bento .cb-pill.is-info {
+  background: var(--cb-info-bg);
+  color: var(--cb-info-fg);
+}
+
+.courses-bento .cb-pill.is-neutral {
+  background: var(--cb-container-high);
+  color: var(--cb-on-surface-variant);
+}
+
+.courses-bento .cb-progress-track {
+  position: relative;
+  height: 8px;
+  width: 100%;
+  border-radius: 9999px;
+  background: var(--cb-container-highest);
+  box-shadow: inset 0 0 0 1px var(--cb-outline-variant);
+}
+
+.courses-bento .cb-progress-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: var(--cb-lime);
+  box-shadow: inset 0 0 0 1px var(--cb-lime-strong);
+  max-width: 100%;
+}
+
+.courses-bento .cb-progress-fill.is-warning {
+  background: var(--cb-warning);
+}
+
+.courses-bento .cb-progress-cut {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2px;
+  height: 14px;
+  background: var(--cb-on-surface);
+  border-radius: 1px;
+}
+
+.courses-bento .cb-grade-delta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-font-size-xxs);
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--cb-on-surface-variant);
+}
+
+.courses-bento .cb-grade-delta .is-above {
+  color: var(--cb-success-fg);
+}
+
+.courses-bento .cb-grade-delta .is-below {
+  color: var(--cb-warning-fg);
+}
+
+/* Grupo 3: Próxima Atividade & Timeline */
+.courses-bento .cb-activity-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--cb-outline-variant) 65%, transparent);
+  border-radius: var(--ds-radius);
+  background: var(--cb-container-lowest);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.courses-bento .cb-activity-box:hover {
+  background: var(--cb-container-low);
+  border-color: var(--cb-outline-variant);
+}
+
+.courses-bento .cb-activity-box.is-idle {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.courses-bento .cb-activity-status-muted {
+  font-size: var(--ds-font-size-xs);
+  line-height: 18px;
+  color: var(--cb-on-surface-variant);
+}
+
+/* Barra compacta de 14 dias dentro do cartão */
+.courses-bento .cb-card-timeline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+}
+
+.courses-bento .cb-card-timeline.is-calm {
+  height: 16px;
+}
+
+.courses-bento .cb-tl-late-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--cb-error);
+  flex: none;
+}
+
+.courses-bento .cb-tl-slot {
+  flex: 1;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--cb-container-highest);
+}
+
+.courses-bento .cb-card-timeline.is-calm .cb-tl-slot {
+  height: 6px;
+}
+
+.courses-bento .cb-tl-slot.is-weekend {
+  background: var(--cb-outline-variant);
+}
+
+.courses-bento .cb-tl-slot.is-today {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--ds-radius);
+  background: var(--cb-success-bg);
+  border: 1.5px solid var(--cb-lime-strong);
+}
+
+.courses-bento .cb-tl-slot.is-urgente {
+  height: 12px;
+  background: var(--cb-warning);
+}
+
+.courses-bento .cb-tl-slot.is-aberta {
+  height: 12px;
+  background: var(--cb-info);
+}
+
+.courses-bento .cb-tl-slot.is-entregue {
+  height: 10px;
+  background: var(--cb-success-fg);
+}
+
+.courses-bento .cb-tl-slot.is-today.is-urgente {
+  height: 16px;
+  background: var(--cb-warning);
+  border-color: var(--cb-warning);
+}
+
+.courses-bento .cb-tl-slot.is-today.is-aberta {
+  height: 16px;
+  background: var(--cb-info);
+  border-color: var(--cb-info);
+}
+
+.courses-bento .cb-tl-slot.is-today.is-entregue {
+  height: 16px;
+  background: var(--cb-success-fg);
+  border-color: var(--cb-success-fg);
+}
+
+/* Legenda do modo Cartões: peças em tamanho fixo (fora da grade flex do cartão) */
+.courses-bento .cb-card-legend .cb-tl-late-dot {
+  width: 11px;
+  height: 11px;
+}
+
+.courses-bento .cb-card-legend .cb-tl-slot {
+  flex: none;
+  width: 16px;
+}
+
+.courses-bento .cb-card-legend .cb-tl-slot.is-today {
+  height: 16px;
+  box-sizing: border-box;
+}
+
+.courses-bento .cb-legend-bar {
+  display: inline-block;
+  width: 22px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--cb-container-highest);
+  box-shadow: inset 0 0 0 1px var(--cb-outline-variant);
+  overflow: hidden;
+}
+
+.courses-bento .cb-legend-bar .cb-progress-fill {
+  display: block;
+  width: 70%;
+}
+
+.courses-bento .cb-legend-cut {
+  display: inline-block;
+  width: 2px;
+  height: 14px;
+  border-radius: 1px;
+  background: var(--cb-on-surface);
+}
+
+/* Visão de Mapa refinada (.courses-bento) — 100% da largura sem estourar */
+.courses-bento .so-board:not(:has(.so-cards)) {
+  width: 100%;
+  border-radius: var(--ds-radius);
+  background: var(--cb-container);
+  border: 1px solid var(--cb-outline-variant);
+  overflow: hidden;
+}
+
+.courses-bento .cb-map-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.courses-bento .cb-map-table thead tr {
+  background: var(--cb-container-low);
+  border-bottom: 1px solid var(--cb-outline-variant);
+}
+
+.courses-bento .cb-map-table th {
+  padding: 10px 8px;
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-font-size-xxs);
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--cb-on-surface-variant);
+  vertical-align: middle;
+  box-sizing: border-box;
+}
+
+.courses-bento .cb-map-th-course {
+  width: 22%;
+  padding-left: 16px !important;
+  background: var(--cb-container-low);
+  border-right: 1px solid var(--cb-outline-variant);
+}
+
+.courses-bento .cb-map-th-timeline {
+  width: 28%;
+  padding: 6px 10px 8px !important;
+  border-right: 1px solid var(--cb-outline-variant);
+}
+
+.courses-bento .cb-map-th-grades {
+  width: 15%;
+  text-align: center;
+}
+
+.courses-bento .cb-map-th-messages {
+  width: 13%;
+  text-align: center;
+}
+
+.courses-bento .cb-map-th-files {
+  width: 12%;
+  text-align: center;
+}
+
+.courses-bento .cb-map-th-right {
+  width: 10%;
+  text-align: right;
+  padding-right: 16px !important;
+}
+
+.courses-bento .cb-map-week-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid color-mix(in srgb, var(--cb-outline-variant) 65%, transparent);
+}
+
+.courses-bento .cb-map-week-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-font-size-xxs);
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  color: var(--cb-on-surface-variant);
+}
+
+.courses-bento .cb-map-week-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--cb-outline-variant);
+  border-radius: var(--ds-radius);
+  background: var(--cb-container);
+  color: var(--cb-on-surface-variant);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.courses-bento .cb-map-week-btn:hover {
+  background: var(--cb-container-high);
+  color: var(--cb-on-surface);
+  border-color: var(--cb-outline);
+}
+
+.courses-bento .cb-map-week-today {
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--cb-lime) 45%, var(--cb-outline-variant));
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--cb-lime) 14%, transparent);
+  color: var(--cb-accent-text);
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-font-size-xxs);
+  font-weight: 500;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.courses-bento .cb-map-week-today:hover {
+  background: color-mix(in srgb, var(--cb-lime) 24%, transparent);
+}
+
+.courses-bento .cb-map-th-inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.courses-bento .cb-map-days {
+  display: grid;
+  grid-template-columns: 54px repeat(7, minmax(0, 1fr));
+  align-items: end;
+  text-align: center;
+  gap: 2px;
+}
+
+.courses-bento .cb-map-days-before {
+  text-align: center;
+  padding-bottom: 2px;
+  font-size: var(--ds-font-size-xxs);
+}
+
+.courses-bento .cb-map-day-hdr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.15;
+  font-size: var(--ds-font-size-xxs);
+}
+
+.courses-bento .cb-map-day-hdr.is-today {
+  color: var(--cb-lime-strong);
+  font-weight: 700;
+}
+
+.courses-bento .cb-map-table tbody tr {
+  border-top: 1px solid var(--cb-outline-variant);
+  transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.courses-bento .cb-map-table tbody tr:first-child {
+  border-top: 0;
+}
+
+.courses-bento .cb-map-table tbody tr:hover {
+  background: color-mix(in srgb, var(--cb-container-high) 40%, transparent);
+}
+
+.courses-bento .cb-map-td-course {
+  background: transparent;
+  padding: 10px 8px 10px 16px;
+  border-right: 1px solid var(--cb-outline-variant);
+  vertical-align: middle;
+}
+
+.courses-bento .cb-map-course-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.courses-bento .cb-map-course-ident {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.courses-bento .cb-initials.is-sm {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--ds-radius);
+  font-size: var(--ds-font-size-xxs);
+}
+
+.courses-bento .cb-map-course-name {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cb-on-surface);
+  font-size: var(--ds-font-size-sm);
+  font-weight: 500;
+  line-height: 17px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.courses-bento .cb-map-course-name:hover {
+  color: var(--cb-accent-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.courses-bento .cb-map-course-sub {
+  margin: 2px 0 0;
+  font-size: var(--ds-font-size-xxs);
+  line-height: 15px;
+  color: var(--cb-on-surface-variant);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.courses-bento .cb-map-td-timeline {
+  padding: 0;
+  border-right: 1px solid var(--cb-outline-variant);
+  vertical-align: top;
+}
+
+.courses-bento .cb-map-track-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.courses-bento .cb-map-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: 54px repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  padding: 0 10px;
+  height: 44px;
+}
+
+.courses-bento .cb-map-track .so-day {
+  grid-row: 1;
+  height: 100%;
+}
+
+.courses-bento .cb-map-track .so-day.is-before {
+  border-right: 1px dashed var(--cb-outline);
+}
+
+.courses-bento .cb-map-before-dots {
+  grid-column: 1;
+  grid-row: 1;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  align-content: center;
+  gap: 3px;
+  padding: 3px 4px;
+}
+
+.courses-bento .cb-map-mini-dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--cb-error);
+  cursor: pointer;
+  flex: none;
+  transition: transform 120ms ease;
+}
+
+.courses-bento .cb-map-mini-dot:hover {
+  transform: scale(1.45);
+}
+
+.courses-bento .cb-map-mini-more {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-font-size-xxs);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--cb-error);
+  margin-left: 1px;
+}
+
+.courses-bento .cb-map-day-dots {
+  grid-row: 1;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.courses-bento .cb-map-track .so-day.is-weekend {
+  background: color-mix(in srgb, var(--cb-outline-variant) 45%, transparent);
+}
+
+.courses-bento .cb-map-track .so-day.is-today {
+  background: color-mix(in srgb, var(--cb-lime) 30%, transparent);
+  box-shadow: inset 2px 0 0 var(--cb-lime-strong), inset -2px 0 0 var(--cb-lime-strong);
+}
+
+.courses-bento .cb-map-track .so-dot {
+  grid-row: 1;
+  justify-self: center;
+  align-self: center;
+  z-index: 1;
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+
+.courses-bento .cb-map-track .so-dot:hover {
+  transform: scale(1.15);
+}
+
+.courses-bento .cb-map-next-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  padding: 5px 10px 7px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font-size: var(--ds-font-size-xs);
+  line-height: 16px;
+  color: var(--cb-on-surface-variant);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.courses-bento .cb-map-next-btn.is-none {
+  justify-content: center;
+  text-align: center;
+}
+
+.courses-bento .cb-map-next-btn:hover {
+  background: color-mix(in srgb, var(--cb-container-high) 50%, transparent);
+}
+
+.courses-bento .cb-map-next-status {
+  font-weight: 500;
+  flex: none;
+  white-space: nowrap;
+}
+
+.courses-bento .cb-map-next-status.is-atrasada {
+  color: var(--cb-error);
+}
+
+.courses-bento .cb-map-next-status.is-urgente {
+  color: var(--cb-warning);
+}
+
+.courses-bento .cb-map-next-status.is-aberta {
+  color: var(--cb-info);
+}
+
+.courses-bento .cb-map-next-name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--cb-on-surface-variant);
+}
+
+.courses-bento .cb-map-td-center {
+  padding: 10px 8px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.courses-bento .cb-map-td-right {
+  padding: 10px 16px 10px 8px;
+  text-align: right;
+  vertical-align: middle;
+}
+
+.courses-bento .cb-map-cell-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--ds-radius);
+  background: none;
+  text-align: center;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.courses-bento .cb-map-cell-btn:hover {
+  background: color-mix(in srgb, var(--cb-container-high) 55%, transparent);
+}
+
+.courses-bento .cb-map-grade-label {
+  font-size: var(--ds-font-size-xxs);
+  font-weight: 500;
+  line-height: 15px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.courses-bento .cb-map-grade-label.is-success {
+  color: var(--cb-success-fg);
+}
+
+.courses-bento .cb-map-grade-label.is-warning {
+  color: var(--cb-warning-fg);
+}
+
+.courses-bento .cb-map-grade-label.is-info {
+  color: var(--cb-info-fg);
+}
+
+.courses-bento .cb-map-cell-title {
+  font-size: var(--ds-font-size-xs);
+  font-weight: 500;
+  line-height: 17px;
+  color: var(--cb-on-surface);
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.courses-bento .cb-map-cell-title.is-file {
+  font-size: var(--ds-font-size-xs);
+  font-weight: 400;
+}
+
+.courses-bento .cb-map-cell-sub {
+  font-size: var(--ds-font-size-xxs);
+  line-height: 15px;
+  color: var(--cb-on-surface-variant);
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.courses-bento .cb-map-cell-sub.is-mono {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-font-size-xxs);
+}
+
+.courses-bento .cb-map-note-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border: 1px solid var(--cb-outline-variant);
+  border-radius: var(--ds-radius);
+  background: var(--cb-container-high);
+  font-size: var(--ds-font-size-xs);
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--cb-accent-text);
+  cursor: pointer;
+  max-width: 100%;
+  transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 120ms cubic-bezier(0.2, 0, 0, 1),
+    transform 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.courses-bento .cb-map-note-btn svg {
+  flex: none;
+}
+
+.courses-bento .cb-map-note-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.courses-bento .cb-map-note-btn.is-has-note {
+  color: var(--cb-on-surface);
+  background: var(--cb-container-low);
+}
+
+.courses-bento .cb-map-note-btn:hover {
+  background: color-mix(in srgb, var(--cb-lime) 14%, var(--cb-container-high));
+  border-color: color-mix(in srgb, var(--cb-lime) 55%, var(--cb-outline-variant));
+  color: var(--cb-accent-text);
+}
+
+.courses-bento .cb-map-note-btn:active {
+  transform: translateY(1px);
+}
+
+.courses-bento .cb-activity-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.courses-bento .cb-activity-eyebrow {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-font-size-xxs);
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cb-on-surface-variant);
+}
+
+.courses-bento .cb-activity-name {
+  margin: 0;
+  font-size: var(--ds-font-size-sm);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--cb-on-surface);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.courses-bento .cb-mini-timeline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 2px;
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-font-size-xxs);
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--cb-on-surface-variant);
+}
+
+.courses-bento .cb-mini-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  flex: none;
+  background: var(--cb-info);
+}
+
+.courses-bento .cb-mini-dot.is-atrasada {
+  background: var(--cb-error);
+}
+
+.courses-bento .cb-mini-dot.is-urgente {
+  background: var(--cb-warning);
+}
+
+.courses-bento .cb-mini-line {
+  flex: 1;
+  height: 1px;
+  background: var(--cb-outline-variant);
+}
+
+.courses-bento .cb-idle-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--cb-on-surface-variant);
+  font-size: var(--ds-font-size-xs);
+  line-height: 18px;
+}
+
+.courses-bento .cb-idle-range {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-font-size-xxs);
+  font-weight: 500;
+  color: var(--cb-on-surface-variant);
+  flex: none;
+}
+
+/* Grupo 4: Informações Complementares (Mensagens e Arquivos) */
+.courses-bento .cb-meta-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.courses-bento .cb-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--ds-radius);
+}
+
+.courses-bento .cb-meta-row:hover .cb-meta-text {
+  color: var(--cb-accent-text);
+}
+
+.courses-bento .cb-meta-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.courses-bento .cb-meta-right {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-font-size-xxs);
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--cb-on-surface-variant);
+}
+
+.courses-bento .cb-meta-sender {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.courses-bento .cb-meta-when {
+  flex: none;
+  white-space: nowrap;
+}
+
+.courses-bento .cb-meta-icon {
+  flex: none;
+  color: var(--cb-on-surface-variant);
+}
+
+.courses-bento .cb-meta-text {
+  font-size: var(--ds-font-size-xs);
+  line-height: 18px;
+  color: var(--cb-on-surface);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.courses-bento .cb-meta-text.is-muted {
+  color: var(--cb-on-surface-variant);
+}
+
+.courses-bento .cb-meta-text.is-unread {
+  font-weight: 600;
+}
+
+.courses-bento .cb-meta-text.is-error {
+  color: var(--cb-error);
+  font-weight: 500;
+}
+
+.courses-bento .cb-meta-date {
+  flex: none;
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-font-size-xxs);
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--cb-on-surface-variant);
+}
+
+/* Footer do Card: Anotações, Código # centralizado e Ação */
+.courses-bento .cb-card-foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--cb-outline-variant);
+}
+
+.courses-bento .cb-foot-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cb-on-surface-variant);
+  font-size: var(--ds-font-size-xs);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: color 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.courses-bento .cb-foot-left:hover {
+  color: var(--cb-on-surface);
+}
+
+.courses-bento .cb-foot-code {
+  grid-column: 2;
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-font-size-sm);
+  font-weight: 500;
+  line-height: 18px;
+  letter-spacing: 0.05em;
+  color: var(--cb-on-surface);
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+}
+
+.courses-bento .cb-foot-hash {
+  color: var(--cb-on-surface-variant);
+}
+
+.courses-bento .cb-foot-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--cb-on-surface);
+  font-weight: 400;
+}
+
+.courses-bento .cb-foot-action {
+  grid-column: 3;
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: var(--ds-radius);
+  background: color-mix(in srgb, var(--cb-success-bg) 65%, transparent);
+  border: 1px solid color-mix(in srgb, var(--cb-success-fg) 38%, transparent);
+  font-size: var(--ds-font-size-xs);
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--cb-success-fg);
+  cursor: pointer;
+  transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 120ms cubic-bezier(0.2, 0, 0, 1),
+    transform 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.courses-bento .cb-foot-action:hover {
+  background: var(--cb-success-bg);
+  border-color: color-mix(in srgb, var(--cb-success-fg) 60%, transparent);
+}
+
+.courses-bento .cb-foot-action:active {
+  transform: translateY(1px);
+}
+
+/* Pop-up animado de mensagens recentes do curso (.courses-bento) */
+@keyframes cbModalFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cbModalPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.courses-bento .cb-msg-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: var(--ds-overlay);
+  backdrop-filter: blur(4px);
+  animation: cbModalFadeIn 180ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.courses-bento .cb-msg-modal {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 520px;
+  max-height: min(82vh, 620px);
+  border-radius: var(--ds-radius);
+  background: var(--cb-container);
+  border: 1px solid var(--cb-outline-variant);
+  box-shadow: var(--ds-shadow);
+  overflow: hidden;
+  animation: cbModalPopIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.courses-bento .cb-msg-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  background: var(--cb-container-low);
+  border-bottom: 1px solid var(--cb-outline-variant);
+}
+
+.courses-bento .cb-msg-modal-ident {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.courses-bento .cb-msg-modal-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.courses-bento .cb-msg-modal-title {
+  margin: 0;
+  font-size: var(--ds-font-size-m);
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--cb-on-surface);
+}
+
+.courses-bento .cb-msg-modal-sub {
+  margin: 0;
+  font-size: var(--ds-font-size-xs);
+  line-height: 16px;
+  color: var(--cb-on-surface-variant);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.courses-bento .cb-msg-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: var(--ds-radius);
+  background: transparent;
+  color: var(--cb-on-surface-variant);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.courses-bento .cb-msg-close:hover {
+  background: var(--cb-container-high);
+  border-color: var(--cb-outline-variant);
+  color: var(--cb-on-surface);
+}
+
+.courses-bento .cb-msg-modal-body {
+  padding: 16px 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.courses-bento .cb-msg-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--cb-on-surface-variant);
+  font-size: var(--ds-font-size-sm);
+}
+
+.courses-bento .cb-msg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.courses-bento .cb-msg-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: var(--ds-radius);
+  background: var(--cb-container-low);
+  border: 1px solid var(--cb-outline-variant);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.courses-bento .cb-msg-item:hover {
+  background: var(--cb-container-high);
+  border-color: var(--cb-outline);
+}
+
+.courses-bento .cb-msg-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.courses-bento .cb-msg-item-subject {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: var(--ds-font-size-sm);
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--cb-on-surface);
+}
+
+.courses-bento .cb-msg-item-subject > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.courses-bento .cb-msg-unread-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--cb-lime);
+  flex: none;
+}
+
+.courses-bento .cb-msg-item-date {
+  flex: none;
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-font-size-xxs);
+  font-weight: 500;
+  color: var(--cb-on-surface-variant);
+}
+
+.courses-bento .cb-msg-item-sender {
+  font-size: var(--ds-font-size-xs);
+  font-weight: 500;
+  color: var(--cb-accent-text);
+}
+
+.courses-bento .cb-msg-item-preview {
+  margin: 0;
+  font-size: var(--ds-font-size-xs);
+  line-height: 18px;
+  color: var(--cb-on-surface-variant);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.courses-bento .cb-msg-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 20px;
+  background: var(--cb-container-low);
+  border-top: 1px solid var(--cb-outline-variant);
+}
+
+.courses-bento .cb-msg-btn-secondary {
+  padding: 8px 14px;
+  border-radius: var(--ds-radius);
+  background: var(--cb-container-high);
+  border: 1px solid var(--cb-outline-variant);
+  color: var(--cb-on-surface);
+  font-size: var(--ds-font-size-xs);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.courses-bento .cb-msg-btn-secondary:hover {
+  background: var(--cb-container-highest);
+}
+
+.courses-bento .cb-msg-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: var(--ds-radius);
+  background: var(--cb-lime);
+  border: 1px solid transparent;
+  color: var(--cb-on-lime);
+  font-size: var(--ds-font-size-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 120ms ease, transform 120ms ease;
+}
+
+.courses-bento .cb-msg-btn-primary:hover {
+  filter: brightness(0.95);
+}
+
+.courses-bento .cb-msg-btn-primary:active {
+  transform: translateY(1px);
+}
+
+/* Destaque de linha focada (ex.: arquivo/atividade aberta a partir de /courses) */
+.courses-bento tr.is-focused-row > td {
+  background: color-mix(in srgb, var(--cb-lime) 14%, var(--cb-container));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--cb-lime) 35%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--cb-lime) 35%, transparent);
+}
+
+.courses-bento tr.is-focused-row > td:first-child {
+  box-shadow: inset 3px 0 0 var(--cb-lime),
+    inset 0 1px 0 color-mix(in srgb, var(--cb-lime) 35%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--cb-lime) 35%, transparent);
+}
+
+/* Selo Teórico / Lab a partir do course_code */
+/* Bolinha da cor do workspace depois do código do curso */
+/* O texto do código corta com reticências e a bolinha fica sempre visível. */
+.courses-bento .cb-map-course-sub,
+.courses-bento .cb-course-meta {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  /* quem corta é .cb-code-text; aqui não, senão a bolinha (e o zoom ao
+     passar o mouse) sai cortada */
+  overflow: visible;
+}
+
+.courses-bento .cb-map-course-sub .cb-code-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.courses-bento .cb-course-meta .cb-code-text {
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.courses-bento .cb-ws-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.courses-bento .cb-ws-dot {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--ws-dot);
+  /* borda de contraste: escura no tema claro, clara no escuro */
+  border: 1.5px solid color-mix(in srgb, var(--cb-on-surface) 70%, transparent);
+  flex: none;
+  cursor: default;
+  transition: transform 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.courses-bento .cb-ws-dot:hover {
+  transform: scale(1.3);
+}
+
+.courses-bento .cb-course-subrow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.courses-bento .cb-modality-pill,
+.cb-modality-pill {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  font-family: var(--ds-font-mono, monospace);
+  font-size: var(--ds-font-size-xxs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 15px;
+}
+
+.courses-bento .cb-card-ws-row:empty {
+  display: none;
+}
+
+.courses-bento .cb-card-ws-row .cb-ws-dots {
+  margin-left: 0;
+}
+
+.courses-bento .cb-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  font-family: var(--ds-font-mono, monospace);
+  font-size: var(--ds-font-size-xxs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 15px;
+  background: var(--cb-container-high);
+  color: var(--cb-on-surface-variant);
+  border: 1px solid var(--cb-outline-variant);
+}
+
+.courses-bento .cb-meta-pill.is-location {
+  background: var(--cb-secondary-bg);
+  color: var(--cb-secondary-fg);
+  border-color: color-mix(in srgb, var(--cb-secondary-fg) 22%, transparent);
+}
+
+.courses-bento .cb-meta-pill.is-shift {
+  background: var(--cb-success-bg);
+  color: var(--cb-success-fg);
+  border-color: color-mix(in srgb, var(--cb-success-fg) 24%, transparent);
+}
+
+.courses-bento .cb-modality-pill.is-teorico,
+.cb-modality-pill.is-teorico {
+  background: var(--cb-info-bg);
+  color: var(--cb-info-fg);
+  border: 1px solid color-mix(in srgb, var(--cb-info-fg) 28%, transparent);
+}
+
+.cb-modality-pill.is-lab {
+  background: var(--cb-warning-bg);
+  color: var(--cb-warning-fg);
+  border: 1px solid color-mix(in srgb, var(--cb-warning-fg) 28%, transparent);
+}
+
+/* Rodapé do workspace (cache-footer) */
+.courses-bento .cache-footer {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--cb-outline-variant);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.courses-bento .cache-footer-info {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-font-size-xxs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--cb-on-surface-variant);
+}
+
+.courses-bento .cache-footer .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--ds-radius);
+  background: var(--cb-container-high);
+  border: 1px solid var(--cb-outline-variant);
+  color: var(--cb-on-surface);
+  font-size: var(--ds-font-size-xs);
+  font-weight: 500;
+}
+
+.courses-bento .cache-footer .btn:hover:not(:disabled) {
+  background: var(--cb-container-highest);
+}
+
+/* Contador de mensagens não lidas por curso (cartões e mapa de /courses). */
+.courses-bento .cb-unread-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  margin-right: 0.35rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--ds-danger-bg);
+  color: var(--ds-danger-fg);
+  font-family: var(--ds-font-sans);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: 1px;
+}
+
+/* Caixas de seleção das mensagens: cor do workspace, com o visto na cor de
+   texto que contrasta com ela (o lima do tema escuro pede visto escuro). */
+.courses-bento .select-cell .select-box {
+  --select-mark: var(--ws-accent-fg, var(--ds-action-fg));
+  border-color: var(--cb-outline);
+}
+.courses-bento .select-cell .select-box:hover {
+  border-color: var(--cb-lime-strong);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cb-lime) 35%, transparent);
+}
+.courses-bento .select-cell .select-box:checked,
+.courses-bento .select-cell .select-box:indeterminate {
+  border-color: var(--cb-lime-strong);
+  background: var(--cb-lime);
+}
+.courses-bento .select-cell .select-box:focus-visible {
+  outline-color: var(--cb-lime-strong);
+}
+
+/* Todas | Não lidas | Aguardando resposta das Mensagens: mesmo desenho do
+   Mapa | Cartões do Painel de Cursos. */
+.courses-bento .message-view-switch {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  margin: 0;
+  padding: 4px;
+  border-radius: var(--ds-radius);
+  background: var(--cb-container);
+  border: 1px solid var(--cb-outline-variant);
+  gap: 2px;
+}
+.courses-bento .message-view-switch .segmented-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--ds-radius);
+  background: transparent;
+  color: var(--cb-on-surface-variant);
+  font-size: var(--ds-font-size-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1), color 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+.courses-bento .message-view-switch .segmented-btn:hover {
+  color: var(--cb-on-surface);
+}
+.courses-bento .message-view-switch .segmented-btn.active {
+  background: var(--cb-lime);
+  color: var(--cb-on-lime);
+  box-shadow: inset 0 0 0 1.5px var(--cb-lime-strong);
+  font-weight: 600;
+}
+
+/* Contexto das Mensagens: a largura vem do texto escolhido (MessageBrowser
+   mede e define). Não estica nem encolhe; só não passa da linha. */
+.provider-select select.context-select {
+  flex: 0 0 auto;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+
+/* Grupos de /mensagens arrastáveis (ordem salva na conta). */
+.message-group-header[draggable='true'] {
+  cursor: grab;
+}
+.message-group-header[draggable='true']:active {
+  cursor: grabbing;
+}
+.message-group-grip {
+  display: inline-flex;
+  flex: none;
+  margin-right: -0.25rem;
+  color: var(--ds-text-soft);
+  opacity: 0.55;
+  transition: opacity 0.12s ease;
+}
+.message-group-header:hover .message-group-grip {
+  opacity: 1;
+}
+.message-group.is-dragging {
+  opacity: 0.45;
+}
+.message-group.is-drag-over {
+  box-shadow: 0 -3px 0 0 var(--ds-focus);
+}
+.courses-bento .message-group-grip {
+  color: var(--cb-on-surface-variant);
+}
+.courses-bento .message-group.is-drag-over {
+  box-shadow: 0 -3px 0 0 var(--cb-lime-strong);
+}
+
+/* ==========================================================================
+   Animações, transições suaves e interações isoladas em /courses (.courses-bento)
+   ========================================================================== */
+
+.courses-bento {
+  --cb-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --cb-ease-std: cubic-bezier(0.2, 0, 0, 1);
+  --cb-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --cb-card-shadow: var(--ds-shadow);
+  --cb-skel-base: var(--cb-container-high);
+  --cb-skel-shine: color-mix(in srgb, var(--ds-surface) 60%, transparent);
+}
+
+@keyframes cbCardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cbShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes cbStarPop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.28);
+  }
+  72% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes cbBarGrow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes cbWeekSlideNext {
+  from {
+    opacity: 0.25;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes cbWeekSlidePrev {
+  from {
+    opacity: 0.25;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes cbPanelSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes cbFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cbModalFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes cbModalPopOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+}
+
+@keyframes cbPulseLate {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--cb-error) 55%, transparent);
+  }
+  60% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--cb-error) 0%, transparent);
+  }
+}
+
+@keyframes cbRowFocusPulse {
+  0% {
+    background: color-mix(in srgb, var(--cb-lime) 34%, var(--cb-container));
+  }
+  100% {
+    background: color-mix(in srgb, var(--cb-lime) 14%, var(--cb-container));
+  }
+}
+
+@keyframes cbChipIn {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes cbSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Botão Recarregar girando */
+.courses-bento .cb-spin {
+  animation: cbSpin 800ms linear infinite;
+}
+
+/* Skeleton Shimmer no carregamento inicial de /courses */
+.courses-bento .cb-skeleton-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.courses-bento .cb-skeleton-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.courses-bento .cb-skel {
+  display: block;
+  border-radius: var(--ds-radius);
+  background: linear-gradient(
+    110deg,
+    var(--cb-skel-base) 25%,
+    var(--cb-skel-shine) 50%,
+    var(--cb-skel-base) 75%
+  );
+  background-size: 200% 100%;
+  animation: cbShimmer 1.5s var(--cb-ease-std) infinite;
+}
+
+.courses-bento .cb-skel-search {
+  width: min(340px, 60%);
+  height: 38px;
+}
+
+.courses-bento .cb-skel-toggle {
+  width: 180px;
+  height: 38px;
+}
+
+.courses-bento .cb-skeleton-card {
+  pointer-events: none;
+  animation: cbCardEnter 240ms var(--cb-ease-out) both;
+  animation-delay: calc(var(--cb-i, 0) * 35ms);
+}
+
+.courses-bento .cb-skeleton-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.courses-bento .cb-skel-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--ds-radius);
+  flex-shrink: 0;
+}
+
+.courses-bento .cb-skeleton-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.courses-bento .cb-skel-title {
+  width: 78%;
+  height: 15px;
+}
+
+.courses-bento .cb-skel-sub {
+  width: 48%;
+  height: 11px;
+}
+
+.courses-bento .cb-skeleton-mid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.courses-bento .cb-skel-score {
+  width: 40%;
+  height: 18px;
+}
+
+.courses-bento .cb-skel-bar {
+  width: 100%;
+  height: 8px;
+  border-radius: 9999px;
+}
+
+.courses-bento .cb-skel-box {
+  width: 100%;
+  height: 68px;
+  border-radius: var(--ds-radius);
+}
+
+.courses-bento .cb-skeleton-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid var(--cb-outline-variant);
+}
+
+.courses-bento .cb-skel-foot-l {
+  width: 46%;
+  height: 14px;
+}
+
+.courses-bento .cb-skel-foot-r {
+  width: 76px;
+  height: 26px;
+  border-radius: 9999px;
+}
+
+/* Filtros rápidos interativos na pílula do cabeçalho */
+.courses-bento .cb-stats-pill {
+  padding: 4px;
+  gap: 4px;
+}
+
+.courses-bento .cb-stat-btn {
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--ds-radius);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--cb-ease-std),
+    border-color 140ms var(--cb-ease-std),
+    transform 120ms var(--cb-ease-std);
+}
+
+.courses-bento .cb-stat-btn:hover:not(:disabled) {
+  background: var(--cb-container-high);
+}
+
+.courses-bento .cb-stat-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.courses-bento .cb-stat-btn.is-active {
+  background: color-mix(in srgb, var(--cb-lime) 18%, var(--cb-container-high));
+  border-color: color-mix(in srgb, var(--cb-lime-strong) 55%, var(--cb-outline-variant));
+}
+
+.courses-bento .cb-stat-btn:disabled {
+  cursor: default;
+  opacity: 0.78;
+}
+
+/* Barra de busca + tecla `/` + chip de filtro ativo */
+.courses-bento .cb-toolbar-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+/* Só em linha: na coluna do celular, a base de 320px viraria altura. */
+@media (min-width: 1024px) {
+  .courses-bento .cb-toolbar-left {
+    flex: 1 1 320px;
+  }
+}
+
+.courses-bento .so-controls .so-search {
+  position: relative;
+}
+
+.courses-bento .cb-kbd {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: var(--ds-radius);
+  background: var(--cb-container-high);
+  border: 1px solid var(--cb-outline-variant);
+  color: var(--cb-on-surface-variant);
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-font-size-xxs);
+  line-height: 1;
+  pointer-events: none;
+  transition: opacity 120ms var(--cb-ease-std);
+}
+
+.courses-bento .so-controls .so-search:focus-within .cb-kbd {
+  opacity: 0;
+}
+
+.courses-bento .cb-active-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--cb-lime-strong) 55%, var(--cb-outline-variant));
+  background: color-mix(in srgb, var(--cb-lime) 16%, var(--cb-container));
+  color: var(--cb-on-surface);
+  font-size: var(--ds-font-size-xs);
+  font-weight: 500;
+  cursor: pointer;
+  animation: cbChipIn 160ms var(--cb-ease-out) both;
+  transition:
+    background-color 120ms var(--cb-ease-std),
+    transform 120ms var(--cb-ease-std);
+}
+
+.courses-bento .cb-active-filter-chip:hover {
+  background: color-mix(in srgb, var(--cb-lime) 26%, var(--cb-container));
+}
+
+.courses-bento .cb-active-filter-chip:active {
+  transform: scale(0.96);
+}
+
+/* Sanfona suave em "Outros cursos" */
+.courses-bento .cb-collapsible {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 240ms var(--cb-ease-out),
+    opacity 200ms var(--cb-ease-std);
+}
+
+.courses-bento .cb-collapsible.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.courses-bento .cb-collapsible-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.courses-bento .cb-collapsible.is-open .cb-collapsible-inner {
+  overflow: visible;
+}
+
+/* Coreografia de entrada e micro-interações nos Cartões */
+.courses-bento .cb-card {
+  animation: cbCardEnter 240ms var(--cb-ease-out) both;
+  animation-delay: calc(var(--cb-i, 0) * 28ms);
+  transition:
+    transform 180ms var(--cb-ease-out),
+    border-color 160ms var(--cb-ease-std),
+    box-shadow 180ms var(--cb-ease-out);
+}
+
+.courses-bento .cb-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--cb-lime-strong) 40%, var(--cb-outline));
+  box-shadow: var(--cb-card-shadow);
+}
+
+.courses-bento .cb-initials {
+  transition: transform 180ms var(--cb-ease-out);
+}
+
+.courses-bento .cb-card:hover .cb-initials {
+  transform: scale(1.05);
+}
+
+.courses-bento .cb-star {
+  transition:
+    color 140ms var(--cb-ease-std),
+    background-color 140ms var(--cb-ease-std),
+    transform 140ms var(--cb-ease-spring);
+}
+
+.courses-bento .cb-star:active {
+  transform: scale(0.86);
+}
+
+.courses-bento .cb-star.is-on svg {
+  animation: cbStarPop 280ms var(--cb-ease-spring);
+}
+
+/* Barras de progresso de notas fluidas + realce na meta 60% */
+.courses-bento .cb-progress-fill,
+.courses-bento .cb-map-bar-fill {
+  transform-origin: left center;
+  animation: cbBarGrow 420ms var(--cb-ease-out) both;
+  animation-delay: calc(var(--cb-i, 0) * 28ms + 60ms);
+  transition: width 420ms var(--cb-ease-out);
+}
+
+.courses-bento .cb-progress-cut {
+  transition:
+    transform 160ms var(--cb-ease-out),
+    background-color 160ms var(--cb-ease-std);
+}
+
+.courses-bento .cb-grade-btn:hover .cb-progress-cut {
+  transform: scaleY(1.3);
+  background: var(--cb-lime-strong);
+}
+
+/* Pontinho de atrasada pulsante na mini linha do tempo do cartão */
+.courses-bento .cb-tl-late-dot {
+  animation: cbPulseLate 2.4s ease-out infinite;
+}
+
+/* Coreografia de entrada e transição direcional de semana no Mapa */
+.courses-bento .cb-map-row {
+  animation: cbCardEnter 220ms var(--cb-ease-out) both;
+  animation-delay: calc(var(--cb-i, 0) * 22ms);
+}
+
+.courses-bento .cb-map-track.is-week-next {
+  animation: cbWeekSlideNext 190ms var(--cb-ease-out) both;
+}
+
+.courses-bento .cb-map-track.is-week-prev {
+  animation: cbWeekSlidePrev 190ms var(--cb-ease-out) both;
+}
+
+.courses-bento .cb-map-mini-dot,
+.courses-bento .cb-map-track .so-dot {
+  transition:
+    transform 140ms var(--cb-ease-spring),
+    box-shadow 140ms var(--cb-ease-std);
+}
+
+.courses-bento .cb-map-mini-dot:hover,
+.courses-bento .cb-map-track .so-dot:hover {
+  transform: scale(1.24);
+  z-index: 6;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cb-lime-strong) 32%, transparent);
+}
+
+/* Tooltip instantâneo estilizado (Cartões + Mapa) */
+.courses-bento .cb-has-tip {
+  position: relative;
+}
+
+.courses-bento .cb-has-tip[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%) translateY(4px);
+  padding: 5px 9px;
+  border-radius: var(--ds-radius);
+  background: var(--cb-container-lowest);
+  border: 1px solid var(--cb-outline-variant);
+  color: var(--cb-on-surface);
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-font-size-xxs);
+  font-weight: 500;
+  line-height: 15px;
+  white-space: nowrap;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: var(--ds-shadow);
+  pointer-events: none;
+  opacity: 0;
+  z-index: 40;
+  transition:
+    opacity 120ms var(--cb-ease-std),
+    transform 140ms var(--cb-ease-out);
+}
+
+.courses-bento .cb-has-tip[data-tooltip]:hover::after,
+.courses-bento .cb-has-tip[data-tooltip]:focus-visible::after {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Garante que o tooltip não seja cortado dentro do bloco de atividade ou tabela */
+.courses-bento .cb-activity-box,
+.courses-bento .cb-card-timeline,
+.courses-bento .cb-map-td-timeline,
+.courses-bento .cb-map-track-wrap,
+.courses-bento .cb-map-track {
+  overflow: visible;
+}
+
+/* Painel Lateral (split / overlay) e lista compacta */
+.courses-bento .so-panel {
+  animation: cbPanelSlideIn 240ms var(--cb-ease-out) both;
+}
+
+.courses-bento .so-panel-body {
+  animation: cbFadeIn 180ms var(--cb-ease-std) both;
+}
+
+.courses-bento .so-compact {
+  position: relative;
+  animation: cbCardEnter 200ms var(--cb-ease-out) both;
+  animation-delay: calc(var(--cb-i, 0) * 20ms);
+  transition:
+    background-color 140ms var(--cb-ease-std),
+    border-color 140ms var(--cb-ease-std);
+}
+
+.courses-bento .so-compact.is-current::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--cb-lime-strong);
+}
+
+/* Pop-up de mensagens: fechamento animado + stagger nos itens */
+.courses-bento .cb-msg-backdrop.is-closing {
+  pointer-events: none;
+  animation: cbModalFadeOut 150ms var(--cb-ease-std) both;
+}
+
+.courses-bento .cb-msg-modal.is-closing {
+  animation: cbModalPopOut 150ms var(--cb-ease-std) both;
+}
+
+.courses-bento .cb-msg-list > li {
+  animation: cbCardEnter 200ms var(--cb-ease-out) both;
+  animation-delay: calc(var(--cb-i, 0) * 30ms + 40ms);
+}
+
+.courses-bento .cb-msg-item {
+  transition:
+    background-color 120ms var(--cb-ease-std),
+    border-color 120ms var(--cb-ease-std),
+    transform 140ms var(--cb-ease-out);
+}
+
+.courses-bento .cb-msg-item:hover {
+  transform: translateX(3px);
+}
+
+/* Destaque inicial pulsante em arquivo/atividade focado */
+.courses-bento tr.is-focused-row > td {
+  animation: cbRowFocusPulse 1.35s var(--cb-ease-out) 1;
+}
+
+/* Acessibilidade: desativa animações e deslocamentos quando o usuário prefere movimento reduzido */
+@media (prefers-reduced-motion: reduce) {
+  .courses-bento *,
+  .courses-bento *::before,
+  .courses-bento *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

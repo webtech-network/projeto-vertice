@@ -3,7 +3,10 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { X } from 'lucide-react';
-import { useCourseRecipientsQuery } from '@/lib/query/canvasQueries';
+import { useCourseAssignmentsQuery, useCourseQuery, useCourseRecipientsQuery } from '@/lib/query/canvasQueries';
+import { applyTemplateVariables } from '@/lib/messageInsights';
+import { useMessageDraft } from '@/lib/useMessageDraft';
+import MessageTemplatePicker from './MessageTemplatePicker';
 import { getCustomPrompt } from '@/lib/customPrompts';
 import { invalidateAfterMessaging } from '@/lib/query/invalidation';
 import { useRole } from './ViewRoleProvider';
@@ -30,8 +33,30 @@ export default function ComposeMessage({
   const { role, can, rolesFeatureEnabled } = useRole(courseId);
   const canUseMessageAI = !rolesFeatureEnabled || can('useMessageAI');
   const [open, setOpen] = useState(initialOpen);
-  const [subject, setSubject] = useState(initialSubject);
-  const [body, setBody] = useState('');
+  // Rascunho por curso e visão; com assunto pré-preenchido (atalho "Mensagem"
+  // de uma atividade) o assunto pedido vence o do rascunho.
+  const draft = useMessageDraft(open ? `compose:${courseId}:${studentView ? 'student' : 'teacher'}` : null, {
+    initialSubject,
+  });
+  const { subject, body, setSubject, setBody } = draft;
+  // Envio do professor: todos os alunos, quem não entregou ou nota abaixo de um valor.
+  const [audienceKind, setAudienceKind] = useState('all');
+  const [audienceAssignmentId, setAudienceAssignmentId] = useState('');
+  const [audienceMinScore, setAudienceMinScore] = useState('');
+  const assignmentsQuery = useCourseAssignmentsQuery(courseId, { enabled: open && !studentView && audienceKind !== 'all' });
+  const { course } = useCourseQuery(open ? courseId : null);
+  const audienceAssignment = (assignmentsQuery.data ?? []).find((a) => String(a.id) === audienceAssignmentId) ?? null;
+  const templateVars = {
+    curso: course?.name,
+    atividade: audienceAssignment?.name,
+    prazo: audienceAssignment?.due_at
+      ? new Date(audienceAssignment.due_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+      : undefined,
+  };
+  const audienceReady =
+    studentView ||
+    audienceKind === 'all' ||
+    (audienceAssignmentId && (audienceKind === 'missing' || audienceMinScore.trim() !== ''));
   const [selected, setSelected] = useState(() => initialRecipients.map(String));
   const [recipientSearch, setRecipientSearch] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false); // lista só aparece com o foco na busca
@@ -47,9 +72,9 @@ export default function ComposeMessage({
   const nameById = useMemo(() => new Map(people.map((u) => [u.id, u.name])), [people]);
   const searchTerm = recipientSearch.trim().toLowerCase();
   const available = people.filter((u) => !selected.includes(u.id) && (!searchTerm || u.name.toLowerCase().includes(searchTerm)));
-  const [integrationId, setIntegrationId] = useState(
-    integrations.find((i) => i.isDefault)?.id || integrations[0]?.id || '',
-  );
+  const defaultIntegrationId = integrations.find((i) => i.isDefault)?.id || integrations[0]?.id || '';
+  const [integrationId, setIntegrationId] = useState(defaultIntegrationId);
+  const activeIntegrationId = integrations.some((i) => i.id === integrationId) ? integrationId : defaultIntegrationId;
   const [improving, setImproving] = useState(false);
   const [improveError, setImproveError] = useState(null);
   const [sending, setSending] = useState(false);
@@ -57,12 +82,12 @@ export default function ComposeMessage({
   const [result, setResult] = useState(null); // { recipientCount, failedBatches } | null
 
   async function handleImprove() {
-    if (!body.trim()) return;
+    if (!body.trim() || !activeIntegrationId) return;
     setImproving(true);
     setImproveError(null);
     try {
       const custom = await getCustomPrompt('improveMessage');
-      const response = await fetch(`/api/ai/integrations/${integrationId}/improve-message`, {
+      const response = await fetch(`/api/ai/integrations/${activeIntegrationId}/improve-message`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -85,14 +110,30 @@ export default function ComposeMessage({
   async function handleSend() {
     if (!body.trim()) return;
     if (studentView && selected.length === 0) return;
+    if (!audienceReady) return;
+    const audienceText =
+      audienceKind === 'missing'
+        ? `os alunos ativos que não entregaram "${audienceAssignment?.name ?? 'a atividade'}"`
+        : audienceKind === 'below'
+          ? `os alunos ativos com nota abaixo de ${audienceMinScore} em "${audienceAssignment?.name ?? 'a atividade'}"`
+          : 'todos os alunos ativos deste curso';
     if (
       !studentView &&
-      !window.confirm(
-        'Enviar esta mensagem para todos os alunos ativos deste curso? Cada aluno recebe uma cópia individual e privada.',
-      )
+      !window.confirm(`Enviar esta mensagem para ${audienceText}? Cada aluno recebe uma cópia individual e privada.`)
     ) {
       return;
     }
+    // {curso}, {atividade} e {prazo} aqui; {aluno} o servidor troca por destinatário.
+    const finalSubject = applyTemplateVariables(subject, templateVars);
+    const finalBody = applyTemplateVariables(body, templateVars);
+    const audience =
+      studentView || audienceKind === 'all'
+        ? undefined
+        : {
+            kind: audienceKind,
+            assignmentId: audienceAssignmentId,
+            ...(audienceKind === 'below' ? { minScore: Number(audienceMinScore.replace(',', '.')) } : {}),
+          };
 
     setSending(true);
     setSendError(null);
@@ -101,14 +142,23 @@ export default function ComposeMessage({
       const response = await fetch(`/api/canvas/courses/${courseId}/messages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(studentView ? { subject, body, recipients: selected } : { subject, body }),
+        body: JSON.stringify(
+          studentView
+            ? { subject: finalSubject, body: finalBody, recipients: selected }
+            : { subject: finalSubject, body: finalBody, audience },
+        ),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Falha ao enviar a mensagem.');
-      setResult({ recipientCount: data.recipientCount, failedBatches: data.failedBatches });
+      setResult({
+        recipientCount: data.recipientCount,
+        failedBatches: data.failedBatches ?? 0,
+        failedRecipients: data.failedRecipients ?? 0,
+      });
       invalidateAfterMessaging(courseId);
       setSubject('');
       setBody('');
+      draft.discard();
       setSelected([]);
     } catch (err) {
       setSendError(err.message);
@@ -212,7 +262,57 @@ export default function ComposeMessage({
           )}
         </div>
       ) : (
-        <p className="lede">Envia uma cópia individual e privada desta mensagem para cada aluno ativo do curso.</p>
+        <>
+          <label className="compose-message-field">
+            <span>Para</span>
+            <select value={audienceKind} onChange={(e) => setAudienceKind(e.target.value)} aria-label="Destinatários">
+              <option value="all">Todos os alunos ativos</option>
+              <option value="missing">Quem não entregou uma atividade</option>
+              <option value="below">Nota abaixo de um valor numa atividade</option>
+            </select>
+          </label>
+          {audienceKind !== 'all' && (
+            <div className="compose-audience-row">
+              <label className="compose-message-field">
+                <span>Atividade</span>
+                <select
+                  value={audienceAssignmentId}
+                  onChange={(e) => setAudienceAssignmentId(e.target.value)}
+                  aria-label="Atividade do recorte"
+                >
+                  <option value="">{assignmentsQuery.isPending ? 'Carregando atividades…' : 'Escolha a atividade…'}</option>
+                  {(assignmentsQuery.data ?? []).map((a) => (
+                    <option key={a.id} value={String(a.id)}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {audienceKind === 'below' && (
+                <label className="compose-message-field">
+                  <span>Nota abaixo de</span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="any"
+                    value={audienceMinScore}
+                    onChange={(e) => setAudienceMinScore(e.target.value)}
+                    placeholder={audienceAssignment?.points_possible ? `de ${audienceAssignment.points_possible}` : 'pontos'}
+                  />
+                </label>
+              )}
+            </div>
+          )}
+          {assignmentsQuery.error && (
+            <p className="alert alert-error" role="alert">
+              {assignmentsQuery.error.message}
+            </p>
+          )}
+          <p className="lede">
+            Cada aluno recebe uma cópia individual e privada.
+            {audienceKind !== 'all' && ' A lista de quem recebe é montada no envio, pelas entregas no Canvas.'}
+          </p>
+        </>
       )}
 
       <label className="compose-message-field">
@@ -234,6 +334,24 @@ export default function ComposeMessage({
           placeholder={studentView ? 'Escreva a mensagem…' : 'Escreva a mensagem para os alunos…'}
         />
       </label>
+      {draft.restored && (subject || body) && (
+        <p className="compose-draft-note">
+          Rascunho restaurado.{' '}
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => {
+              setSubject(initialSubject);
+              setBody('');
+              draft.discard({ subject: initialSubject, body: '' });
+            }}
+          >
+            Descartar
+          </button>
+        </p>
+      )}
+
+      <MessageTemplatePicker text={body} onChange={setBody} vars={templateVars} />
 
       {!canUseMessageAI ? null : integrations.length === 0 ? (
         <p className="lede">
@@ -244,7 +362,7 @@ export default function ComposeMessage({
           {integrations.length > 1 && (
             <select
               aria-label="Integração de IA"
-              value={integrationId}
+              value={activeIntegrationId}
               onChange={(e) => setIntegrationId(e.target.value)}
             >
               {integrations.map((i) => (
@@ -275,7 +393,7 @@ export default function ComposeMessage({
         <button
           type="button"
           className="btn btn-primary"
-          disabled={sending || !body.trim() || (studentView && selected.length === 0)}
+          disabled={sending || !body.trim() || (studentView && selected.length === 0) || !audienceReady}
           onClick={handleSend}
         >
           {sending ? 'Enviando…' : studentView ? 'Enviar' : 'Enviar aos alunos'}
@@ -293,6 +411,10 @@ export default function ComposeMessage({
           Mensagem enviada para {result.recipientCount} {studentView ? 'destinatário' : 'aluno'}
           {result.recipientCount === 1 ? '' : 's'}.
           {result.failedBatches > 0 && ' Alguns lotes falharam — tente reenviar se necessário.'}
+          {result.failedRecipients > 0 &&
+            (result.failedRecipients === 1
+              ? ' 1 destinatário não recebeu — tente reenviar.'
+              : ` ${result.failedRecipients} destinatários não receberam — tente reenviar.`)}
         </p>
       )}
     </>

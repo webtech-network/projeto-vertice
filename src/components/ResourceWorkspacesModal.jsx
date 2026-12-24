@@ -33,7 +33,7 @@ export default function ResourceWorkspacesModal({ resourceType, resourceId, titl
   return (
     <Modal title={title} onClose={onClose}>
       <p className="field-note">Selecione a quais workspaces este item pertence. Ele também aparece sempre no workspace Base.</p>
-      <WorkspaceMultiSelect selectedIds={selectedIds} onChange={setSelectedIds} />
+      <WorkspaceMultiSelect selectedIds={selectedIds} onChange={setSelectedIds} multiple={resourceType === 'course'} />
 
       {error && (
         <p className="alert alert-error" role="alert">

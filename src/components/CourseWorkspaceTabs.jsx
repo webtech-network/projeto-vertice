@@ -9,6 +9,7 @@ import AssignmentsTable from './AssignmentsTable';
 import dynamic from 'next/dynamic';
 import MessageList from './MessageList';
 import { MessageFavorites, MessageArchived } from './MessageSections';
+import MessageFilterBar, { EMPTY_MESSAGE_FILTERS, useFilteredConversations } from './MessageFilterBar';
 import StudentCourseGradesPanel from './StudentCourseGradesPanel';
 import { useRole, useViewRole } from './ViewRoleProvider';
 import { clearActiveCourseId, setActiveCourseId } from '@/lib/activeCourseStore';
@@ -72,7 +73,10 @@ export default function CourseWorkspaceTabs({
   expandHref,
   onTabChange,
   focusNearest = false,
+  focusAssignmentId = null,
   focusLatestMessage = false,
+  focusConversationId = null,
+  focusFileId = null,
 }) {
   const { rolesLoaded } = useViewRole();
   // Visão (aluno/professor) NESTE curso, não a global.
@@ -151,6 +155,9 @@ export default function CourseWorkspaceTabs({
 
   const defaultTab = visibleTabs[0]?.key ?? (canSeeStudentGrades ? 'notas-aluno' : 'notas');
   const [rawTab, setTabState] = useState(TAB_KEYS.includes(initialTab) ? initialTab : null);
+  useEffect(() => {
+    if (TAB_KEYS.includes(initialTab)) setTabState(initialTab);
+  }, [initialTab]);
   const currentTab = rawTab ?? defaultTab;
   const isTabAllowed = visibleTabs.some((t) => t.key === currentTab);
   const tab = rolesLoaded && !isTabAllowed ? defaultTab : currentTab;
@@ -244,6 +251,8 @@ export default function CourseWorkspaceTabs({
     currentUserId: statusQuery.data?.providerUserId ? Number(statusQuery.data.providerUserId) : null,
     integrations: integrationsQuery.data ?? [],
   };
+  const [messageFilters, setMessageFilters] = useState(EMPTY_MESSAGE_FILTERS);
+  const filteredConversations = useFilteredConversations(conversations.data, messageFilters, session.currentUserId);
 
   async function handleMessageAboutAssignment(assignment) {
     let teachers = [];
@@ -351,6 +360,7 @@ export default function CourseWorkspaceTabs({
               courseId={courseId}
               assignments={assignments.data}
               focusNearest={focusNearest}
+              focusAssignmentId={focusAssignmentId}
               baseUrl={session.baseUrl}
               currentUserId={session.currentUserId}
               onMessage={canMessageTeacher ? handleMessageAboutAssignment : undefined}
@@ -388,6 +398,7 @@ export default function CourseWorkspaceTabs({
               courseId={courseId}
               files={files.data}
               baseUrl={session.baseUrl}
+              focusFileId={focusFileId}
               onMessage={canMessageTeacher ? (file) => handleMessageAboutAssignment({ name: file.display_name }) : undefined}
             />
           ))}
@@ -405,9 +416,20 @@ export default function CourseWorkspaceTabs({
                 initialRecipients={composeDraft?.recipients ?? []}
               />
             )}
+            {canViewMessages && conversations.data.length > 0 && (
+              <MessageFilterBar
+                conversations={filteredConversations}
+                filters={messageFilters}
+                onChange={setMessageFilters}
+                integrations={session.integrations}
+                canUseMessageAI={canUseMessageAI}
+                resultCount={filteredConversations.length}
+              />
+            )}
             {canViewMessages && (
               <MessageFavorites
-                conversations={conversations.data}
+                conversations={filteredConversations}
+                focusConversationId={focusConversationId}
                 listProps={{
                   currentUserId: session.currentUserId,
                   baseUrl: session.baseUrl,
@@ -424,14 +446,15 @@ export default function CourseWorkspaceTabs({
               <p className="alert alert-error" role="alert">
                 {conversations.error}
               </p>
-            ) : conversations.data.length > 0 && conversations.data.every((c) => c.starred) ? null : (
+            ) : filteredConversations.length > 0 && filteredConversations.every((c) => c.starred) ? null : (
               <MessageList
-                conversations={conversations.data.filter((c) => !c.starred)}
+                conversations={filteredConversations.filter((c) => !c.starred)}
                 currentUserId={session.currentUserId}
                 baseUrl={session.baseUrl}
                 integrations={session.integrations}
                 courseId={courseId}
                 focusLatest={focusLatestMessage}
+                focusConversationId={focusConversationId}
                 canUseMessageAI={canUseMessageAI}
                 canSuggestReply={canSuggestReply}
               />

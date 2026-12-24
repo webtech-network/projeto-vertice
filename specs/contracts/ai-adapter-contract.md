@@ -22,7 +22,8 @@ Cada módulo de driver exporta:
 - **`generateQuestions({ apiKey, baseUrl?, model, temperature?, maxTokens?, presencePenalty?,
   frequencyPenalty?, specs, systemPrompt? })`** → objeto no shape de `quiz.schema.json`.
 - **`suggestReply({ ...mesmos knobs, context, systemPrompt? })`** → string (sugestão de resposta).
-- **`improveMessage({ ...mesmos knobs, text, systemPrompt? })`** → string (rascunho revisado).
+- **`improveMessage({ ...mesmos knobs, text, systemPrompt? })`** → string (rascunho revisado;
+  também o texto livre de resumo/triagem, `completeText`).
 - **`analyzeStudent({ ...mesmos knobs, text, systemPrompt? })`** → string (análise do aluno).
 
 `baseUrl` nulo → host padrão do driver. `systemPrompt` nulo → constante da própria capability

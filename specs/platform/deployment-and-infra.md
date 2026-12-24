@@ -14,6 +14,9 @@ updated: 2026-11-26
 
 - `supabase/docker-compose.yml` sobe a stack local (Postgres + GoTrue/Auth + Realtime +
   Kong/API). Migração p/ self-hosted com Realtime: [ADR-0008](../decisions/0008-postgres-realtime-migracao.md).
+- O GoTrue define `GOTRUE_DB_MAX_POOL_SIZE` e `GOTRUE_DB_MAX_IDLE_POOL_SIZE` (nos dois composes): sem
+  conexão ociosa guardada, cada checagem de sessão abre outra e a troca de página fica lenta.
+  `GOTRUE_DB_CONN_MAX_IDLE_TIME` (1 min) limita os erros logo após reiniciar o banco.
 - Schema/RLS versionados em SQL idempotente em `supabase/volumes/db/init/` (`01_roles` →
   `05_rls`) e `manual/` (`06`+ — publicações Realtime, chaves de IA, ui_preferences,
   ai_integrations, engagement, custom_prompts). **Nunca** editar o banco pela UI sem

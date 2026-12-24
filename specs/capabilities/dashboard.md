@@ -20,6 +20,12 @@ updated: 2026-11-28
   pendentes), `DashboardDoingTasks` + `DashboardShortcuts`, `DueDateCalendar` +
   `CalendarDaySummary` (lado a lado), `RecentDeadlines`, `PendingGradingList` (a corrigir) e
   `PendingTodoList` (a fazer) — ver [pendencias.md](pendencias.md).
+- **Widgets do topo** (`DashboardOverview`): se as atividades do Canvas não carregam
+  (`errors` com `assignments`), tarefas, avaliações, correções e notas mostram "indisponível", nunca
+  "nenhum item". Widget desligado em "Personalizar" não deixa buraco: os que restam ocupam a linha.
+  O resumo de cada aviso traz só o texto visível (sem endereços de links nem imagens).
+  "Últimas notas" abre a aba Notas do curso; sem cursos favoritos, as correções pendentes
+  usam os cursos em andamento, com o nome da disciplina.
 - **Calendário por visão e prioridades**:
   - Exibe tarefas ativas do Kanban com `dueDate` (excluindo `DONE`, respeitando o workspace ativo)
     para ambos os papéis, somadas às atividades publicadas do Canvas com `due_at`: para

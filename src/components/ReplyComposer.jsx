@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Wand2, Send, Copy } from 'lucide-react';
 import { getCustomPrompt } from '@/lib/customPrompts';
 import { senderName } from '@/lib/messageThread';
+import { applyTemplateVariables, replyTemplateVars } from '@/lib/messageInsights';
 
 // Caixa de resposta a uma conversa, usada no popup "Responder" da lista e na
 // janela da conversa. O texto é controlado por quem usa (para proteger o
@@ -20,9 +21,9 @@ export default function ReplyComposer({
   canUseMessageAI,
   rows = 8,
 }) {
-  const [integrationId, setIntegrationId] = useState(
-    integrations.find((i) => i.isDefault)?.id || integrations[0]?.id || '',
-  );
+  const defaultIntegrationId = integrations.find((i) => i.isDefault)?.id || integrations[0]?.id || '';
+  const [integrationId, setIntegrationId] = useState(defaultIntegrationId);
+  const activeIntegrationId = integrations.some((i) => i.id === integrationId) ? integrationId : defaultIntegrationId;
   const [generating, setGenerating] = useState(false);
   const [generateError, setGenerateError] = useState(null);
   const [sending, setSending] = useState(false);
@@ -38,6 +39,7 @@ export default function ReplyComposer({
   // result overwrites the box, still editable before sending.
   async function handleGenerateSuggestion() {
     const draft = text;
+    if (!activeIntegrationId) return;
     if (!canSuggestReply && !(canUseMessageAI && draft.trim())) return;
     setGenerating(true);
     setGenerateError(null);
@@ -52,7 +54,7 @@ export default function ReplyComposer({
             guidance: draft,
           }
         : { text: draft, roleContext: role };
-      const response = await fetch(`/api/ai/integrations/${integrationId}/${action}`, {
+      const response = await fetch(`/api/ai/integrations/${activeIntegrationId}/${action}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...input, customPromptText: custom?.text, customPromptMode: custom?.mode }),
@@ -83,7 +85,9 @@ export default function ReplyComposer({
       const response = await fetch(`/api/canvas/conversations/${conversation.id}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ body: text }),
+        body: JSON.stringify({
+          body: applyTemplateVariables(text, replyTemplateVars(conversation, currentUserId)),
+        }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Falha ao enviar a resposta pelo Canvas.');

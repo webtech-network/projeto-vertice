@@ -2,7 +2,8 @@
 
 import { useEffect } from 'react';
 import { subscribeMessaging } from '@/lib/messageWindow';
-import { invalidateAfterMessaging } from '@/lib/query/invalidation';
+import { invalidateAfterMessaging, invalidateUnreadCount } from '@/lib/query/invalidation';
+import { clearDraft } from '@/lib/messageLocalStores';
 import {
   patchConversationInCaches,
   removeConversationFromActiveCaches,
@@ -14,7 +15,13 @@ export default function MessageWindowSync() {
   useEffect(
     () =>
       subscribeMessaging(({ type, conversationId, courseId, starred }) => {
-        if (type === 'read') patchConversationInCaches(conversationId, { workflow_state: 'read' });
+        if (type === 'read') {
+          patchConversationInCaches(conversationId, { workflow_state: 'read' });
+          invalidateUnreadCount();
+        }
+        // Resposta enviada na janela: o rascunho salvo do popup acabou, mesmo
+        // que nenhuma lista de mensagens esteja aberta nesta janela.
+        if (type === 'replied') clearDraft(`reply:${conversationId}`);
         if (type === 'starred') patchConversationInCaches(conversationId, { starred });
         if (type === 'archived') removeConversationFromActiveCaches(conversationId);
         if (type === 'unarchived') removeConversationFromArchivedCaches(conversationId);

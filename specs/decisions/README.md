@@ -37,8 +37,14 @@ frontmatter (`accepted` ou `superseded`). Se uma decisão for revertida, marcar
 | [0024](0024-rede-isolada-por-stack-no-dokploy.md) | Rede isolada por stack no Dokploy; alias único `vertice-kong` evita colisão de DNS entre stacks |
 | [0025](0025-nomes-exclusivos-no-dokploy.md) | Nomes exclusivos no Dokploy (`vertice-app`, `vertice-kong`, upstreams do Kong); substitui a 0024 |
 | [0026](0026-login-canvas-pela-conta-vinculada.md) | Login pelo Canvas entra na conta Google/GitHub já vinculada ao mesmo ID do Canvas |
-| [0027](0027-sistema-de-roles-e-visao-ativa.md) | Sistema de roles e visão ativa (Professor vs. Aluno) a partir de `/users/self/enrollments` |
+| [0027](0027-sistema-de-roles-e-visao-ativa.md) | Sistema de roles e visão ativa (Professor vs. Aluno) a partir de `/users/self/enrollments` — substituído por 0034 |
+| [0027](0027-iago-analista-de-requisitos-para-backlog.md) | Iago (webtech-flow) como analista de requisitos para o backlog; projeto em `projects/vertice/` |
 | [0028](0028-roles-granulares-e-guardas-api.md) | Roles granulares (5 papéis), matriz centralizada, guardas `requireRole` em APIs e `ROLES_ENABLED` |
 | [0029](0029-escopo-notas-sis-e-aprovacao.md) | Consolidação de notas: escopo SIS (com fallback), aprovação = 60 % dos pontos |
 | [0032](0032-pesos-e-descartes-nas-notas.md) | Notas: pesos de grupo e regras de descarte do Canvas (modo `canvas`, escala 0–100), refina a 0029 |
-| [0033](0033-mensagem-em-janela-propria.md) | Mensagem abre em janela própria do navegador, sem shell e sem persistir cache |
+| [0033](0033-bento-por-escopo-de-rota.md) | Design System Bento adotado por escopo de rota (`.ds-bento`), começando por Cursos e Mensagens |
+| [0034](0034-visao-global-do-canvas-tools.md) | Visão Professor/Aluno do Canvas Tools por conta, no switch do Topbar; um papel só fica cravado |
+| [0035](0035-sidebar-clara-no-escopo-de-cursos.md) | Sidebar clara no tema claro dentro do escopo `.courses-bento` (Cursos e Mensagens) |
+| [0036](0036-aguardando-sua-resposta.md) | Regra do selo "Aguardando sua resposta" (conversa pequena + sinal de expectativa) |
+| [0037](0037-mensagem-em-janela-propria.md) | Mensagem abre em janela própria do navegador, sem shell e sem persistir cache |
+| [0038](0038-bento-global-em-cursos-e-mensagens.md) | Cursos e Mensagens usam os tokens globais do Bento e o shell comum (substitui 0033 e 0035) |

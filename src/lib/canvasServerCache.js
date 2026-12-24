@@ -125,3 +125,22 @@ export function invalidateUserCanvasCache(userId, keyPrefix = '') {
     if (k.startsWith(prefix)) inFlightStore.delete(k);
   }
 }
+
+// Corrige um valor já em cache sem buscar de novo no Canvas (ex.: favoritar um
+// curso só muda `is_favorite` de um item da lista). Devolve false quando não há
+// valor válido em cache ou ainda há uma busca em voo (o chamador invalida).
+export function updateUserCanvasCache(userId, key, updater) {
+  if (!userId) return false;
+  const fullKey = makeKey(userId, key);
+  const entry = cacheStore.get(fullKey);
+  if (!entry || entry.error || entry.expiresAt <= Date.now() || inFlightStore.has(fullKey)) return false;
+  try {
+    const json = toJson(updater(fromJson(entry.json)));
+    if (json === undefined || json.length > MAX_ENTRY_CHARS) return false;
+    totalChars += json.length - entry.size;
+    cacheStore.set(fullKey, { ...entry, json, size: json.length });
+    return true;
+  } catch {
+    return false;
+  }
+}

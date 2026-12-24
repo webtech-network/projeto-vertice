@@ -147,15 +147,30 @@
 
 .bento-dashboard-widgets {
   display: grid;
-  grid-template-areas: 'first second notices' 'wide wide notices';
   grid-template-columns: minmax(0, 1.045fr) minmax(0, 1.045fr) minmax(0, 1fr);
   gap: var(--ds-space-m) var(--bento-column-gap);
   padding: calc(var(--ds-space-lg) + var(--ds-space-xxs)) var(--bento-gutter) var(--ds-space-xxxl);
 }
 
 .bento-dashboard-widgets:not(:has(.bento-widget--notices)) {
-  grid-template-areas: 'first second' 'wide wide';
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Widget desligado em "Personalizar" não deixa buraco: o que resta ocupa a linha.
+   :where() mantém a especificidade baixa para os breakpoints abaixo vencerem. */
+.bento-dashboard-widgets:where(:not(:has(.bento-widget--second))) .bento-widget--first,
+.bento-dashboard-widgets:where(:not(:has(.bento-widget--first))) .bento-widget--second {
+  grid-column: 1 / 3;
+}
+
+.bento-dashboard-widgets:where(:not(:has(.bento-widget--wide))) .bento-widget--notices,
+.bento-dashboard-widgets:where(:not(:has(.bento-widget--first, .bento-widget--second)))
+  .bento-widget--notices {
+  grid-row: 1;
+}
+
+.bento-dashboard-widgets .bento-widget--notices:only-child {
+  grid-column: 1 / -1;
 }
 
 .bento-widget {
@@ -171,11 +186,11 @@
 }
 
 .bento-widget--first {
-  grid-area: first;
+  grid-column: 1;
 }
 
 .bento-widget--second {
-  grid-area: second;
+  grid-column: 2;
 }
 
 .bento-widget:is(.bento-widget--first, .bento-widget--second) {
@@ -187,12 +202,13 @@
 }
 
 .bento-widget--notices {
-  grid-area: notices;
+  grid-column: 3;
+  grid-row: 1 / span 2;
   background: var(--ds-surface-support);
 }
 
 .bento-widget--wide {
-  grid-area: wide;
+  grid-column: 1 / 3;
   min-height: 17.5rem;
 }
 
@@ -497,8 +513,13 @@
   }
 
   .bento-dashboard-widgets {
-    grid-template-areas: 'first second' 'wide wide' 'notices notices';
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bento-dashboard-widgets .bento-widget--notices {
+    order: 1;
+    grid-column: 1 / -1;
+    grid-row: auto;
   }
 }
 
@@ -509,8 +530,11 @@
 
   .bento-dashboard-widgets,
   .bento-dashboard-widgets:not(:has(.bento-widget--notices)) {
-    grid-template-areas: 'first' 'second' 'wide' 'notices';
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bento-dashboard-widgets .bento-widget {
+    grid-column: 1 / -1;
   }
 
   .bento-widget,

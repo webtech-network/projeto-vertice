@@ -1,13 +1,13 @@
 'use client';
 
-import { useParams } from 'next/navigation';
+import { useParams, usePathname } from 'next/navigation';
 import { Eye, GraduationCap, Palette, Presentation, UserCog } from 'lucide-react';
 import { useRole, useViewRole } from './ViewRoleProvider';
 import { useActiveCourseId } from '@/lib/activeCourseStore';
 import { APP_VIEW_ROLE_LABELS } from '@/lib/courseRoles';
 import { ROLE_LABELS } from '@/lib/roles/permissions';
 
-// Mesmos ícones por papel do filtro "Papel" de /courses (RoleFilterDropdown).
+// Mesmos ícones por papel da coluna "Meu papel" de /courses.
 const ROLE_ICONS = {
   teacher: Presentation,
   ta: UserCog,
@@ -22,24 +22,32 @@ const LEGACY_OPTIONS = [
 ];
 
 /**
- * Papel da pessoa NO CURSO aberto (Topbar). O papel só vale na visão do curso:
- * fora de um curso (Dashboard, Tarefas, Mensagens...) nada aparece.
- * O curso é o da URL (`/courses/[courseId]`) ou o expandido na lista de
- * `/courses` (registrado por CourseWorkspaceTabs em `activeCourseStore`).
- * Cada papel usa o próprio ícone (Aluno = capelo, Professor = quadro...).
+ * Visão do Canvas Tools no Topbar (course-roles.md). O selo (um papel só)
+ * aparece apenas em Cursos e Mensagens; o switch (dois papéis), também no
+ * Dashboard (`/`) e no Calendário, que mostram os dados da visão ativa. Quem
+ * tem os dois papéis (Professor e Aluno) troca a visão aqui — ela vale para a
+ * conta inteira; quem tem um papel só vê o selo cravado nele. Numa página de curso em que a pessoa tem um papel só, o selo
+ * mostra o papel daquele curso. Cada papel usa o próprio ícone.
  */
 export default function ViewRoleSwitcher() {
   const params = useParams();
+  const pathname = usePathname();
   const activeCourseId = useActiveCourseId();
-  const courseId = params?.courseId ? String(params.courseId) : activeCourseId;
+  const showsBadge = /^\/(courses|mensagens)(\/|$)/.test(pathname ?? '');
+  const showsSwitch = showsBadge || pathname === '/' || pathname === '/calendario';
+  const urlCourseId = params?.courseId ? String(params.courseId) : null;
 
-  const { isStudentOnly } = useViewRole();
+  const { rolesFeatureEnabled: granular } = useViewRole();
+  // No modo padrão a lista de /courses é da visão global (o curso expandido
+  // segue a mesma visão); no granular continua valendo o curso expandido.
+  const courseId = urlCourseId ?? (granular ? activeCourseId : null);
+
   const { role, scopedRoles, canSwitch, setRole, rolesLoaded, canvasConnected, rolesFeatureEnabled } =
     useRole(courseId);
 
-  // Papel só importa dentro de um curso — e só depois de conhecido: sem o
-  // status do Canvas o padrão é o menor privilégio, que não pode virar um selo.
-  if (!courseId || !rolesLoaded) return null;
+  // Sem o status do Canvas o padrão é o menor privilégio, que não pode virar um selo.
+  if (!showsSwitch || !rolesLoaded) return null;
+  if (rolesFeatureEnabled && !courseId) return null;
 
   // Modo granular (ADR-0028, atrás de NEXT_PUBLIC_ROLES_ENABLED=true)
   if (rolesFeatureEnabled) {
@@ -81,21 +89,25 @@ export default function ViewRoleSwitcher() {
     );
   }
 
-  // Modo legado (ADR-0027, comportamento padrão quando ROLES_ENABLED !== 'true'):
-  // a visão Professor/Aluno também vale só para este curso.
+  // Modo padrão: visão Professor/Aluno da conta (ADR-0034).
+  if (!canvasConnected) return null;
   if (!canSwitch) {
-    // Só afirma "Aluno" quando o Canvas confirmou que a conta é só de aluno.
-    if (!isStudentOnly) return null;
+    if (!showsBadge) return null;
+    const option = LEGACY_OPTIONS.find((o) => o.value === role) ?? LEGACY_OPTIONS[1];
+    const Icon = option.Icon;
     return (
-      <span className="topbar-role-badge" title="Seu papel neste curso: Aluno">
-        <GraduationCap size={14} strokeWidth={1.8} aria-hidden="true" />
-        <span>Aluno</span>
+      <span
+        className="topbar-role-badge"
+        title={urlCourseId ? `Seu papel neste curso: ${option.label}` : `Sua visão do Canvas Tools: ${option.label}`}
+      >
+        <Icon size={14} strokeWidth={1.8} aria-hidden="true" />
+        <span>{option.label}</span>
       </span>
     );
   }
 
   return (
-    <div className="segmented topbar-role-switch" role="radiogroup" aria-label="Visão do curso">
+    <div className="segmented topbar-role-switch" role="radiogroup" aria-label="Visão do Canvas Tools">
       {LEGACY_OPTIONS.map(({ value, label, Icon }) => (
         <button
           key={value}
@@ -103,7 +115,7 @@ export default function ViewRoleSwitcher() {
           role="radio"
           aria-checked={role === value}
           aria-label={`Visão ${label}`}
-          title={`Ver este curso como ${label}`}
+          title={`Ver o Canvas Tools como ${label}`}
           className={`segmented-btn${role === value ? ' active' : ''}`}
           onClick={() => setRole(value)}
         >
