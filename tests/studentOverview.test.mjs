@@ -254,3 +254,14 @@ test('matchesQuickFilter filtra pendências atrasadas, abaixo de 60 e exclui loa
   assert.equal(matchesQuickFilter(rowLoading, 'below60'), false);
   assert.equal(matchesQuickFilter(rowFailed, 'late'), false);
 });
+
+test('dayOffset retorna null para data inválida e scoreboard respeita seleção manual com omitidas', () => {
+  assert.equal(dayOffset('data-invalida'), null);
+  const items = [
+    { id: '1', pts: 20, s: 'nota', n: 15, counts: true },
+    { id: '2', pts: 10, s: 'nota', n: 8, counts: false },
+  ];
+  const board = scoreboard(items, new Set(['1', '2']));
+  assert.equal(board.gained, 23);
+  assert.equal(board.worth, 30);
+});

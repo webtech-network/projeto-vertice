@@ -35,13 +35,19 @@ export async function listAiIntegrations(userId) {
 // Config completa + chave decifrada de uma integração — usado pelas rotas
 // de geração e de listagem de modelos. `null` se a integração não existe,
 // não é do usuário, ou está inativa.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function getAiIntegration(userId, integrationId) {
+  if (!UUID_RE.test(String(integrationId ?? ''))) return null;
   const admin = createSupabaseAdminClient();
   const { data, error } = await admin.rpc('get_ai_integration', {
     p_user_id: userId,
     p_integration_id: integrationId,
   });
-  if (error) throw error;
+  if (error) {
+    if (error.code === '22P02') return null;
+    throw error;
+  }
   const row = data?.[0];
   if (!row?.api_key) return null;
   return {

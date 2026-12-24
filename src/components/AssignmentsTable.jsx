@@ -171,13 +171,14 @@ export default function AssignmentsTable({
         : null;
 
   useEffect(() => {
-    if (focusedRef.current || focusId == null) return;
+    const targetKey = focusId != null ? `${courseId}:${focusId}` : null;
+    if (!targetKey || focusedRef.current === targetKey) return;
     const row = document.querySelector(`[data-assignment-row="${focusId}"]`);
     if (!row) return;
-    focusedRef.current = true;
+    focusedRef.current = targetKey;
     if (focusAssignmentId != null) setExpandedIds((prev) => new Set(prev).add(focusId));
     row.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  });
+  }, [courseId, focusId, focusAssignmentId]);
 
   const sorted = useMemo(() => {
     if (!sort.key) return filtered;

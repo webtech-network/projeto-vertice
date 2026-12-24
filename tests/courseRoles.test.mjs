@@ -52,8 +52,13 @@ test('rolesAreStale: sem data ou acima de 24 h', () => {
   assert.equal(rolesAreStale({ roles_checked_at: new Date(now - 1000).toISOString() }, now), false);
 });
 
-test('resolveViewRole: sem status => menor privilégio (aluno, sem alternar)', () => {
+test('resolveViewRole: sem status ou desconectado => menor privilégio (aluno, sem alternar)', () => {
   assert.deepEqual(resolveViewRole({ status: null, storedRole: 'teacher' }), {
+    viewRole: 'student',
+    canSwitchRole: false,
+    isStudentOnly: false,
+  });
+  assert.deepEqual(resolveViewRole({ status: { connected: false, roles: [] }, storedRole: 'teacher' }), {
     viewRole: 'student',
     canSwitchRole: false,
     isStudentOnly: false,

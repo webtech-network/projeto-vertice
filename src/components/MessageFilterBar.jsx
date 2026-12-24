@@ -58,9 +58,9 @@ export default function MessageFilterBar({
   resultCount = null,
 }) {
   const triage = useTriageMap();
-  const [integrationId, setIntegrationId] = useState(
-    integrations.find((i) => i.isDefault)?.id || integrations[0]?.id || '',
-  );
+  const defaultIntegrationId = integrations.find((i) => i.isDefault)?.id || integrations[0]?.id || '';
+  const [integrationId, setIntegrationId] = useState(defaultIntegrationId);
+  const activeIntegrationId = integrations.some((i) => i.id === integrationId) ? integrationId : defaultIntegrationId;
   const [classifying, setClassifying] = useState(false);
   const [triageError, setTriageError] = useState(null);
   const [triageInfo, setTriageInfo] = useState(null);
@@ -70,18 +70,20 @@ export default function MessageFilterBar({
 
   // Classifica as conversas ainda sem triagem válida (mais recentes primeiro).
   async function classify() {
-    const pending = conversations
-      .filter((c) => triage[String(c.id)]?.at !== (c.last_message_at || c.start_at || ''))
-      .slice(0, TRIAGE_BATCH);
+    const allPending = conversations.filter(
+      (c) => triage[String(c.id)]?.at !== (c.last_message_at || c.start_at || ''),
+    );
+    const pending = allPending.slice(0, TRIAGE_BATCH);
     setTriageError(null);
     setTriageInfo(null);
     if (pending.length === 0) {
       setTriageInfo('Todas as conversas visíveis já estão classificadas.');
       return;
     }
+    if (!activeIntegrationId) return;
     setClassifying(true);
     try {
-      const response = await fetch(`/api/ai/integrations/${integrationId || integrations[0]?.id}/triage-messages`, {
+      const response = await fetch(`/api/ai/integrations/${activeIntegrationId}/triage-messages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -93,10 +95,10 @@ export default function MessageFilterBar({
       const atById = Object.fromEntries(pending.map((c) => [String(c.id), c.last_message_at || c.start_at || '']));
       saveTriageResults(data.categories || {}, atById);
       const done = Object.keys(data.categories || {}).length;
-      const rest = conversations.length - pending.length;
+      const rest = allPending.length - pending.length;
       setTriageInfo(
         `${done} de ${pending.length} conversa${pending.length === 1 ? '' : 's'} classificada${done === 1 ? '' : 's'}.` +
-          (rest > 0 && pending.length === TRIAGE_BATCH ? ' Clique de novo para continuar.' : ''),
+          (rest > 0 ? ' Clique de novo para continuar.' : ''),
       );
     } catch (err) {
       setTriageError(err.message);

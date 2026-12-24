@@ -155,6 +155,9 @@ export default function CourseWorkspaceTabs({
 
   const defaultTab = visibleTabs[0]?.key ?? (canSeeStudentGrades ? 'notas-aluno' : 'notas');
   const [rawTab, setTabState] = useState(TAB_KEYS.includes(initialTab) ? initialTab : null);
+  useEffect(() => {
+    if (TAB_KEYS.includes(initialTab)) setTabState(initialTab);
+  }, [initialTab]);
   const currentTab = rawTab ?? defaultTab;
   const isTabAllowed = visibleTabs.some((t) => t.key === currentTab);
   const tab = rolesLoaded && !isTabAllowed ? defaultTab : currentTab;

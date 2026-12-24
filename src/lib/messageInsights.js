@@ -98,14 +98,19 @@ export function filterConversations(conversations, filters = {}, ctx = {}) {
   });
 }
 
+function escapeRegExp(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 // Atividades do curso cujo nome aparece no texto (assunto + thread).
 export function findMentionedAssignments(text, assignments = [], { max = 3 } = {}) {
-  const haystack = ` ${normalizeText(text).replace(/\s+/g, ' ')} `;
+  const haystack = normalizeText(text).replace(/\s+/g, ' ');
   const found = [];
   for (const a of assignments) {
     const name = normalizeText(a?.name).replace(/\s+/g, ' ').trim();
     if (name.replace(/[^a-z0-9]/g, '').length < 4) continue;
-    if (haystack.includes(name)) found.push(a);
+    const pattern = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(name)}(?:$|[^a-z0-9])`);
+    if (pattern.test(haystack)) found.push(a);
   }
   // Nome mais longo primeiro ("Trabalho 2 - Parte B" antes de "Trabalho 2").
   found.sort((a, b) => String(b.name).length - String(a.name).length);
@@ -118,7 +123,8 @@ export function parseTriageResponse(text, requestedIds = []) {
   const allowed = new Set(requestedIds.map(String));
   const result = {};
   for (const line of String(text ?? '').split(/\r?\n/)) {
-    const match = line.match(/(\d+)\s*[:=\-–]\s*([a-zA-ZÀ-ú]+)/);
+    const cleaned = line.replace(/[*`]/g, '');
+    const match = cleaned.match(/(\d+)\s*[:=\-–—]\s*([a-zA-ZÀ-ú]+)/);
     if (!match) continue;
     const id = match[1];
     const category = normalizeText(match[2]);
@@ -130,7 +136,7 @@ export function parseTriageResponse(text, requestedIds = []) {
 // Troca {variavel} pelos valores conhecidos; desconhecidas ficam como estão.
 export function applyTemplateVariables(text, vars = {}) {
   return String(text ?? '').replace(/\{(\w+)\}/g, (whole, key) => {
-    const value = vars[key];
+    const value = Object.hasOwn(vars, key) ? vars[key] : undefined;
     return value == null || value === '' ? whole : String(value);
   });
 }
@@ -141,10 +147,19 @@ export function firstName(name) {
 
 // Variáveis conhecidas ao responder: o curso e, com uma pessoa só, o nome dela.
 export function replyTemplateVars(conversation, currentUserId) {
-  const other = (conversation.participants || []).find((p) => String(p.id) !== String(currentUserId));
+  const participants = conversation.participants || [];
+  let other = null;
+  if (Array.isArray(conversation.audience)) {
+    if (conversation.audience.length === 1) {
+      other = participants.find((p) => String(p.id) === String(conversation.audience[0])) ?? null;
+    }
+  } else if (currentUserId != null) {
+    const others = participants.filter((p) => String(p.id) !== String(currentUserId));
+    if (others.length === 1) other = others[0];
+  }
   return {
     curso: conversation.context_name,
-    aluno: otherPeopleCount(conversation, currentUserId) === 1 ? firstName(other?.name) : undefined,
+    aluno: other ? firstName(other.name) : undefined,
   };
 }
 

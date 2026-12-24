@@ -72,9 +72,9 @@ export default function ComposeMessage({
   const nameById = useMemo(() => new Map(people.map((u) => [u.id, u.name])), [people]);
   const searchTerm = recipientSearch.trim().toLowerCase();
   const available = people.filter((u) => !selected.includes(u.id) && (!searchTerm || u.name.toLowerCase().includes(searchTerm)));
-  const [integrationId, setIntegrationId] = useState(
-    integrations.find((i) => i.isDefault)?.id || integrations[0]?.id || '',
-  );
+  const defaultIntegrationId = integrations.find((i) => i.isDefault)?.id || integrations[0]?.id || '';
+  const [integrationId, setIntegrationId] = useState(defaultIntegrationId);
+  const activeIntegrationId = integrations.some((i) => i.id === integrationId) ? integrationId : defaultIntegrationId;
   const [improving, setImproving] = useState(false);
   const [improveError, setImproveError] = useState(null);
   const [sending, setSending] = useState(false);
@@ -82,12 +82,12 @@ export default function ComposeMessage({
   const [result, setResult] = useState(null); // { recipientCount, failedBatches } | null
 
   async function handleImprove() {
-    if (!body.trim()) return;
+    if (!body.trim() || !activeIntegrationId) return;
     setImproving(true);
     setImproveError(null);
     try {
       const custom = await getCustomPrompt('improveMessage');
-      const response = await fetch(`/api/ai/integrations/${integrationId}/improve-message`, {
+      const response = await fetch(`/api/ai/integrations/${activeIntegrationId}/improve-message`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -343,7 +343,7 @@ export default function ComposeMessage({
             onClick={() => {
               setSubject(initialSubject);
               setBody('');
-              draft.discard();
+              draft.discard({ subject: initialSubject, body: '' });
             }}
           >
             Descartar
@@ -362,7 +362,7 @@ export default function ComposeMessage({
           {integrations.length > 1 && (
             <select
               aria-label="Integração de IA"
-              value={integrationId}
+              value={activeIntegrationId}
               onChange={(e) => setIntegrationId(e.target.value)}
             >
               {integrations.map((i) => (

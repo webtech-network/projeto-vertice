@@ -93,3 +93,19 @@ test('contagem cortada: só cursos no fim do que foi lido ou zerados ficam como 
   assert.deepEqual([...partial].sort(), ['1', '2', '3']);
   assert.deepEqual([...possiblyUndercountedCourses(conversations, counts, 1)].sort(), ['1', '3']);
 });
+
+test('parseAudience rejeita minScore vazio, null ou booleano', async () => {
+  const { parseAudience } = await import('../src/lib/messagesRules.js');
+  assert.equal(parseAudience({ kind: 'below', assignmentId: '10', minScore: '' }).ok, false);
+  assert.equal(parseAudience({ kind: 'below', assignmentId: '10', minScore: '   ' }).ok, false);
+  assert.equal(parseAudience({ kind: 'below', assignmentId: '10', minScore: null }).ok, false);
+  assert.equal(parseAudience({ kind: 'below', assignmentId: '10', minScore: false }).ok, false);
+  assert.deepEqual(parseAudience({ kind: 'below', assignmentId: '10', minScore: 6 }), {
+    ok: true,
+    audience: { kind: 'below', assignmentId: '10', minScore: 6 },
+  });
+  assert.deepEqual(parseAudience({ kind: 'below', assignmentId: '10', minScore: '7.5' }), {
+    ok: true,
+    audience: { kind: 'below', assignmentId: '10', minScore: 7.5 },
+  });
+});

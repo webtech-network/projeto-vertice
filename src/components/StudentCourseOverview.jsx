@@ -363,28 +363,31 @@ export default function StudentCourseOverview({
   const othersOpen =
     favorites.length === 0 || showOthers || Boolean(search.trim()) || Boolean(quickFilter) || (open && others.some((r) => r.id === open.courseId));
 
+  const summaryScope = useMemo(() => {
+    const fav = rows.filter((r) => r.course.is_favorite);
+    return fav.length > 0 ? fav : rows;
+  }, [rows]);
+
   const urgent = useMemo(
     () =>
-      rows
-        .filter((r) => r.course.is_favorite)
+      summaryScope
         .flatMap((r) => openItems(r.items).filter((i) => i.d < WINDOW_DAYS).map((item) => ({ item, row: r })))
         .sort((a, b) => a.item.d - b.item.d),
-    [rows],
+    [summaryScope],
   );
-  const failedNames = rows.filter((r) => r.course.is_favorite && r.failed.atividades).map((r) => r.course.name);
-  const favoritesLoading = rows.some((r) => r.course.is_favorite && r.loading.atividades);
+  const failedNames = summaryScope.filter((r) => r.failed.atividades).map((r) => r.course.name);
+  const favoritesLoading = summaryScope.some((r) => r.loading.atividades);
 
   // Sem nada nos próximos 14 dias: a faixa vira "Tudo em dia", com a próxima
   // entrega depois da janela e o que já foi entregue no semestre.
   const clear = useMemo(() => {
-    const fav = rows.filter((r) => r.course.is_favorite);
-    const later = fav
+    const later = summaryScope
       .map((r) => ({ item: nextDue(r.items), row: r }))
       .filter((x) => x.item)
       .sort((a, b) => a.item.d - b.item.d)[0];
-    const done = fav.flatMap((r) => r.items).filter((i) => i.s === 'entregue' || i.s === 'nota');
+    const done = summaryScope.flatMap((r) => r.items).filter((i) => i.s === 'entregue' || i.s === 'nota');
     return { later: later ?? null, delivered: done.length, graded: done.filter((i) => i.s === 'nota').length };
-  }, [rows]);
+  }, [summaryScope]);
 
   // ---- abrir / fechar o painel -------------------------------------------
 
@@ -470,7 +473,10 @@ export default function StudentCourseOverview({
       const isEditable =
         target instanceof HTMLElement &&
         (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
-      if (isEditable) return;
+      const inCompositeWidget =
+        target instanceof HTMLElement &&
+        Boolean(target.closest('[role="radiogroup"], [role="tablist"], [role="menu"], [role="listbox"]'));
+      if (isEditable || inCompositeWidget) return;
       const otherDialog = document.querySelector('dialog[open], [role="dialog"]:not(.so-panel)');
       if (otherDialog || messagesModalCourseId) return;
 
@@ -490,7 +496,8 @@ export default function StudentCourseOverview({
         }
         return;
       }
-      if (open && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      const inCompactList = target instanceof HTMLElement && Boolean(target.closest('.so-compact-list'));
+      if (open && inCompactList && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
         e.preventDefault();
         step(e.key === 'ArrowUp' ? -1 : 1);
       }
@@ -650,7 +657,7 @@ export default function StudentCourseOverview({
           <p className="so-summary">{summarySentence(urgent, failedNames)}</p>
         )}
 
-        {!compact && !favoritesLoading && urgent.length === 0 && favorites.length > 0 && (
+        {!compact && !favoritesLoading && urgent.length === 0 && summaryScope.length > 0 && (
           <div className="so-first is-clear">
             <h2 className="so-first-title">
               Nada por <br />
@@ -893,7 +900,7 @@ export default function StudentCourseOverview({
           </header>
           <div className="so-panel-body">
             <CourseWorkspaceTabs
-              key={`${openRow.id}:${open.section}:${open.assignmentId ?? ''}:${open.conversationId ?? ''}:${open.fileId ?? ''}`}
+              key={openRow.id}
               courseId={openRow.course.id}
               courseCode={openRow.course.course_code}
               initialTab={SECTIONS.find((s) => s.id === open.section)?.tab}
@@ -1645,7 +1652,7 @@ function CompactCardTimeline({ items, today, calm = false }) {
           'cb-tl-slot',
           d === 0 ? 'is-today' : '',
           weekend && d !== 0 && !st ? 'is-weekend' : '',
-          st && d !== 0 ? `is-${st}` : '',
+          st ? `is-${st}` : '',
           tip ? 'cb-has-tip' : '',
         ]
           .filter(Boolean)

@@ -16,14 +16,13 @@ export function useMessageDraft(key, { initialSubject = '', initialBody = '' } =
   const discardedRef = useRef(null);
 
   useEffect(() => {
+    discardedRef.current = null;
     const draft = getDraft(key);
-    if (draft) {
-      if (draft.subject && !initialSubject) setSubject(draft.subject);
-      if (draft.body) setBody(draft.body);
-      setRestored(true);
-    } else {
-      setRestored(false);
-    }
+    const usedSubject = Boolean(draft?.subject && !initialSubject);
+    const usedBody = Boolean(draft?.body);
+    setSubject(usedSubject ? draft.subject : initialSubject);
+    setBody(usedBody ? draft.body : initialBody);
+    setRestored(usedSubject || usedBody);
     // Só ao trocar de contexto: os iniciais vêm de quem abre o compose.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
@@ -42,11 +41,15 @@ export function useMessageDraft(key, { initialSubject = '', initialBody = '' } =
       discardedRef.current = null;
       saveDraft(key, { subject, body });
     }, 400);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+    };
   }, [key, subject, body]);
 
-  const discard = useCallback(() => {
-    discardedRef.current = valuesRef.current;
+  const discard = useCallback((nextValues) => {
+    discardedRef.current = nextValues
+      ? { subject: nextValues.subject ?? '', body: nextValues.body ?? '' }
+      : valuesRef.current;
     clearDraft(keyRef.current);
     setRestored(false);
   }, []);

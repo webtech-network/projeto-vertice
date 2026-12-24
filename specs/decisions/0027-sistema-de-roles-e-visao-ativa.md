@@ -1,6 +1,6 @@
 ---
 title: Sistema de roles e visão ativa (Professor vs. Aluno)
-status: accepted
+status: superseded
 date: 2026-11-28
 supersedes: []
 superseded_by: [0034]

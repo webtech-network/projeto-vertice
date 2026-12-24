@@ -81,6 +81,8 @@ export function notifyMessaging(event) {
 export function subscribeMessaging(handler) {
   if (typeof BroadcastChannel === 'undefined') return () => {};
   const channel = new BroadcastChannel(CHANNEL_NAME);
-  channel.onmessage = (e) => handler(e.data);
+  channel.onmessage = (e) => {
+    if (e.data && typeof e.data === 'object') handler(e.data);
+  };
   return () => channel.close();
 }

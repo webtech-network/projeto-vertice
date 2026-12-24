@@ -5,6 +5,7 @@ import { Save, Pencil, X } from 'lucide-react';
 import MarkdownEditor from './MarkdownEditor';
 import { markdownToHtml } from '@/lib/markdown';
 import { getCourseNote, saveCourseNoteLocal, toApp as noteToApp } from '@/lib/courseNotes/courseNotesRepo';
+import { getQueryClient } from '@/lib/query/queryClient';
 import { useRealtimeTable } from '@/lib/realtime/useRealtimeTable';
 
 function formatDateTime(iso) {
@@ -94,6 +95,7 @@ export default function CourseNoteEditor({ courseId, courseCode }) {
       savedTextRef.current = text;
       setLastSavedAt(record.updatedAt);
       setMode('view');
+      getQueryClient()?.invalidateQueries({ queryKey: ['course-notes', 'all'] });
     } finally {
       setSaving(false);
     }

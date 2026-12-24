@@ -106,15 +106,25 @@ export default function WorkspaceEditModal({ workspace, onClose }) {
     return !term || c.name?.toLowerCase().includes(term);
   });
 
+  const initialProjectIds = useMemo(() => getResourceIdsForWorkspace(workspace.id, 'project'), [getResourceIdsForWorkspace, workspace.id]);
+  const initialCourseIds = useMemo(() => getResourceIdsForWorkspace(workspace.id, 'course'), [getResourceIdsForWorkspace, workspace.id]);
+  const isDirty =
+    name.trim() !== workspace.name.trim() ||
+    color !== (workspace.color ?? null) ||
+    selectedProjectIds.length !== initialProjectIds.length ||
+    selectedProjectIds.some((id) => !initialProjectIds.includes(id)) ||
+    selectedCourseIds.length !== initialCourseIds.length ||
+    selectedCourseIds.some((id) => !initialCourseIds.includes(id));
+
   return (
-    <Modal title={`Editar ambiente "${workspace.name}"`} onClose={onClose} preventBackdropClose={Boolean(name.trim())}>
+    <Modal title={`Editar ambiente "${workspace.name}"`} onClose={onClose} preventBackdropClose={isDirty}>
       <form onSubmit={handleSave}>
         <label className="compose-message-field">
           <span>Nome</span>
           <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome do ambiente" />
         </label>
 
-        <label className="compose-message-field">
+        <div className="compose-message-field">
           <span>Cor</span>
           <div className="project-color-picker" role="radiogroup" aria-label="Cor do ambiente">
             <button
@@ -144,7 +154,7 @@ export default function WorkspaceEditModal({ workspace, onClose }) {
               </button>
             ))}
           </div>
-        </label>
+        </div>
 
         <div className="compose-message-field">
           <span>Associações</span>

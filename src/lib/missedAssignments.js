@@ -42,10 +42,13 @@ export function getStoredMissedAssignments() {
 export function setStoredMissedAssignments(map, { syncRemote = false } = {}) {
   if (typeof window === 'undefined') return;
   const clean = sanitizeMissedMap(map);
+  const raw = JSON.stringify(clean);
+  cachedRaw = raw;
+  cachedMap = clean;
   try {
-    window.localStorage.setItem(MISSED_ASSIGNMENTS_KEY, JSON.stringify(clean));
+    window.localStorage.setItem(MISSED_ASSIGNMENTS_KEY, raw);
   } catch {
-    // best-effort
+    // best-effort (mantém cachedMap atualizado em memória)
   }
   if (syncRemote) {
     userChanged = true;

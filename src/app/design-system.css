@@ -1088,8 +1088,17 @@
   padding: 0;
 }
 
+.dashboard-content:has(> .courses-bento) > .alert {
+  margin: var(--ds-space-m) var(--ds-space-lg) 0;
+}
+
 .courses-bento .page {
-  padding: 0 var(--page-gutter) var(--ds-space-xxxl);
+  padding: var(--ds-space-lg) var(--page-gutter) var(--ds-space-xxxl);
+}
+
+.courses-bento .page:has(> .ds-hero:first-child),
+.courses-bento .page:has(> .course-browser > .ds-hero:first-child) {
+  padding-top: 0;
 }
 
 .courses-bento .so,
@@ -1108,6 +1117,21 @@
   border-radius: var(--ds-radius);
   background: var(--cb-container);
   border: 1px solid var(--cb-outline-variant);
+}
+
+.courses-bento .ds-hero .cb-stats-pill {
+  background: color-mix(in srgb, var(--ds-hero-fg) 8%, var(--ds-hero));
+  border-color: color-mix(in srgb, var(--ds-hero-fg) 22%, transparent);
+}
+
+.courses-bento .ds-hero .btn-primary {
+  background: var(--ds-action-bg);
+  color: var(--ds-action-fg);
+}
+
+:root[data-palette='essencial'] .courses-bento .ds-hero .btn-primary {
+  background: var(--ds-hero-fg);
+  color: var(--ds-hero);
 }
 
 .courses-bento .cb-stat {
@@ -1205,8 +1229,12 @@
 }
 
 .courses-bento .so-controls .so-search .search-input:focus {
-  outline: none;
-  border-color: var(--cb-lime);
+  border-color: var(--cb-lime-strong);
+}
+
+.courses-bento .so-controls .so-search .search-input:focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 2px;
 }
 
 .courses-bento .cb-toolbar-right {
@@ -1245,8 +1273,12 @@
 }
 
 .courses-bento .so-controls .so-order select:focus {
-  outline: none;
-  border-color: var(--cb-lime);
+  border-color: var(--cb-lime-strong);
+}
+
+.courses-bento .so-controls .so-order select:focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 2px;
 }
 
 .courses-bento .so-controls .segmented {
@@ -1758,6 +1790,24 @@
 .courses-bento .cb-tl-slot.is-entregue {
   height: 10px;
   background: var(--cb-success-fg);
+}
+
+.courses-bento .cb-tl-slot.is-today.is-urgente {
+  height: 16px;
+  background: var(--cb-warning);
+  border-color: var(--cb-warning);
+}
+
+.courses-bento .cb-tl-slot.is-today.is-aberta {
+  height: 16px;
+  background: var(--cb-info);
+  border-color: var(--cb-info);
+}
+
+.courses-bento .cb-tl-slot.is-today.is-entregue {
+  height: 16px;
+  background: var(--cb-success-fg);
+  border-color: var(--cb-success-fg);
 }
 
 /* Legenda do modo Cartões: peças em tamanho fixo (fora da grade flex do cartão) */

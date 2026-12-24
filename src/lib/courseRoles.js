@@ -102,7 +102,9 @@ export function viewsForRoles(roles = []) {
 // Só alterna quem tem os dois papéis; com um papel só, a visão fica cravada nele.
 // Sem status (falha), vale o menor privilégio: 'student' e sem alternância.
 export function resolveViewRole({ status, storedRole }) {
-  if (!status) return { viewRole: 'student', canSwitchRole: false, isStudentOnly: false };
+  if (!status || status.connected === false) {
+    return { viewRole: 'student', canSwitchRole: false, isStudentOnly: false };
+  }
   const roles = Array.isArray(status.roles) ? status.roles : [];
   const isStudentOnly = roles.length > 0 && !roles.includes('teacher') && roles.includes('student');
   if (isStudentOnly) return { viewRole: 'student', canSwitchRole: false, isStudentOnly };

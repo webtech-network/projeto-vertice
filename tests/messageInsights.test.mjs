@@ -261,9 +261,25 @@ test('selectStudentsBySubmission: faltante com zero automático conta como não 
   assert.deepEqual(selectStudentsBySubmission(students, subs, audience).map((s) => s.id), [1]);
 });
 
-test('replyTemplateVars: nome só em conversa com uma pessoa', () => {
+test('replyTemplateVars: nome só em conversa com uma pessoa e respeita audience', () => {
   const participants = [{ id: 1, name: 'Eu' }, { id: 2, name: 'Ana Lima' }, { id: 3, name: 'Bia' }];
   const vars = replyTemplateVars({ context_name: 'BD', participants: participants.slice(0, 2) }, 1);
   assert.deepEqual(vars, { curso: 'BD', aluno: 'Ana' });
   assert.equal(replyTemplateVars({ participants }, 1).aluno, undefined);
+  assert.equal(replyTemplateVars({ participants, audience: [3] }, 1).aluno, 'Bia');
+  assert.equal(replyTemplateVars({ participants: participants.slice(0, 2) }, null).aluno, undefined);
+});
+
+test('applyTemplateVariables não resolve propriedades do Object.prototype', () => {
+  assert.equal(applyTemplateVariables('obj {toString} {constructor} {aluno}', { aluno: 'Ana' }), 'obj {toString} {constructor} Ana');
+});
+
+test('findMentionedAssignments exige fronteira de palavra e parseTriageResponse aceita markdown', () => {
+  const found = findMentionedAssignments('Sua aprovacao na Lista 10 saiu.', [
+    { id: 1, name: 'Prova' },
+    { id: 2, name: 'Lista 1' },
+  ]);
+  assert.deepEqual(found, []);
+  const parsed = parseTriageResponse('**101**: duvida\n102 — **pedido**\n`103`: aviso', [101, 102, 103]);
+  assert.deepEqual(parsed, { 101: 'duvida', 102: 'pedido', 103: 'aviso' });
 });

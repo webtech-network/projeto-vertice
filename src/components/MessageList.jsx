@@ -40,6 +40,7 @@ import MessageTemplatePicker from './MessageTemplatePicker';
 import { getQueryClient } from '@/lib/query/queryClient';
 import { forgetReadState, recallReadState, rememberReadState } from '@/lib/archivedReadState';
 import {
+  cancelMessageListQueries,
   patchConversationInCaches,
   removeConversationFromActiveCaches,
   removeConversationFromArchivedCaches,
@@ -123,14 +124,15 @@ export default function MessageList({
   // Integração de IA do "Resumir com IA" (a resposta escolhe a sua no ReplyComposer).
   const integrationId = integrations.find((i) => i.isDefault)?.id || integrations[0]?.id || '';
 
+  const bulkTimerRef = useRef(null);
+  useEffect(() => () => {
+    if (bulkTimerRef.current) clearTimeout(bulkTimerRef.current);
+  }, []);
+
   const visible = conversations;
   expandedRef.current = expandedIds;
   const loadedThreadIdsRef = useRef(new Set());
   loadedThreadIdsRef.current = new Set(Object.keys(threads).map(Number));
-  // Seleção só do que ainda está na lista (filtros e arquivamento tiram linhas).
-  const selectedVisible = useMemo(() => visible.filter((c) => selectedIds.has(c.id)), [visible, selectedIds]);
-  const selectedUnreadCount = selectedVisible.filter((c) => c.workflow_state === 'unread').length;
-  const selectedReadCount = selectedVisible.length - selectedUnreadCount;
 
   const sorted = useMemo(() => {
     const getValue = SORTERS[sort.key];
@@ -143,6 +145,12 @@ export default function MessageList({
       return 0;
     });
   }, [visible, currentUserId, sort]);
+
+  const rendered = useMemo(() => sorted.slice(0, shown), [sorted, shown]);
+  // Seleção só do que está de fato visível na página atual (evita mutar linhas ocultas após ordenar).
+  const selectedVisible = useMemo(() => rendered.filter((c) => selectedIds.has(c.id)), [rendered, selectedIds]);
+  const selectedUnreadCount = selectedVisible.filter((c) => c.workflow_state === 'unread').length;
+  const selectedReadCount = selectedVisible.length - selectedUnreadCount;
 
   // Chegada pelo botão de mensagens do curso (focusLatest) ou por clique numa
   // mensagem específica do pop-up (focusConversationId): abre a conversa e rola até ela.
@@ -234,7 +242,7 @@ export default function MessageList({
   // Resposta enviada pelo ReplyComposer: o rascunho acabou (`sent` impede que
   // o efeito do rascunho o grave de novo) e a thread é recarregada.
   function handleSent(conversation) {
-    setAssist((prev) => (prev?.conversation.id === conversation.id ? { ...prev, sent: true } : prev));
+    setAssist((prev) => (prev?.conversation.id === conversation.id ? { ...prev, text: '', sent: true } : prev));
     clearDraft(`reply:${conversation.id}`);
     invalidateAfterMessaging();
     loadThread(conversation.id);
@@ -258,7 +266,7 @@ export default function MessageList({
   // Sem texto do popup, leva o rascunho salvo da conversa (se houver).
   function handleOpenWindow(conversation, draft = getDraft(`reply:${conversation.id}`)?.body ?? '') {
     setWindowError(null);
-    const result = openMessageWindow(conversation.id, { courseId, draft });
+    const result = openMessageWindow(conversation.id, { courseId: rowCourseIdOf(conversation, courseId), draft });
     if (result === 'blocked') {
       const message = 'O navegador bloqueou a nova janela. Libere os pop-ups do Vértice e tente de novo.';
       if (assist) setAssist((prev) => (prev ? { ...prev, notice: message } : prev));
@@ -297,7 +305,7 @@ export default function MessageList({
     if (starringIds.has(conversation.id)) return;
     const next = !conversation.starred;
     setStarringIds((prev) => new Set(prev).add(conversation.id));
-    await getQueryClient().cancelQueries({ queryKey: ['canvas', 'messages'] }).catch(() => {});
+    await cancelMessageListQueries();
     patchConversationInCaches(conversation.id, { starred: next });
     try {
       const response = await fetch(`/api/canvas/conversations/${conversation.id}`, {
@@ -361,7 +369,7 @@ export default function MessageList({
     if (readBusyIds.has(conversation.id)) return;
     const next = conversation.workflow_state === 'unread' ? 'read' : 'unread';
     setReadBusyIds((prev) => new Set(prev).add(conversation.id));
-    await getQueryClient().cancelQueries({ queryKey: ['canvas', 'messages'] }).catch(() => {});
+    await cancelMessageListQueries();
     try {
       await putReadState(conversation, next);
     } catch (err) {
@@ -389,11 +397,12 @@ export default function MessageList({
     }
     setBulkBusy(true);
     setBulkInfo(null);
-    await getQueryClient().cancelQueries({ queryKey: ['canvas', 'messages'] }).catch(() => {});
+    await cancelMessageListQueries();
     const ids = targets.map((c) => c.id);
     if (action !== 'archive') setReadStatesInCaches(new Map(ids.map((id) => [id, action])));
     let ok = false;
     let pending = false;
+    let serverError = null;
     try {
       const response = await fetch('/api/canvas/conversations', {
         method: 'PUT',
@@ -401,12 +410,15 @@ export default function MessageList({
         body: JSON.stringify({ action, ids }),
       });
       ok = response.ok;
-      if (ok) pending = (await response.json().catch(() => ({}))).done === false;
+      const data = await response.json().catch(() => ({}));
+      if (ok) pending = data.done === false;
+      else serverError = data.error || null;
     } catch {
       ok = false;
     }
     if (!ok) {
       if (action !== 'archive') setReadStatesInCaches(new Map(targets.map((c) => [c.id, c.workflow_state])));
+      if (serverError) setArchiveError(serverError);
     } else if (action === 'archive') {
       for (const c of targets) rememberReadState(c.id, c.workflow_state, currentUserId);
       removeConversationsFromActiveCaches(ids);
@@ -414,9 +426,15 @@ export default function MessageList({
     // Janela de conversa aberta para alguma delas: que se atualize também.
     if (ok) notifyMessaging({ type: 'bulk', action, ids });
     const refresh = () => (action === 'archive' ? invalidateAfterMessaging(courseId) : invalidateUnreadCount());
-    refresh();
+    if (!(ok && action === 'archive' && pending)) refresh();
     // Job do Canvas ainda rodando: busca de novo quando ele deve ter acabado.
-    if (pending) setTimeout(refresh, 10000);
+    if (pending) {
+      if (bulkTimerRef.current) clearTimeout(bulkTimerRef.current);
+      bulkTimerRef.current = setTimeout(() => {
+        bulkTimerRef.current = null;
+        refresh();
+      }, 10000);
+    }
     setBulkBusy(false);
     const n = targets.length;
     const plural = n === 1 ? '' : 's';
@@ -584,12 +602,12 @@ export default function MessageList({
                 type="checkbox"
                 className="select-box"
                 aria-label="Selecionar todas as conversas visíveis"
-                checked={selectedVisible.length > 0 && selectedVisible.length === sorted.slice(0, shown).length}
+                checked={rendered.length > 0 && selectedVisible.length === rendered.length}
                 ref={(el) => {
-                  if (el) el.indeterminate = selectedVisible.length > 0 && selectedVisible.length < sorted.slice(0, shown).length;
+                  if (el) el.indeterminate = selectedVisible.length > 0 && selectedVisible.length < rendered.length;
                 }}
                 onChange={(e) =>
-                  setSelectedIds(e.target.checked ? new Set(sorted.slice(0, shown).map((c) => c.id)) : new Set())
+                  setSelectedIds(e.target.checked ? new Set(rendered.map((c) => c.id)) : new Set())
                 }
               />
             </th>

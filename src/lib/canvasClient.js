@@ -471,13 +471,21 @@ export async function listConversations(client, { filter, scope, maxPages, meta 
  * attachments. Fetched on demand (only when a row is expanded in the UI),
  * not eagerly for every conversation in a list.
  */
+function assertNumericId(value, label = 'id') {
+  const s = String(value ?? '');
+  if (!/^\d+$/.test(s)) throw new Error(`Identificador numérico inválido (${label}).`);
+  return s;
+}
+
 export async function getConversation(client, conversationId) {
-  const response = await client.get(`/conversations/${conversationId}`);
+  const id = assertNumericId(conversationId, 'conversationId');
+  const response = await client.get(`/conversations/${id}`);
   return response.data;
 }
 
 export async function archiveConversation(client, conversationId) {
-  const response = await client.put(`/conversations/${conversationId}`, {
+  const id = assertNumericId(conversationId, 'conversationId');
+  const response = await client.put(`/conversations/${id}`, {
     conversation: { workflow_state: 'archived' },
   });
   return response.data;
@@ -489,7 +497,8 @@ export async function archiveConversation(client, conversationId) {
  * participant of the conversation, which is exactly "reply to this thread".
  */
 export async function replyToConversation(client, conversationId, body) {
-  const response = await client.post(`/conversations/${conversationId}/add_message`, { body });
+  const id = assertNumericId(conversationId, 'conversationId');
+  const response = await client.post(`/conversations/${id}/add_message`, { body });
   return response.data;
 }
 
@@ -552,12 +561,14 @@ export async function createConversation(client, { recipients, subject, body, co
 }
 
 export async function addCourseFavorite(client, courseId) {
-  const response = await client.post(`/users/self/favorites/courses/${courseId}`);
+  const id = assertNumericId(courseId, 'courseId');
+  const response = await client.post(`/users/self/favorites/courses/${id}`);
   return response.data;
 }
 
 export async function removeCourseFavorite(client, courseId) {
-  const response = await client.delete(`/users/self/favorites/courses/${courseId}`);
+  const id = assertNumericId(courseId, 'courseId');
+  const response = await client.delete(`/users/self/favorites/courses/${id}`);
   return response.data;
 }
 
@@ -593,7 +604,8 @@ export async function getStudentAssignmentAnalytics(client, courseId, studentId)
 // Favorita/desfavorita (`starred` do Canvas) — vale para qualquer papel; o
 // estado fica no próprio Canvas, então aparece igual na Caixa de Entrada de lá.
 export async function setConversationStarred(client, conversationId, starred) {
-  const response = await client.put(`/conversations/${conversationId}`, {
+  const id = assertNumericId(conversationId, 'conversationId');
+  const response = await client.put(`/conversations/${id}`, {
     conversation: { starred: Boolean(starred) },
   });
   return response.data;
@@ -601,7 +613,8 @@ export async function setConversationStarred(client, conversationId, starred) {
 
 // Marca como lida ou não lida (não mexe em arquivada/estrela).
 export async function setConversationReadState(client, conversationId, workflowState) {
-  const response = await client.put(`/conversations/${conversationId}`, {
+  const id = assertNumericId(conversationId, 'conversationId');
+  const response = await client.put(`/conversations/${id}`, {
     conversation: { workflow_state: workflowState === 'unread' ? 'unread' : 'read' },
   });
   return response.data;
@@ -635,7 +648,8 @@ export async function getUnreadConversationCount(client) {
 // Desarquiva: volta a conversa para a Caixa de Entrada como 'unread' ou 'read'
 // (o Canvas perde o estado original ao arquivar; quem chama informa).
 export async function unarchiveConversation(client, conversationId, workflowState = 'unread') {
-  const response = await client.put(`/conversations/${conversationId}`, {
+  const id = assertNumericId(conversationId, 'conversationId');
+  const response = await client.put(`/conversations/${id}`, {
     conversation: { workflow_state: workflowState === 'read' ? 'read' : 'unread' },
   });
   return response.data;

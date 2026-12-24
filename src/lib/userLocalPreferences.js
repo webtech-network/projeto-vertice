@@ -14,6 +14,8 @@ export const USER_SCOPED_PREFERENCE_KEYS = [
   'vertice:message-drafts',
 ];
 
+const WINDOW_DRAFT_PREFIX = 'vertice:message-window-draft:';
+
 export function clearUserScopedPreferences(storage = globalThis.window?.localStorage) {
   if (!storage) return;
   for (const key of USER_SCOPED_PREFERENCE_KEYS) {
@@ -22,5 +24,15 @@ export function clearUserScopedPreferences(storage = globalThis.window?.localSto
     } catch {
       // best-effort: não pode impedir o logout
     }
+  }
+  try {
+    const dynamicKeys = [];
+    for (let i = 0; i < (storage.length ?? 0); i += 1) {
+      const k = storage.key?.(i);
+      if (typeof k === 'string' && k.startsWith(WINDOW_DRAFT_PREFIX)) dynamicKeys.push(k);
+    }
+    for (const key of dynamicKeys) storage.removeItem(key);
+  } catch {
+    // best-effort
   }
 }

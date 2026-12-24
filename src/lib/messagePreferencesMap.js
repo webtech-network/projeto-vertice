@@ -14,8 +14,13 @@ export function sanitizeMessagePreferences(value) {
 
   const dismissedAwaiting = {};
   const rawDismissed = src.dismissedAwaiting && typeof src.dismissedAwaiting === 'object' ? src.dismissedAwaiting : {};
-  for (const [id, at] of Object.entries(rawDismissed).slice(-MAX_DISMISSED)) {
-    if (/^\d+$/.test(id) && typeof at === 'string') dismissedAwaiting[id] = at;
+  const dismissedEntries = Object.entries(rawDismissed)
+    .filter(([id, at]) => /^\d+$/.test(id) && typeof at === 'string')
+    .map(([id, at]) => [id, at.slice(0, 64)])
+    .sort((a, b) => (b[1] > a[1] ? 1 : b[1] < a[1] ? -1 : 0))
+    .slice(0, MAX_DISMISSED);
+  for (const [id, at] of dismissedEntries) {
+    dismissedAwaiting[id] = at;
   }
 
   const templates = [];

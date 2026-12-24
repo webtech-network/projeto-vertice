@@ -26,9 +26,14 @@ export async function GET(request) {
     (reason) => ({ status: 'rejected', reason }),
   );
 
-  const { courses: rawCourses } = await cachedCanvasRead(user.id, 'userCourses', () =>
-    listUserCoursesDetailed(client),
-  );
+  let rawCourses;
+  try {
+    ({ courses: rawCourses } = await cachedCanvasRead(user.id, 'userCourses', () =>
+      listUserCoursesDetailed(client),
+    ));
+  } catch {
+    return NextResponse.json({ error: 'Falha ao carregar cursos do Canvas.' }, { status: 502 });
+  }
   // Favorite AND published — an unpublished favorite course has no real
   // conversations worth surfacing here and would just be dead weight in the
   // context selector (see mensagens/page.jsx's note under the page title).

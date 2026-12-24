@@ -18,7 +18,9 @@ export function startOfDay(date = new Date()) {
 // Diferença em dias de calendário entre o prazo e hoje (negativo = passou).
 export function dayOffset(dueAt, today = startOfDay()) {
   if (!dueAt) return null;
-  const due = startOfDay(new Date(dueAt));
+  const parsed = new Date(dueAt);
+  if (Number.isNaN(parsed.getTime())) return null;
+  const due = startOfDay(parsed);
   return Math.round((due.getTime() - today.getTime()) / 86400000);
 }
 
@@ -36,7 +38,8 @@ export function toItem(assignment, today = startOfDay(), missedIds = null) {
   const d = dayOffset(assignment.due_at, today);
   if (!pts && d == null) return null;
 
-  const graded = sub.workflow_state === 'graded' && sub.score != null;
+  const hasNumericScore = sub.score != null && Number.isFinite(Number(sub.score));
+  const graded = hasNumericScore && (sub.workflow_state === 'graded' || sub.workflow_state === 'submitted' || sub.workflow_state === 'pending_review');
   const submitted = Boolean(sub.submitted_at) || ['submitted', 'pending_review'].includes(sub.workflow_state);
   const types = assignment.submission_types ?? [];
   const offline = types.length > 0 && types.every((t) => OFFLINE_SUBMISSION.has(t));
@@ -128,7 +131,7 @@ export function timelineItems(items = [], windowDays = WINDOW_DAYS) {
  * (pontos corrigidos que não vieram) e a marca de 60% sobre a escala.
  */
 export function scoreboard(items = [], selectedIds = null) {
-  const counted = items.filter((i) => i.counts && (!selectedIds || selectedIds.has(i.id)));
+  const counted = items.filter((i) => (selectedIds ? i.pts > 0 && selectedIds.has(i.id) : i.counts));
   // Não entregue conta como corrigida com zero.
   const graded = counted.filter((i) => i.s === 'nota' || i.s === 'perdida');
   const gained = graded.reduce((t, i) => t + (i.n ?? 0), 0);

@@ -83,9 +83,9 @@ docker compose exec -T db psql -U postgres -d postgres -c "notify pgrst, 'reload
 
 Migrações 20 a 22 (preferências do aluno, paleta de cores, Mensagens e curso em vários workspaces).
 **São dois arquivos com o número 20: aplique ambos**, nesta ordem, como `supabase_admin`. Todas
-podem ser reaplicadas; instalações novas já nascem com elas. A 22 roda numa transação só (`-1`),
-porque troca a chave primária, e **deve ir junto com o deploy**: o código anterior a ela não
-consegue mais vincular cursos a workspaces.
+podem ser reaplicadas; instalações novas já nascem com elas. A 22 roda numa transação só (`begin/commit` + `-1`),
+porque troca a chave primária, e **deve ser aplicada após o deploy** da nova versão: o app novo
+mantém fallback para bancos sem a 22, enquanto o código anterior a ela deixa de vincular cursos a workspaces.
 
 Se reiniciar só o banco com o app em uso, reinicie também o `auth` (`docker compose restart auth`):
 as conexões guardadas há menos de 1 min falham uma vez antes de se renovar.

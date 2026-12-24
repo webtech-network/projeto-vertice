@@ -1,3 +1,11 @@
+---
+title: Regra do selo "Aguardando sua resposta"
+status: accepted
+date: 2026-12-17
+supersedes: []
+superseded_by: []
+---
+
 # ADR-0036 — Regra do selo "Aguardando sua resposta"
 
 - **Status**: aceito · **Data**: 2026-12-17

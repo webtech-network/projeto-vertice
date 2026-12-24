@@ -18,6 +18,9 @@ function setFavoriteInServerCache(userId, courseId, isFavorite) {
 
 export async function POST(request, { params }) {
   const { courseId } = await params;
+  if (!/^\d+$/.test(String(courseId ?? ''))) {
+    return NextResponse.json({ error: 'Curso inválido.' }, { status: 400 });
+  }
   const { user, canvas, error } = await requireRole(request, { action: 'viewCourses', courseId });
   if (error) return error;
 
@@ -32,6 +35,9 @@ export async function POST(request, { params }) {
 
 export async function DELETE(request, { params }) {
   const { courseId } = await params;
+  if (!/^\d+$/.test(String(courseId ?? ''))) {
+    return NextResponse.json({ error: 'Curso inválido.' }, { status: 400 });
+  }
   const { user, canvas, error } = await requireRole(request, { action: 'viewCourses', courseId });
   if (error) return error;
 

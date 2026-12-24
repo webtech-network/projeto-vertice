@@ -23,12 +23,13 @@ export async function POST(request, { params }) {
   const text = typeof body?.text === 'string' ? body.text.trim() : '';
   if (!text) return NextResponse.json({ error: 'A conversa está vazia.' }, { status: 400 });
 
+  const subject = typeof body?.subject === 'string' && body.subject.trim() ? body.subject.trim() : '(sem assunto)';
   // O prompt da integração só é acrescentado (nunca substitui): o formato da
   // resposta precisa continuar o desta capability.
   const systemPrompt = resolvePrompt(SUMMARY_SYSTEM_PROMPT, config.systemPrompt, 'append');
   try {
     const summary = await completeText(getProvider(config.provider), config, {
-      text: `Assunto: ${String(body.subject || '(sem assunto)').slice(0, 300)}\n\n${text.slice(0, MAX_TEXT)}`,
+      text: `Assunto: ${subject.slice(0, 300)}\n\n${text.slice(0, MAX_TEXT)}`,
       systemPrompt,
     });
     return NextResponse.json({ summary: String(summary).trim() });

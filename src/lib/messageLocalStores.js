@@ -61,10 +61,13 @@ function createStore(key, sanitize) {
 export function sanitizeTriageMap(value) {
   const out = {};
   if (!value || typeof value !== 'object') return out;
-  for (const [id, entry] of Object.entries(value).slice(-MAX_TRIAGE)) {
-    if (/^\d+$/.test(id) && entry && TRIAGE_CATEGORIES.includes(entry.category) && typeof entry.at === 'string') {
-      out[id] = { category: entry.category, at: entry.at };
-    }
+  const entries = Object.entries(value)
+    .filter(([id, entry]) => /^\d+$/.test(id) && entry && TRIAGE_CATEGORIES.includes(entry.category) && typeof entry.at === 'string')
+    .map(([id, entry]) => [id, { category: entry.category, at: entry.at.slice(0, 64) }])
+    .sort((a, b) => (b[1].at > a[1].at ? 1 : b[1].at < a[1].at ? -1 : 0))
+    .slice(0, MAX_TRIAGE);
+  for (const [id, entry] of entries) {
+    out[id] = entry;
   }
   return out;
 }

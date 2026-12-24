@@ -26,9 +26,9 @@ export default function StudentMessageModal({ student, courseId, integrations = 
   const { subject, body, setSubject, setBody, discard } = useMessageDraft(`student:${courseId}:${student.id}`);
   const { course } = useCourseQuery(courseId);
   const templateVars = { aluno: firstName(student.name), curso: course?.name };
-  const [integrationId, setIntegrationId] = useState(
-    integrations.find((i) => i.isDefault)?.id || integrations[0]?.id || '',
-  );
+  const defaultIntegrationId = integrations.find((i) => i.isDefault)?.id || integrations[0]?.id || '';
+  const [integrationId, setIntegrationId] = useState(defaultIntegrationId);
+  const activeIntegrationId = integrations.some((i) => i.id === integrationId) ? integrationId : defaultIntegrationId;
   const [improving, setImproving] = useState(false);
   const [improveError, setImproveError] = useState(null);
   const [sending, setSending] = useState(false);
@@ -36,12 +36,12 @@ export default function StudentMessageModal({ student, courseId, integrations = 
   const [sent, setSent] = useState(false);
 
   async function handleImprove() {
-    if (!body.trim()) return;
+    if (!body.trim() || !activeIntegrationId) return;
     setImproving(true);
     setImproveError(null);
     try {
       const custom = await getCustomPrompt('improveMessage');
-      const response = await fetch(`/api/ai/integrations/${integrationId}/improve-message`, {
+      const response = await fetch(`/api/ai/integrations/${activeIntegrationId}/improve-message`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -132,7 +132,7 @@ export default function StudentMessageModal({ student, courseId, integrations = 
           {integrations.length > 1 && (
             <select
               aria-label="Integração de IA"
-              value={integrationId}
+              value={activeIntegrationId}
               onChange={(e) => setIntegrationId(e.target.value)}
             >
               {integrations.map((i) => (

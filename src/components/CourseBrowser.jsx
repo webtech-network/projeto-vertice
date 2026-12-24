@@ -369,8 +369,8 @@ function TeacherCourseBrowser({ infoHint = null }) {
   useEffect(() => {
     if (!coursesQuery.data || appliedDefaultFilterRef.current || userToggledFavoritesRef.current) return;
     appliedDefaultFilterRef.current = true;
-    if (!coursesQuery.data.some((c) => c.is_favorite)) setOnlyFavorites(false);
-  }, [coursesQuery.data]);
+    if (!courseList.some((c) => c.is_favorite)) setOnlyFavorites(false);
+  }, [coursesQuery.data, courseList]);
 
   const favoritesCount = useMemo(() => courseList.filter((c) => c.is_favorite).length, [courseList]);
   const publishedCount = useMemo(() => courseList.filter(isPublished).length, [courseList]);
@@ -378,7 +378,7 @@ function TeacherCourseBrowser({ infoHint = null }) {
 
   // Papéis cujo carregamento falhou (carimbado pela rota em cada curso) — aviso
   // em vez de esconder em silêncio os cursos desse papel.
-  const roleErrors = courseList[0]?.role_errors ?? [];
+  const roleErrors = coursesQuery.data?.[0]?.role_errors ?? [];
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();

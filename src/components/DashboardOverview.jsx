@@ -170,7 +170,13 @@ function NoticeWidget({ notices, loading }) {
       )}
       {open && (
         <Modal title="Avisos recentes" onClose={() => setOpen(false)}>
-          {items.length ? <NoticeList items={items} /> : <p>Nenhum aviso disponível.</p>}
+          {items.length ? (
+            <NoticeList items={items} />
+          ) : (
+            <p>
+              {notices?.unavailable ? 'Avisos indisponíveis no momento.' : 'Nenhum aviso disponível.'}
+            </p>
+          )}
         </Modal>
       )}
     </BentoWidget>

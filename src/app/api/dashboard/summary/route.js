@@ -50,7 +50,7 @@ export async function GET(request) {
   // `?role=` é só uma preferência de visão vinda do cliente: `teacher` só vale
   // para quem tem papel docente validado no servidor; senão cai para `student`
   // (que só restringe, nunca amplia, o que a pessoa já enxerga).
-  const hasTeacherRole = roles.some((r) => r === 'teacher' || r === 'ta');
+  const hasTeacherRole = roles.some((r) => r === 'teacher' || r === 'ta' || r === 'designer');
   const viewRole =
     roleParam === 'student'
       ? 'student'
@@ -89,11 +89,11 @@ export async function GET(request) {
     );
     if (isStudentMode) {
       rawCourses = allCourses.filter((c) =>
-        (c.user_roles ?? [c.user_role]).some((r) => r === 'student' || r === 'observer' || r === 'designer'),
+        (c.user_roles ?? [c.user_role]).some((r) => r === 'student' || r === 'observer'),
       );
     } else {
       rawCourses = allCourses.filter((c) =>
-        (c.user_roles ?? [c.user_role]).some((r) => r === 'teacher' || r === 'ta'),
+        (c.user_roles ?? [c.user_role]).some((r) => r === 'teacher' || r === 'ta' || r === 'designer'),
       );
     }
   } catch {

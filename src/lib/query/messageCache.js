@@ -15,6 +15,10 @@ const isCourseMessages = (query) =>
   query.queryKey[0] === 'canvas' && query.queryKey[1] === 'courses' && query.queryKey[3] === 'messages';
 const isMessageList = (query) => isInbox(query) || isCourseMessages(query);
 
+export function cancelMessageListQueries() {
+  return getQueryClient().cancelQueries({ predicate: isMessageList }).catch(() => {});
+}
+
 export function patchConversationInCaches(conversationId, patch) {
   getQueryClient().setQueriesData({ predicate: isMessageList }, (prev) =>
     patchConversation(prev, conversationId, patch),
@@ -40,10 +44,12 @@ export function removeConversationFromArchivedCaches(conversationId) {
 // Lote (ações em lote da lista): uma atualização por lista em cache.
 // `stateById` = Map id → workflow_state a gravar.
 export function setReadStatesInCaches(stateById) {
-  getQueryClient().setQueriesData({ predicate: isMessageList }, (prev) =>
-    patchConversations(prev, [...stateById.keys()], (c) =>
-      c.workflow_state === stateById.get(c.id) ? null : { workflow_state: stateById.get(c.id) },
-    ),
+  getQueryClient().setQueriesData(
+    { predicate: (query) => isMessageList(query) && !isArchivedList(query) },
+    (prev) =>
+      patchConversations(prev, [...stateById.keys()], (c) =>
+        c.workflow_state === stateById.get(c.id) ? null : { workflow_state: stateById.get(c.id) },
+      ),
   );
 }
 

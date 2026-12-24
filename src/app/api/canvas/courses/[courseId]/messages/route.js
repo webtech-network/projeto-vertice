@@ -22,6 +22,9 @@ const CONVERSATIONS_ERROR =
 // even when this one call fails.
 export async function GET(request, { params }) {
   const { courseId } = await params;
+  if (!/^\d+$/.test(String(courseId ?? ''))) {
+    return NextResponse.json({ error: 'Curso inválido.' }, { status: 400 });
+  }
   const { canvas, error } = await requireRole(request, { action: 'viewMessages', courseId });
   if (error) return error;
 
@@ -62,6 +65,9 @@ function chunk(array, size) {
 // course.
 export async function POST(request, { params }) {
   const { courseId } = await params;
+  if (!/^\d+$/.test(String(courseId ?? ''))) {
+    return NextResponse.json({ error: 'Curso inválido.' }, { status: 400 });
+  }
   const requestBody = await request.json().catch(() => null);
   const { subject, body, recipients: requestedRecipients, audience: requestedAudience } = requestBody || {};
 
@@ -85,6 +91,9 @@ export async function POST(request, { params }) {
 
   if (!body || typeof body !== 'string' || !body.trim()) {
     return NextResponse.json({ error: 'O corpo da mensagem é obrigatório.' }, { status: 400 });
+  }
+  if (subject != null && typeof subject !== 'string') {
+    return NextResponse.json({ error: 'Assunto inválido.' }, { status: 400 });
   }
 
   const client = canvas.client;

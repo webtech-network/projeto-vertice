@@ -26,9 +26,15 @@ export async function GET(request) {
 
   const client = canvas.client;
 
-  const { courses: rawCourses, roleErrors } = await cachedCanvasRead(user.id, 'userCourses', () =>
-    listUserCoursesDetailed(client),
-  );
+  let rawCourses;
+  let roleErrors;
+  try {
+    ({ courses: rawCourses, roleErrors } = await cachedCanvasRead(user.id, 'userCourses', () =>
+      listUserCoursesDetailed(client),
+    ));
+  } catch {
+    return NextResponse.json({ error: 'Falha ao carregar cursos do Canvas.' }, { status: 502 });
+  }
   const favoriteIds = rawCourses.filter((c) => c.is_favorite).map((c) => c.id);
   const favoritesNeedingGrading = rawCourses.filter((c) => c.is_favorite && (c.needs_grading_count ?? 0) > 0);
   const hasStudentCourse = rawCourses.some((c) => c.user_roles?.includes('student'));

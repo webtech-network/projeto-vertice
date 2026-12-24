@@ -70,7 +70,13 @@ export function parseAudience(audience) {
   if (!/^\d+$/.test(assignmentId)) return { ok: false, error: 'Escolha a atividade.' };
   if (audience.kind === 'missing') return { ok: true, audience: { kind: 'missing', assignmentId } };
   if (audience.kind === 'below') {
-    const minScore = Number(audience.minScore);
+    const raw = audience.minScore;
+    const minScore =
+      typeof raw === 'number'
+        ? raw
+        : typeof raw === 'string' && raw.trim() !== ''
+          ? Number(raw)
+          : NaN;
     if (!Number.isFinite(minScore)) return { ok: false, error: 'Informe a nota mínima.' };
     return { ok: true, audience: { kind: 'below', assignmentId, minScore } };
   }

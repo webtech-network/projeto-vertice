@@ -29,7 +29,11 @@ test('ordem antiga ou com abas de professor não some nem duplica atalho', () =>
 test('sanitizeMissedMap descarta entradas inválidas e normaliza ids', () => {
   assert.deepEqual(sanitizeMissedMap(null), {});
   assert.deepEqual(sanitizeMissedMap([1, 2]), {});
-  assert.deepEqual(sanitizeMissedMap({ 10: [1, '1', 2, ''], 11: 'x', 12: [] }), { 10: ['1', '2'] });
+  assert.deepEqual(sanitizeMissedMap({ 10: [1, '1', 2, '', null, 'abc'], 11: 'x', 12: [], abc: [1] }), { 10: ['1', '2'] });
+  const protoInput = JSON.parse('{"__proto__":["1"],"10":["5"]}');
+  const clean = sanitizeMissedMap(protoInput);
+  assert.deepEqual(clean, { 10: ['5'] });
+  assert.equal(Object.getPrototypeOf(clean), Object.prototype);
 });
 
 test('toggleInMissedMap marca e desmarca sem mexer nos outros cursos', () => {

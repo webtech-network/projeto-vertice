@@ -22,13 +22,20 @@ export async function POST(request, { params }) {
   }
 
   const body = await request.json().catch(() => null);
+  const seenIds = new Set();
   const conversations = (Array.isArray(body?.conversations) ? body.conversations : [])
-    .filter((c) => c && /^\d+$/.test(String(c.id)))
+    .filter((c) => {
+      if (!c) return false;
+      const cid = String(c.id);
+      if (!/^\d+$/.test(cid) || seenIds.has(cid)) return false;
+      seenIds.add(cid);
+      return true;
+    })
     .slice(0, MAX_CONVERSATIONS)
     .map((c) => ({
       id: String(c.id),
-      subject: String(c.subject ?? '').slice(0, 200),
-      message: String(c.message ?? '').slice(0, MAX_MESSAGE),
+      subject: typeof c.subject === 'string' ? c.subject.slice(0, 200) : '',
+      message: typeof c.message === 'string' ? c.message.slice(0, MAX_MESSAGE) : '',
     }));
   if (conversations.length === 0) {
     return NextResponse.json({ error: 'Nenhuma conversa para classificar.' }, { status: 400 });
